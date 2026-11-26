@@ -88,3 +88,4 @@ console.log(`TOTAL RESULTS: ${pass} PASSED, ${fail} FAILED`);
 console.log(`======================================================`);
 
 if (fail > 0) process.exit(1);
+

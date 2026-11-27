@@ -3,11 +3,25 @@
 // Connects to /api/reviews with live SQLite persistence
 // =========================================================
 
-(function(global) {
+(function (global) {
+  function getRevHeaders(isJson = false) {
+    const h = isJson ? { 'Content-Type': 'application/json' } : {};
+    try {
+      const tok = localStorage.getItem('rownaa_session_token');
+      if (tok && !tok.startsWith('demo-token-')) h['Authorization'] = `Bearer ${tok}`;
+    } catch (_) {}
+    return h;
+  }
+
   class ReviewsManagerClass {
     constructor() {
       this.reviews = [];
-      this.init();
+      this.readyPromise = this.init();
+    }
+
+    async ready() {
+      if (this.readyPromise) await this.readyPromise;
+      return this.reviews;
     }
 
     async init() {
@@ -16,10 +30,10 @@
           const stored = localStorage.getItem('rownaa_reviews');
           if (stored) this.reviews = JSON.parse(stored);
         } catch (e) {}
-        return;
+        return this.reviews;
       }
       try {
-        const res = await fetch('/api/reviews', { credentials: 'include' });
+        const res = await fetch('/api/reviews', { credentials: 'include', headers: getRevHeaders() });
         if (res.ok) {
           const data = await res.json();
           this.reviews = data.reviews || [];
@@ -27,6 +41,7 @@
       } catch (e) {
         console.warn('Reviews fetch failed:', e);
       }
+      return this.reviews;
     }
 
     async fetchAll() {
@@ -43,10 +58,16 @@
     }
 
     async addReview(reviewData) {
+      if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
+        const rev = { id: 'rev-' + Date.now(), ...reviewData, createdAt: new Date().toISOString() };
+        this.reviews.push(rev);
+        try { localStorage.setItem('rownaa_reviews', JSON.stringify(this.reviews)); } catch (_) {}
+        return rev;
+      }
       try {
         const res = await fetch('/api/reviews', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getRevHeaders(true),
           credentials: 'include',
           body: JSON.stringify(reviewData)
         });

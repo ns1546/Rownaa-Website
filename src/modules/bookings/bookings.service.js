@@ -5,8 +5,77 @@ const { AppError } = require('../../middlewares/errorHandler');
 const lockManager = require('../../infrastructure/lockManager');
 const geospatial = require('../../infrastructure/geospatial');
 const surgeEngine = require('../pricing/surge.engine');
+const pricingService = require('../pricing/pricing.service');
 const eventBus = require('../../infrastructure/eventBus');
 const smsService = require('../sms/sms.service');
+
+function safeParseJson(val, fallback) {
+    if (!val) return fallback;
+    if (typeof val !== 'string') return val;
+    try {
+        return JSON.parse(val);
+    } catch (_) {
+        return fallback;
+    }
+}
+
+function redactBookingForRole(booking, role, requesterUserId = null) {
+    if (!booking) return booking;
+    const out = { ...booking };
+    if (Array.isArray(booking.assignments)) {
+        out.assignments = booking.assignments.map(a => ({ ...a }));
+    }
+
+    const canSeeDecoration =
+        role === 'admin' ||
+        (role === 'customer' && (!requesterUserId || booking.customerId === requesterUserId));
+
+    if (!canSeeDecoration) {
+        delete out.decorationTier;
+        delete out.decorationCharge;
+        delete out.customerTotalPrice;
+        delete out.advanceAmount;
+        delete out.driverBalance;
+        delete out.advancePercent;
+
+        if (out.carFare !== undefined && out.carFare !== null) {
+            out.price = `৳${out.carFare}`;
+        } else if (out.quoteStatus === 'awaiting_quote') {
+            out.price = 'Awaiting Quote';
+        }
+
+        if (out.metadataJson) {
+            const meta = safeParseJson(out.metadataJson, null);
+            if (meta && typeof meta === 'object') {
+                delete meta.decorationTier;
+                delete meta.decorationCharge;
+                delete meta.customerTotalPrice;
+                delete meta.advanceAmount;
+                delete meta.driverBalance;
+                out.metadataJson = JSON.stringify(meta);
+            }
+        }
+
+        if (role === 'owner' && requesterUserId && Array.isArray(out.assignments)) {
+            const allOwnerIds = new Set(booking.assignments.map(a => a.ownerId).filter(Boolean));
+            out.assignments = out.assignments.filter(a => a.ownerId && a.ownerId === requesterUserId);
+            if (out.assignments.length > 0 && (allOwnerIds.size > 1 || out.assignments.length < booking.assignments.length)) {
+                const ownerFareSum = out.assignments.reduce((sum, a) => sum + (Number(a.rowCarFare) || 0), 0);
+                if (ownerFareSum > 0) {
+                    out.carFare = ownerFareSum;
+                    out.price = `৳${ownerFareSum}`;
+                }
+            }
+        }
+    }
+
+    if (role === 'public') {
+        delete out.customerPhone;
+        delete out.driverPhone;
+    }
+
+    return out;
+}
 
 class BookingsService {
     setSocketIO(io) {
@@ -14,32 +83,69 @@ class BookingsService {
         smsService.setSocketIO(io);
     }
 
+    redactBookingForRole(booking, role, requesterUserId = null) {
+        return redactBookingForRole(booking, role, requesterUserId);
+    }
+
+    async _resolveDriverIdsForUser(user) {
+        if (!user) return [];
+        const ids = new Set([user.userId]);
+        const rows = await db.queryAll('SELECT id FROM drivers WHERE userId = ?', [user.userId]);
+        for (const r of rows) ids.add(r.id);
+        return Array.from(ids);
+    }
+
+    async _assertDriverAccess(booking, user) {
+        const driverIds = await this._resolveDriverIdsForUser(user);
+        const matchesHeader = booking.driverId && driverIds.includes(booking.driverId);
+        const matchesAssign = Array.isArray(booking.assignments) && booking.assignments.some(a => a.driverId && driverIds.includes(a.driverId));
+        if (!matchesHeader && !matchesAssign) {
+            throw new AppError('Forbidden: Access denied to this booking', 403);
+        }
+    }
+
+    async _assertOwnerAccess(booking, user) {
+        const matchesHeader = booking.ownerId === user.userId;
+        const matchesAssign = Array.isArray(booking.assignments) && booking.assignments.some(a => a.ownerId === user.userId);
+        if (!matchesHeader && !matchesAssign) {
+            throw new AppError('Forbidden: Access denied to this booking', 403);
+        }
+    }
+
     async getBookings({ user, page = 1, limit = 10, status, search, includeDeleted = false, ownerId, customerId }) {
         const offset = (page - 1) * limit;
-        
+
         let targetOwnerId = ownerId;
         let targetCustomerId = customerId;
+        let targetDriverIds = null;
 
-        // Enforce RBAC
         if (user.role === 'customer') {
             targetCustomerId = user.userId;
         } else if (user.role === 'owner') {
             targetOwnerId = user.userId;
+        } else if (user.role === 'driver') {
+            targetDriverIds = await this._resolveDriverIdsForUser(user);
         }
 
-        const data = await bookingsRepo.findAll({
+        const rawData = await bookingsRepo.findAll({
             limit,
             offset,
             status,
+            search,
             customerId: targetCustomerId,
             ownerId: targetOwnerId,
+            driverIds: targetDriverIds,
             includeDeleted: user.role === 'admin' ? includeDeleted : false
         });
 
+        const data = rawData.map(b => redactBookingForRole(b, user.role, user.userId));
+
         const total = await bookingsRepo.count({
             status,
+            search,
             customerId: targetCustomerId,
             ownerId: targetOwnerId,
+            driverIds: targetDriverIds,
             includeDeleted: user.role === 'admin' ? includeDeleted : false
         });
 
@@ -61,14 +167,111 @@ class BookingsService {
         if (user && user.role === 'customer' && booking.customerId !== user.userId) {
             throw new AppError('Forbidden: Access denied to this booking', 403);
         }
-        if (user && user.role === 'owner' && booking.ownerId !== user.userId) {
-            throw new AppError('Forbidden: Access denied to this booking', 403);
+        if (user && user.role === 'owner') {
+            await this._assertOwnerAccess(booking, user);
+        }
+        if (user && user.role === 'driver') {
+            await this._assertDriverAccess(booking, user);
         }
 
-        return booking;
+        return redactBookingForRole(booking, user?.role || 'public', user?.userId || null);
+    }
+
+    async validateVehicleAndDriverAssignment(vehicleId, driverId) {
+        if (!vehicleId) {
+            throw new AppError('vehicleId is required for dispatch assignment', 400);
+        }
+        const vehicle = await db.queryOne('SELECT * FROM inventory WHERE id = ? AND deletedAt IS NULL', [vehicleId]);
+        if (!vehicle) {
+            throw new AppError('Vehicle not found', 404);
+        }
+        if (vehicle.approvalStatus && vehicle.approvalStatus !== 'approved') {
+            throw new AppError('Vehicle is not approved for dispatch', 400);
+        }
+
+        const effectiveDriverId = driverId || vehicle.primaryDriverId || null;
+        let driver = null;
+        let isReplacementDriver = 0;
+
+        if (effectiveDriverId) {
+            driver = await db.queryOne('SELECT * FROM drivers WHERE id = ?', [effectiveDriverId]);
+            if (!driver) {
+                throw new AppError('Driver not found', 404);
+            }
+            if (driver.approvalStatus && driver.approvalStatus !== 'approved') {
+                throw new AppError('Driver is not approved for dispatch', 400);
+            }
+
+            const regCase = vehicle.registrationCase || 'case_3';
+            if (regCase === 'case_1' || regCase === 'case_2') {
+                if (vehicle.primaryDriverId && driver.id !== vehicle.primaryDriverId) {
+                    throw new AppError('Driver cannot be changed for Case 1/Case 2 locked vehicles', 400);
+                }
+            } else if (regCase === 'case_3') {
+                if (!vehicle.organizationId && vehicle.registeredByAdminId) {
+                    throw new AppError('Case 3 vehicle must belong to a registered organization', 400);
+                }
+                if (vehicle.organizationId) {
+                    const org = await db.queryOne('SELECT id, approvalStatus FROM organizations WHERE id = ?', [vehicle.organizationId]);
+                    if (!org) {
+                        throw new AppError('Vehicle organization not found', 404);
+                    }
+                    if (org.approvalStatus === 'rejected') {
+                        throw new AppError('Vehicle organization is rejected and cannot be dispatched', 400);
+                    }
+                    if (driver.organizationId !== vehicle.organizationId) {
+                        throw new AppError('Forbidden: Replacement driver must belong to the same organization', 403);
+                    }
+                }
+            }
+
+            if (vehicle.primaryDriverId && driver.id !== vehicle.primaryDriverId) {
+                isReplacementDriver = 1;
+            }
+        }
+
+        return { vehicle, driver, isReplacementDriver };
+    }
+
+    _detectServiceType(bookingData) {
+        if (bookingData.serviceType) return bookingData.serviceType;
+        const s = String(bookingData.service || '').toLowerCase();
+        if (s.includes('ambulance')) return 'ambulance';
+        if (s.includes('event') || s.includes('wedding')) return 'event_wedding';
+        return null;
     }
 
     async createBooking(bookingData, user) {
+        const customerId = (user && user.userId) ? user.userId : (bookingData.customerId || 'cust-1');
+        const customerName = bookingData.customerName || (user && user.name) || 'Valued Customer';
+        const targetDateTime = bookingData.dateTime || 'Immediate Dispatch';
+        const detectedType = this._detectServiceType(bookingData);
+
+        if (bookingData.linkedBookingId) {
+            const linked = await bookingsRepo.findById(bookingData.linkedBookingId);
+            if (!linked) {
+                throw new AppError('Linked booking not found', 404);
+            }
+            if (user?.role !== 'admin' && linked.customerId !== customerId) {
+                throw new AppError('Forbidden: Linked booking belongs to another customer', 403);
+            }
+        }
+
+        const isCategoryIntake =
+            detectedType === 'ambulance' ||
+            detectedType === 'event_wedding' ||
+            (!bookingData.vehicle && (bookingData.vehicleRows || bookingData.rows || bookingData.ambulanceCategoryId || bookingData.requestedCategory));
+
+        if (isCategoryIntake) {
+            return await this._createStructuredCategoryBooking(bookingData, user, {
+                customerId,
+                customerName,
+                targetDateTime,
+                detectedType
+            });
+        }
+
+        // Standard single-vehicle booking flow (backwards-compatible)
         let vehicleName = bookingData.vehicle;
         if (!vehicleName && bookingData.service) {
             const parts = bookingData.service.split(' - ');
@@ -78,28 +281,31 @@ class BookingsService {
         }
         if (!vehicleName) vehicleName = 'Toyota Axio';
 
-        // 1. Verify vehicle in inventory
-        const car = await db.queryOne(
-            'SELECT * FROM inventory WHERE name LIKE ? AND deletedAt IS NULL',
-            [`%${vehicleName}%`]
-        );
+        let car = null;
+        if (bookingData.vehicleId) {
+            car = await db.queryOne('SELECT * FROM inventory WHERE id = ? AND deletedAt IS NULL', [bookingData.vehicleId]);
+        } else {
+            car = await db.queryOne(
+                "SELECT * FROM inventory WHERE name LIKE ? AND deletedAt IS NULL ORDER BY CASE WHEN approvalStatus = 'approved' OR approvalStatus IS NULL THEN 0 ELSE 1 END LIMIT 1",
+                [`%${vehicleName}%`]
+            );
+        }
 
         if (!car) {
             throw new AppError(`Vehicle '${vehicleName}' is currently not available in our fleet.`, 404);
         }
+        if (car.approvalStatus && car.approvalStatus !== 'approved') {
+            throw new AppError(`Vehicle '${car.name}' is pending approval and cannot be booked yet.`, 400);
+        }
 
-        const targetDateTime = bookingData.dateTime || 'Immediate Dispatch';
         const lockKey = `booking:${car.name}:${targetDateTime}`;
 
-        // Uber/Pathao Concurrency Mutex: Prevent race conditions & simultaneous double bookings
         return await lockManager.withLock(lockKey, async () => {
-            // 2. Prevent Double Booking
             const conflicting = await bookingsRepo.findConflictingBooking(car.name, targetDateTime);
             if (conflicting) {
                 throw new AppError('Double booking detected: This vehicle is already reserved for the selected date and time.', 409);
             }
 
-            // 3. Geospatial & Telemetry Calculation
             const pickupGeo = (bookingData.pickupLat && bookingData.pickupLng)
                 ? { lat: bookingData.pickupLat, lng: bookingData.pickupLng, zone: bookingData.pickupZone || 'Dhaka Central' }
                 : geospatial.resolveLocation(bookingData.pickupLocation || 'Dhaka');
@@ -108,33 +314,78 @@ class BookingsService {
                 ? { lat: bookingData.dropoffLat, lng: bookingData.dropoffLng, zone: bookingData.dropoffZone || 'Dhaka Central' }
                 : geospatial.resolveLocation(bookingData.dropoffLocation || 'Destination');
 
-            let distanceKm = bookingData.distanceKm;
+            let distanceKm = Math.min(5000, Math.max(0, Number(bookingData.distanceKm ?? bookingData.distance ?? 0) || 0)) || null;
             let estimatedMinutes = bookingData.estimatedMinutes;
             if (!distanceKm && pickupGeo.lat && dropoffGeo.lat) {
                 distanceKm = geospatial.haversineDistance(pickupGeo.lat, pickupGeo.lng, dropoffGeo.lat, dropoffGeo.lng);
                 estimatedMinutes = geospatial.estimateDrivingETA(distanceKm, pickupGeo.zone);
             }
 
-            // Dynamic Surge Pricing evaluation
             const surgeData = surgeEngine.calculateSurge(pickupGeo.zone || 'Dhaka Central', targetDateTime);
-            const surgeMultiplier = bookingData.surgeMultiplier || surgeData.multiplier || 1.0;
+            const surgeMultiplier = surgeData.multiplier || 1.0;
 
-            // 4. Construct authoritative booking record
             const id = randomUUID();
-            const authenticPrice = bookingData.price || `৳${car.baseRate}`;
+            let numericPrice = Number(car.baseRate) || 0;
+            const serviceLower = String(bookingData.service || '').toLowerCase();
+            const hasPricingParams = Boolean(
+                bookingData.zone ||
+                bookingData.distance !== undefined ||
+                bookingData.distanceKm !== undefined ||
+                bookingData.promoCode ||
+                bookingData.is10Hour !== undefined ||
+                bookingData.days !== undefined ||
+                bookingData.routeId
+            );
+            if (hasPricingParams) {
+                let pricingSvc = null;
+                if (serviceLower.includes('hourly')) pricingSvc = 'hourly';
+                else if (serviceLower.includes('intercity')) pricingSvc = 'intercity';
+                else if (serviceLower.includes('airport')) pricingSvc = 'airport';
+                else if (serviceLower.includes('corporate')) pricingSvc = 'corporate';
+                else if (serviceLower.includes('tour')) pricingSvc = 'tour';
+
+                if (pricingSvc) {
+                    const calc = await pricingService.calculate({
+                        service: pricingSvc,
+                        category: bookingData.category || car.category,
+                        zone: bookingData.zone,
+                        distance: Math.min(5000, Math.max(0, Number(bookingData.distance ?? bookingData.distanceKm ?? distanceKm ?? 0) || 0)),
+                        is10Hour: Boolean(bookingData.is10Hour),
+                        extraHours: Math.min(48, Math.max(0, Number(bookingData.extraHours || 0) || 0)),
+                        isRoundTrip: Boolean(bookingData.isRoundTrip),
+                        nights: Math.min(60, Math.max(0, parseInt(bookingData.nights, 10) || 0)),
+                        days: Math.max(1, parseInt(bookingData.days, 10) || 1),
+                        direction: bookingData.direction,
+                        isLateNight: Boolean(bookingData.isLateNight),
+                        routeId: bookingData.routeId,
+                        extraDays: Math.max(0, parseInt(bookingData.extraDays, 10) || 0),
+                        promoCode: bookingData.promoCode
+                    });
+                    if (calc && calc.netPayable !== undefined && calc.netPayable !== null) {
+                        numericPrice = Number(calc.netPayable) || numericPrice;
+                    }
+                }
+            }
+            const authenticPrice = `৳${numericPrice}`;
             const serviceString = bookingData.service ? (bookingData.service.includes(car.name) ? bookingData.service : `${bookingData.service} - ${car.name}`) : `Standard Rental - ${car.name}`;
 
             const newBooking = {
                 id,
                 service: serviceString,
+                serviceType: detectedType,
                 vehicle: car.name,
-                customerName: bookingData.customerName || (user && user.name) || 'Valued Customer',
-                customerId: (user && user.userId) ? user.userId : (bookingData.customerId || 'cust-1'),
+                vehicleId: car.id,
+                organizationId: car.organizationId || null,
+                customerName,
+                customerId,
                 customerPhone: bookingData.customerPhone || '',
                 pickupLocation: bookingData.pickupLocation || 'Dhaka',
                 dropoffLocation: bookingData.dropoffLocation || 'Destination',
                 ownerId: car.ownerId || 'biz-001',
                 price: authenticPrice,
+                carFare: numericPrice,
+                customerTotalPrice: numericPrice,
+                quoteStatus: 'priced',
                 status: 'Pending',
                 dateTime: targetDateTime,
                 createdAt: new Date().toISOString(),
@@ -144,72 +395,575 @@ class BookingsService {
                 dropoffLng: dropoffGeo.lng || null,
                 distanceKm: distanceKm || null,
                 estimatedMinutes: estimatedMinutes || null,
-                surgeMultiplier: surgeMultiplier
+                surgeMultiplier,
+                linkedBookingId: bookingData.linkedBookingId || null
             };
 
             const created = await bookingsRepo.create(newBooking);
+            await this._emitCreatedSideEffects(created, car.name, customerName, newBooking.customerPhone, newBooking.pickupLocation, newBooking.dropoffLocation, targetDateTime);
+            return redactBookingForRole(created, user?.role || 'customer', customerId);
+        });
+    }
 
-            // 1. Dispatch Booking Confirmation SMS to Customer
-            const custPhone = newBooking.customerPhone || '+880 1712-345678';
-            await smsService.dispatch({
-                recipient: custPhone,
-                recipientRole: 'customer',
-                message: `Your Rownaa booking #${id.slice(0, 8)} for ${car.name} is confirmed! Route: ${newBooking.pickupLocation || 'Pickup'} -> ${newBooking.dropoffLocation || 'Destination'}. Fare: ${newBooking.price || 'BDT 2,500'}. Chauffeur will be assigned shortly.`,
-                type: 'booking_confirmation',
-                bookingId: id
+    async _createStructuredCategoryBooking(bookingData, user, { customerId, customerName, targetDateTime, detectedType }) {
+        const id = randomUUID();
+        const now = new Date().toISOString();
+        const pickupLocation = bookingData.pickupLocation || 'Dhaka';
+        const dropoffLocation = bookingData.dropoffLocation || 'Destination';
+
+        const pickupGeo = geospatial.resolveLocation(pickupLocation);
+        const dropoffGeo = geospatial.resolveLocation(dropoffLocation);
+        const clampedDistance = Math.min(5000, Math.max(0, Number(bookingData.distance ?? bookingData.distanceKm ?? 0) || 0));
+        const clampedNights = Math.min(60, Math.max(0, parseInt(bookingData.nights, 10) || 0));
+        const clampedExtraHours = Math.min(48, Math.max(0, Number(bookingData.extraHours || 0) || 0));
+        const distanceKm = clampedDistance ||
+            (pickupGeo.lat && dropoffGeo.lat ? geospatial.haversineDistance(pickupGeo.lat, pickupGeo.lng, dropoffGeo.lat, dropoffGeo.lng) : 0);
+
+        let newBooking = {
+            id,
+            service: bookingData.service,
+            serviceType: detectedType || 'custom',
+            subType: bookingData.subType || null,
+            customerName,
+            customerId,
+            customerPhone: bookingData.customerPhone || '',
+            pickupLocation,
+            dropoffLocation,
+            ownerId: null,
+            status: 'Pending',
+            dateTime: targetDateTime,
+            createdAt: now,
+            pickupLat: pickupGeo.lat || null,
+            pickupLng: pickupGeo.lng || null,
+            dropoffLat: dropoffGeo.lat || null,
+            dropoffLng: dropoffGeo.lng || null,
+            distanceKm: distanceKm || null,
+            surgeMultiplier: 1.0,
+            linkedBookingId: bookingData.linkedBookingId || null,
+            approximateGuestCount: bookingData.approximateGuestCount !== undefined ? Number(bookingData.approximateGuestCount) : null
+        };
+
+        let assignmentsToInsert = [];
+
+        if (detectedType === 'ambulance') {
+            const ambCatId = bookingData.ambulanceCategoryId || bookingData.category || bookingData.requestedCategory;
+            const calc = await pricingService.calculate({
+                service: 'ambulance',
+                ambulanceCategoryId: ambCatId,
+                distance: clampedDistance,
+                isRoundTrip: Boolean(bookingData.isRoundTrip),
+                nights: clampedNights,
+                promoCode: bookingData.promoCode
             });
 
-            // 2. Dispatch Booking Alert SMS to Operations / Admin
-            await smsService.dispatch({
-                recipient: 'Operations Dispatch (+880 1700-000000)',
-                recipientRole: 'admin',
-                message: `[NEW BOOKING ALERT] Trip #${id.slice(0, 8)} booked by ${newBooking.customerName || 'Customer'} (${custPhone}) for ${car.name}. Schedule: ${targetDateTime}. Route: ${newBooking.pickupLocation || 'As directed'} -> ${newBooking.dropoffLocation || 'Destination'}.`,
-                type: 'admin_booking_alert',
-                bookingId: id
+            newBooking = {
+                ...newBooking,
+                service: bookingData.service || `Ambulance Service - ${calc.category}`,
+                vehicle: calc.category,
+                ambulanceCategoryId: calc.categoryId,
+                quoteStatus: 'priced',
+                carFare: calc.netPayable,
+                customerTotalPrice: calc.netPayable,
+                price: `৳${calc.netPayable}`,
+                totalCars: 1,
+                metadataJson: JSON.stringify({
+                    categoryId: calc.categoryId,
+                    isRoundTrip: Boolean(bookingData.isRoundTrip),
+                    nights: clampedNights,
+                    equipmentNeeds: bookingData.equipmentNeeds || []
+                })
+            };
+
+            assignmentsToInsert.push({
+                id: `asgn-${randomUUID().slice(0, 8)}`,
+                bookingId: id,
+                rowIndex: 0,
+                slotIndex: 0,
+                requestedCategory: calc.categoryId,
+                status: 'pending',
+                createdAt: now,
+                updatedAt: now
+            });
+        } else if (detectedType === 'event_wedding') {
+            const subType = bookingData.subType || 'wedding_groom';
+            const rows = Array.isArray(bookingData.vehicleRows) && bookingData.vehicleRows.length > 0
+                ? bookingData.vehicleRows
+                : (Array.isArray(bookingData.rows) && bookingData.rows.length > 0
+                    ? bookingData.rows
+                    : [{ category: bookingData.category || bookingData.requestedCategory || 'sedan_economy', quantity: Math.min(50, Math.max(1, parseInt(bookingData.quantity, 10) || 1)) }]);
+
+            const calc = await pricingService.calculate({
+                service: 'event_wedding',
+                subType,
+                rows,
+                pickupLocation,
+                dropoffLocation,
+                isInsideDhaka: bookingData.isInsideDhaka,
+                distance: clampedDistance,
+                isRoundTrip: Boolean(bookingData.isRoundTrip),
+                nights: clampedNights,
+                is10Hour: Boolean(bookingData.is10Hour),
+                extraHours: clampedExtraHours,
+                decorationTier: bookingData.decorationTier || 'none',
+                promoCode: bookingData.promoCode
             });
 
-            // 3. Auto-create persistent notification for admin
+            const totalCars = calc.totalCars;
+            const summaryLabel = rows.map(r => `${r.quantity || 1}x ${r.category}`).join(', ');
+
+            if (calc.quoteRequired) {
+                newBooking = {
+                    ...newBooking,
+                    service: bookingData.service || `Event & Wedding (${subType})`,
+                    subType,
+                    vehicle: summaryLabel,
+                    isInsideDhaka: calc.isInsideDhaka,
+                    totalCars,
+                    quoteStatus: 'awaiting_quote',
+                    price: 'Awaiting Quote',
+                    carFare: null,
+                    decorationTier: 'none',
+                    decorationCharge: 0,
+                    advancePercent: 0,
+                    advanceAmount: 0,
+                    driverBalance: 0,
+                    customerTotalPrice: null,
+                    metadataJson: JSON.stringify({ vehicleRows: rows, quoteRequired: true })
+                };
+            } else {
+                newBooking = {
+                    ...newBooking,
+                    service: bookingData.service || `Event & Wedding (${subType})`,
+                    subType,
+                    vehicle: summaryLabel,
+                    isInsideDhaka: calc.isInsideDhaka,
+                    totalCars: 1,
+                    quoteStatus: 'priced',
+                    price: `৳${calc.carFare}`,
+                    carFare: calc.carFare,
+                    decorationTier: calc.decorationTier,
+                    decorationCharge: calc.decorationCharge,
+                    advancePercent: calc.carAdvancePercent,
+                    advanceAmount: calc.advanceAmount,
+                    driverBalance: calc.driverBalance,
+                    customerTotalPrice: calc.netPayable,
+                    metadataJson: JSON.stringify({
+                        vehicleRows: rows,
+                        pricingSource: calc.pricingSource,
+                        decorationTier: calc.decorationTier,
+                        decorationCharge: calc.decorationCharge,
+                        customerTotalPrice: calc.netPayable
+                    })
+                };
+            }
+
+            rows.forEach((r, rowIndex) => {
+                const qty = Math.max(1, Number(r.quantity) || 1);
+                for (let slotIndex = 0; slotIndex < qty; slotIndex++) {
+                    assignmentsToInsert.push({
+                        id: `asgn-${randomUUID().slice(0, 8)}`,
+                        bookingId: id,
+                        rowIndex,
+                        slotIndex,
+                        requestedCategory: r.category,
+                        status: 'pending',
+                        createdAt: now,
+                        updatedAt: now
+                    });
+                }
+            });
+        } else {
+            const reqCat = bookingData.requestedCategory || bookingData.category || 'Standard';
+            newBooking = {
+                ...newBooking,
+                vehicle: reqCat,
+                price: 'Awaiting Quote',
+                carFare: null,
+                customerTotalPrice: null,
+                quoteStatus: 'awaiting_quote'
+            };
+        }
+
+        const fullCreated = await db.transaction(async (tx) => {
+            await bookingsRepo.create(newBooking, tx);
+            if (assignmentsToInsert.length > 0) {
+                await bookingsRepo.createAssignments(assignmentsToInsert, tx);
+            }
+            return await bookingsRepo.findById(id, tx);
+        });
+
+        await this._emitCreatedSideEffects(
+            fullCreated,
+            fullCreated.vehicle,
+            customerName,
+            fullCreated.customerPhone,
+            pickupLocation,
+            dropoffLocation,
+            targetDateTime
+        );
+
+        return redactBookingForRole(fullCreated, user?.role || 'customer', customerId);
+    }
+
+    async _emitCreatedSideEffects(created, vehicleLabel, customerName, customerPhone, pickupLocation, dropoffLocation, targetDateTime) {
+        const custPhone = customerPhone || '+880 1712-345678';
+        const isConfidentialGroom = created.subType === 'wedding_groom';
+        const customerFareText = created.quoteStatus === 'awaiting_quote'
+            ? 'Our representative will contact you very soon with a custom quote.'
+            : (isConfidentialGroom
+                ? 'Booking received — view your customer dashboard for full fare breakdown.'
+                : `Fare: ৳${created.customerTotalPrice ?? created.carFare ?? created.price}.`);
+
+        await smsService.dispatch({
+            recipient: custPhone,
+            recipientRole: 'customer',
+            message: `Your Rownaa booking #${created.id.slice(0, 8)} for ${vehicleLabel} is received! Route: ${pickupLocation || 'Pickup'} -> ${dropoffLocation || 'Destination'}. ${customerFareText}`,
+            type: 'booking_confirmation',
+            bookingId: created.id
+        });
+
+        await smsService.dispatch({
+            recipient: 'Operations Dispatch (+880 1700-000000)',
+            recipientRole: 'admin',
+            message: `[NEW BOOKING ALERT] Trip #${created.id.slice(0, 8)} booked by ${customerName} (${custPhone}) for ${vehicleLabel}. Schedule: ${targetDateTime}.`,
+            type: 'admin_booking_alert',
+            bookingId: created.id
+        });
+
+        await db.execute(
+            `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+             VALUES (?, ?, ?, ?, ?, 0, ?)`,
+            [
+                `notif-${randomUUID().slice(0, 8)}`,
+                'admin',
+                'New Booking Received',
+                `Booking #${created.id.slice(0, 8)} for ${vehicleLabel} by ${customerName} (${custPhone}).`,
+                'success',
+                new Date().toISOString()
+            ]
+        );
+
+        const ownerSafe = redactBookingForRole(created, 'owner');
+        if (created.ownerId) {
             await db.execute(
                 `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
                  VALUES (?, ?, ?, ?, ?, 0, ?)`,
                 [
                     `notif-${randomUUID().slice(0, 8)}`,
-                    'admin',
-                    'New Booking Confirmed (SMS Sent)',
-                    `Booking #${id.slice(0, 8)} for ${car.name} by ${newBooking.customerName || 'Customer'} (${custPhone}). Confirmation SMS dispatched.`,
+                    created.ownerId,
+                    'New Booking Request',
+                    `New booking #${created.id.slice(0, 8)} for ${vehicleLabel} on ${targetDateTime}. Car fare: ${ownerSafe.price}.`,
+                    'info',
+                    new Date().toISOString()
+                ]
+            );
+        }
+
+        const publicSafe = redactBookingForRole(created, 'public');
+        await eventBus.publish('booking:created', ownerSafe, {
+            room: created.ownerId ? `owner_${created.ownerId}` : undefined,
+            broadcastWs: true
+        });
+
+        if (this.io) {
+            this.io.emit('booking_created', publicSafe);
+        }
+    }
+
+    async assignBooking(bookingId, { vehicleId, driverId, assignmentId, rowIndex, slotIndex, rowCarFare }, user) {
+        const existing = await bookingsRepo.findById(bookingId);
+        if (!existing) throw new AppError('Booking not found', 404);
+
+        const { vehicle, driver, isReplacementDriver } = await this.validateVehicleAndDriverAssignment(vehicleId, driverId);
+        const now = new Date().toISOString();
+
+        let targetAssignment = null;
+        if (assignmentId) {
+            targetAssignment = (existing.assignments || []).find(a => a.id === assignmentId);
+            if (!targetAssignment) throw new AppError('Assignment slot not found', 404);
+        } else if (rowIndex !== undefined && slotIndex !== undefined) {
+            targetAssignment = (existing.assignments || []).find(a => a.rowIndex === rowIndex && a.slotIndex === slotIndex);
+        } else if (existing.assignments && existing.assignments.length > 0) {
+            targetAssignment = existing.assignments.find(a => !a.vehicleId) || existing.assignments[0];
+        }
+
+        if (targetAssignment) {
+            await bookingsRepo.updateAssignment(targetAssignment.id, {
+                vehicleId: vehicle.id,
+                vehicleName: vehicle.name,
+                driverId: driver ? driver.id : null,
+                driverName: driver ? driver.name : null,
+                driverPhone: driver ? driver.phone : null,
+                organizationId: vehicle.organizationId || null,
+                ownerId: vehicle.ownerId || null,
+                isReplacementDriver,
+                rowCarFare: rowCarFare !== undefined ? rowCarFare : targetAssignment.rowCarFare,
+                status: 'assigned',
+                updatedAt: now
+            });
+        } else {
+            await bookingsRepo.createAssignments([{
+                id: `asgn-${randomUUID().slice(0, 8)}`,
+                bookingId,
+                rowIndex: 0,
+                slotIndex: 0,
+                requestedCategory: vehicle.category,
+                vehicleId: vehicle.id,
+                vehicleName: vehicle.name,
+                driverId: driver ? driver.id : null,
+                driverName: driver ? driver.name : null,
+                driverPhone: driver ? driver.phone : null,
+                organizationId: vehicle.organizationId || null,
+                ownerId: vehicle.ownerId || null,
+                isReplacementDriver,
+                rowCarFare: rowCarFare ?? existing.carFare ?? 0,
+                status: 'assigned',
+                createdAt: now,
+                updatedAt: now
+            }]);
+        }
+
+        const shouldUpdateHeader = !targetAssignment || (targetAssignment.rowIndex === 0 && targetAssignment.slotIndex === 0) || (existing.totalCars || 1) <= 1;
+        let updated = await bookingsRepo.findById(bookingId);
+        if (shouldUpdateHeader) {
+            updated = await bookingsRepo.updateFields(bookingId, {
+                vehicleId: vehicle.id,
+                vehicle: vehicle.name,
+                driverId: driver ? driver.id : null,
+                driverName: driver ? driver.name : null,
+                driverPhone: driver ? driver.phone : null,
+                organizationId: vehicle.organizationId || null,
+                ownerId: vehicle.ownerId || existing.ownerId,
+                isReplacementDriver
+            });
+        }
+
+        await this._emitDispatchNotifications(updated, vehicle, driver, isReplacementDriver, false);
+        return redactBookingForRole(updated, user.role, user.userId);
+    }
+
+    async swapDriver(bookingId, { driverId, assignmentId }, user) {
+        const existing = await bookingsRepo.findById(bookingId);
+        if (!existing) throw new AppError('Booking not found', 404);
+
+        let targetAssignment = null;
+        if (assignmentId) {
+            targetAssignment = (existing.assignments || []).find(a => a.id === assignmentId);
+            if (!targetAssignment) throw new AppError('Assignment slot not found', 404);
+        } else if (existing.assignments && existing.assignments.length > 0) {
+            targetAssignment = existing.assignments.find(a => a.vehicleId) || existing.assignments[0];
+        }
+
+        const targetVehicleId = targetAssignment?.vehicleId || existing.vehicleId;
+        if (!targetVehicleId) {
+            throw new AppError('Assign a vehicle before swapping driver', 400);
+        }
+
+        const { vehicle, driver, isReplacementDriver } = await this.validateVehicleAndDriverAssignment(targetVehicleId, driverId);
+        const now = new Date().toISOString();
+
+        if (targetAssignment) {
+            await bookingsRepo.updateAssignment(targetAssignment.id, {
+                driverId: driver.id,
+                driverName: driver.name,
+                driverPhone: driver.phone,
+                isReplacementDriver,
+                updatedAt: now
+            });
+        }
+
+        const shouldUpdateHeader = !targetAssignment || targetAssignment.vehicleId === existing.vehicleId || (existing.totalCars || 1) <= 1;
+        let updated = await bookingsRepo.findById(bookingId);
+        if (shouldUpdateHeader) {
+            updated = await bookingsRepo.updateFields(bookingId, {
+                driverId: driver.id,
+                driverName: driver.name,
+                driverPhone: driver.phone,
+                isReplacementDriver
+            });
+        }
+
+        await this._emitDispatchNotifications(updated, vehicle, driver, isReplacementDriver, true);
+        return redactBookingForRole(updated, user.role, user.userId);
+    }
+
+    async _emitDispatchNotifications(booking, vehicle, driver, isReplacementDriver, isSwap) {
+        const driverText = driver ? `${driver.name} (${driver.phone})` : 'Driver pending';
+        const swapTag = isReplacementDriver ? ' [Replacement Driver]' : '';
+
+        if (booking.customerId) {
+            await db.execute(
+                `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+                 VALUES (?, ?, ?, ?, ?, 0, ?)`,
+                [
+                    `notif-${randomUUID().slice(0, 8)}`,
+                    booking.customerId,
+                    isSwap ? 'Driver Updated for Your Trip' : 'Vehicle & Driver Assigned',
+                    `Booking #${booking.id.slice(0, 8)}: Vehicle ${vehicle.name} (${vehicle.registration || 'Verified'}), Driver: ${driverText}${swapTag}.`,
+                    'info',
+                    new Date().toISOString()
+                ]
+            );
+        }
+
+        if (driver) {
+            await smsService.dispatch({
+                recipient: driver.phone,
+                recipientRole: 'driver',
+                message: `Rownaa Dispatch: Assigned to Trip #${booking.id.slice(0, 8)} (${vehicle.name}). Pickup: ${booking.pickupLocation || 'Dhaka'} -> ${booking.dropoffLocation || 'Destination'}.`,
+                type: isSwap ? 'driver_swapped' : 'driver_assigned',
+                bookingId: booking.id
+            });
+        }
+
+        if (booking.customerPhone) {
+            await smsService.dispatch({
+                recipient: booking.customerPhone,
+                recipientRole: 'customer',
+                message: `${isSwap ? 'Driver Updated' : 'Chauffeur Assigned'} for #${booking.id.slice(0, 8)}: ${driverText} in ${vehicle.name}.`,
+                type: isSwap ? 'driver_swapped_customer' : 'chauffeur_assigned',
+                bookingId: booking.id
+            });
+        }
+
+        const ownerSafe = redactBookingForRole(booking, 'owner');
+        if (vehicle.ownerId) {
+            await db.execute(
+                `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+                 VALUES (?, ?, ?, ?, ?, 0, ?)`,
+                [
+                    `notif-${randomUUID().slice(0, 8)}`,
+                    vehicle.ownerId,
+                    isSwap ? 'Driver Swapped' : 'Vehicle Dispatched',
+                    `Trip #${booking.id.slice(0, 8)} (${vehicle.name}) ${isSwap ? 'driver changed to' : 'assigned with'} ${driverText}. Car fare: ${ownerSafe.price}.`,
+                    'info',
+                    new Date().toISOString()
+                ]
+            );
+        }
+
+        const publicSafe = redactBookingForRole(booking, 'public');
+        await eventBus.publish(isSwap ? 'booking:driver_swapped' : 'booking:assigned', ownerSafe, {
+            room: `user_${booking.customerId}`,
+            broadcastWs: true
+        });
+        if (this.io) {
+            this.io.emit('booking_updated', publicSafe);
+            if (isSwap) {
+                this.io.emit('driver_swapped', {
+                    bookingId: booking.id,
+                    vehicleId: vehicle.id,
+                    driverId: driver?.id || null,
+                    driverName: driver?.name || null,
+                    driverPhone: driver?.phone || null,
+                    isReplacementDriver: Boolean(isReplacementDriver)
+                });
+            }
+        }
+    }
+
+    async quoteBooking(bookingId, { carFare, decorationCharge, decorationTier, advancePercent }, user) {
+        const existing = await bookingsRepo.findById(bookingId);
+        if (!existing) throw new AppError('Booking not found', 404);
+
+        const decCharge = decorationCharge !== undefined ? Number(decorationCharge) : Number(existing.decorationCharge || 0);
+        if (decCharge > 0 && existing.subType !== 'wedding_groom') {
+            throw new AppError('Decoration charge can only be applied to Wedding Groom Car bookings', 400);
+        }
+
+        const config = await pricingService.getConfig();
+        const advPct = Number(advancePercent ?? existing.advancePercent ?? config.eventWedding?.carAdvancePercent ?? 25);
+        const carAdvance = Math.round(carFare * (advPct / 100));
+        const advanceAmount = carAdvance + decCharge;
+        const driverBalance = Math.max(0, carFare - carAdvance);
+        const customerTotalPrice = carFare + decCharge;
+        const decTier = decorationTier || (decCharge > 0 ? (existing.decorationTier || 'standard') : (existing.decorationTier || 'none'));
+
+        const updated = await bookingsRepo.updateFields(bookingId, {
+            quoteStatus: 'quoted',
+            carFare,
+            decorationTier: decTier,
+            decorationCharge: decCharge,
+            advancePercent: advPct,
+            advanceAmount,
+            driverBalance,
+            customerTotalPrice,
+            price: `৳${carFare}`
+        });
+
+        if (existing.customerId) {
+            await db.execute(
+                `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+                 VALUES (?, ?, ?, ?, ?, 0, ?)`,
+                [
+                    `notif-${randomUUID().slice(0, 8)}`,
+                    existing.customerId,
+                    'Custom Quote Ready',
+                    `Your quote for booking #${bookingId.slice(0, 8)} is ready. Total: ৳${customerTotalPrice}. Advance required: ৳${advanceAmount}.`,
                     'success',
                     new Date().toISOString()
                 ]
             );
+        }
 
-            // Auto-create persistent notification for car owner
-            if (newBooking.ownerId) {
-                await db.execute(
-                    `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
-                     VALUES (?, ?, ?, ?, ?, 0, ?)`,
-                    [
-                        `notif-${randomUUID().slice(0, 8)}`,
-                        newBooking.ownerId,
-                        'New Booking Request',
-                        `New booking #${id.slice(0, 8)} for ${car.name} on ${targetDateTime}.`,
-                        'info',
-                        new Date().toISOString()
-                    ]
-                );
-            }
+        const publicSafe = redactBookingForRole(updated, 'public');
+        if (this.io) {
+            this.io.emit('booking_updated', publicSafe);
+        }
 
-            // Publish Domain Event & Emit Socket.io
-            await eventBus.publish('booking:created', created, {
-                room: `owner_${newBooking.ownerId}`,
-                broadcastWs: true
-            });
+        return redactBookingForRole(updated, user.role, user.userId);
+    }
 
-            if (this.io) {
-                this.io.emit('booking_created', created);
-            }
+    async confirmQuote(bookingId, payload, user) {
+        const existing = await bookingsRepo.findById(bookingId);
+        if (!existing) throw new AppError('Booking not found', 404);
 
-            return created;
+        if (user.role !== 'admin' && existing.customerId !== user.userId) {
+            throw new AppError('Forbidden: You can only confirm your own quotes', 403);
+        }
+        if (existing.quoteStatus === 'awaiting_quote') {
+            throw new AppError('Quote has not been priced by admin yet', 400);
+        }
+
+        const updated = await bookingsRepo.updateFields(bookingId, {
+            quoteStatus: 'confirmed',
+            status: 'Confirmed'
         });
+
+        await db.execute(
+            `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+             VALUES (?, ?, ?, ?, ?, 0, ?)`,
+            [
+                `notif-${randomUUID().slice(0, 8)}`,
+                'admin',
+                'Customer Confirmed Quote',
+                `Booking #${bookingId.slice(0, 8)} quote confirmed by ${existing.customerName}. Advance: ৳${updated.advanceAmount || 0}.`,
+                'success',
+                new Date().toISOString()
+            ]
+        );
+
+        const ownerSafe = redactBookingForRole(updated, 'owner');
+        if (updated.ownerId) {
+            await db.execute(
+                `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+                 VALUES (?, ?, ?, ?, ?, 0, ?)`,
+                [
+                    `notif-${randomUUID().slice(0, 8)}`,
+                    updated.ownerId,
+                    'Booking Confirmed',
+                    `Booking #${bookingId.slice(0, 8)} is confirmed. Car fare: ${ownerSafe.price}.`,
+                    'success',
+                    new Date().toISOString()
+                ]
+            );
+        }
+
+        if (this.io) {
+            this.io.emit('booking_updated', redactBookingForRole(updated, 'public'));
+        }
+
+        return redactBookingForRole(updated, user.role, user.userId);
     }
 
     async updateStatus(id, newStatus, user) {
@@ -218,20 +972,89 @@ class BookingsService {
             throw new AppError('Booking not found', 404);
         }
 
-        // RBAC on Status updates
         if (user.role === 'customer' && existing.customerId !== user.userId) {
             throw new AppError('Forbidden: You can only update your own bookings.', 403);
         }
-        if (user.role === 'owner' && existing.ownerId !== user.userId) {
-            throw new AppError('Forbidden: You can only update bookings for your assigned fleet.', 403);
+        if (user.role === 'owner') {
+            await this._assertOwnerAccess(existing, user);
+        }
+        if (user.role === 'driver') {
+            await this._assertDriverAccess(existing, user);
         }
 
-        const statusStr = typeof newStatus === 'string' ? newStatus : (newStatus.status || existing.status);
-        const updated = await bookingsRepo.updateStatus(id, newStatus);
+        const isObjectPayload = typeof newStatus === 'object' && newStatus !== null;
+        if (user.role !== 'admin' && isObjectPayload) {
+            const privilegedKeys = [
+                'carFare', 'decorationCharge', 'decorationTier', 'quoteStatus',
+                'advanceAmount', 'driverBalance', 'customerTotalPrice', 'price',
+                'ownerId', 'isReplacementDriver', 'organizationId',
+                'vehicleId', 'driverId', 'driverName', 'driverPhone', 'vehicle', 'assignmentId'
+            ];
+            for (const key of privilegedKeys) {
+                if (newStatus[key] !== undefined) {
+                    throw new AppError('Forbidden: Only administrators can modify privileged booking or dispatch fields.', 403);
+                }
+            }
+        }
 
-        // Auto-create notification for customer
+        const requestedStatus = typeof newStatus === 'string' ? newStatus : newStatus?.status;
+        const validStatuses = ['Pending', 'Confirmed', 'In Progress', 'Ongoing', 'Completed', 'Cancelled'];
+        if (requestedStatus !== undefined && !validStatuses.includes(requestedStatus)) {
+            throw new AppError(`Invalid booking status: ${requestedStatus}`, 400);
+        }
+
+        const statusStr = requestedStatus || existing.status;
+
+        if (user.role === 'customer' && statusStr !== 'Cancelled') {
+            throw new AppError('Forbidden: Customers can only cancel their own bookings.', 403);
+        }
+        if (user.role === 'driver' && !['In Progress', 'Ongoing', 'Completed'].includes(statusStr)) {
+            throw new AppError('Forbidden: Drivers can only update active trip progress or completion.', 403);
+        }
+
+        const allowedTransitions = {
+            'Pending': ['Pending', 'Confirmed', 'In Progress', 'Ongoing', 'Completed', 'Cancelled'],
+            'Confirmed': ['Confirmed', 'In Progress', 'Ongoing', 'Completed', 'Cancelled'],
+            'In Progress': ['In Progress', 'Ongoing', 'Completed', 'Cancelled'],
+            'Ongoing': ['Ongoing', 'In Progress', 'Completed', 'Cancelled'],
+            'Completed': ['Completed'],
+            'Cancelled': ['Cancelled']
+        };
+        const currentStatus = existing.status || 'Pending';
+        const allowedNext = allowedTransitions[currentStatus] || validStatuses;
+        if (!allowedNext.includes(statusStr)) {
+            throw new AppError(`Illegal state transition from ${currentStatus} to ${statusStr}`, 400);
+        }
+
+        let updatePayload;
+        if (user.role !== 'admin') {
+            updatePayload = { status: statusStr };
+        } else if (isObjectPayload && (newStatus.vehicleId || newStatus.driverId)) {
+            const targetVehicleId = newStatus.vehicleId || existing.vehicleId;
+            const { vehicle, driver, isReplacementDriver } = await this.validateVehicleAndDriverAssignment(targetVehicleId, newStatus.driverId);
+            updatePayload = {
+                status: statusStr,
+                vehicleId: vehicle.id,
+                vehicle: vehicle.name,
+                organizationId: vehicle.organizationId || null,
+                ownerId: vehicle.ownerId || existing.ownerId,
+                isReplacementDriver,
+                ...(driver ? {
+                    driverId: driver.id,
+                    driverName: driver.name,
+                    driverPhone: driver.phone
+                } : {})
+            };
+        } else {
+            updatePayload = { status: statusStr };
+        }
+
+        const updated = await bookingsRepo.updateStatus(id, updatePayload);
+
         if (existing.customerId) {
-            const driverInfo = typeof newStatus === 'object' && newStatus.driverName ? ` Assigned Driver: ${newStatus.driverName} (${newStatus.driverPhone || 'Contact assigned'}).` : '';
+            const driverInfo = typeof updatePayload === 'object' && updatePayload.driverName
+                ? ` Assigned Driver: ${updatePayload.driverName} (${updatePayload.driverPhone || 'Contact assigned'}).`
+                : '';
             await db.execute(
                 `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
                  VALUES (?, ?, ?, ?, ?, 0, ?)`,
@@ -246,29 +1069,25 @@ class BookingsService {
             );
         }
 
-        // When driver is assigned or status updated with chauffeur details
-        if (typeof newStatus === 'object' && newStatus.driverName) {
-            const driverPhone = newStatus.driverPhone || '+880 1715-998877';
-            // 1. Dispatch Driver Assignment SMS to Driver
+        if (typeof updatePayload === 'object' && updatePayload.driverName) {
+            const driverPhone = updatePayload.driverPhone || '+880 1715-998877';
             await smsService.dispatch({
                 recipient: driverPhone,
                 recipientRole: 'driver',
-                message: `Rownaa Chauffeur Dispatch: You are assigned to Trip #${id.slice(0, 8)} (${newStatus.vehicle || existing.vehicle || 'Vehicle'}). Rider: ${existing.customerName} (${existing.customerPhone || 'N/A'}). Pickup: ${existing.pickupLocation || 'As directed'} -> ${existing.dropoffLocation || 'Destination'}.`,
+                message: `Rownaa Chauffeur Dispatch: You are assigned to Trip #${id.slice(0, 8)} (${updatePayload.vehicle || existing.vehicle || 'Vehicle'}). Rider: ${existing.customerName} (${existing.customerPhone || 'N/A'}). Pickup: ${existing.pickupLocation || 'As directed'} -> ${existing.dropoffLocation || 'Destination'}.`,
                 type: 'driver_assigned',
                 bookingId: id
             });
 
-            // 2. Dispatch Chauffeur Assignment SMS to Customer
             const riderPhone = existing.customerPhone || '+880 1712-345678';
             await smsService.dispatch({
                 recipient: riderPhone,
                 recipientRole: 'customer',
-                message: `Chauffeur Assigned! ${newStatus.driverName} (${driverPhone}) will arrive in ${newStatus.vehicle || existing.vehicle || 'your assigned car'} for booking #${id.slice(0, 8)}.`,
+                message: `Chauffeur Assigned! ${updatePayload.driverName} (${driverPhone}) will arrive in ${updatePayload.vehicle || existing.vehicle || 'your assigned car'} for booking #${id.slice(0, 8)}.`,
                 type: 'chauffeur_assigned',
                 bookingId: id
             });
 
-            // 3. Persistent notification for admin
             await db.execute(
                 `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
                  VALUES (?, ?, ?, ?, ?, 0, ?)`,
@@ -276,24 +1095,26 @@ class BookingsService {
                     `notif-${randomUUID().slice(0, 8)}`,
                     'admin',
                     'Driver Assigned (SMS Sent)',
-                    `Trip #${id.slice(0, 8)} assigned to chauffeur ${newStatus.driverName} (${driverPhone}). Dispatch SMS sent to rider and driver.`,
+                    `Trip #${id.slice(0, 8)} assigned to chauffeur ${updatePayload.driverName} (${driverPhone}). Dispatch SMS sent to rider and driver.`,
                     'success',
                     new Date().toISOString()
                 ]
             );
         }
 
-        // Publish Domain Event & Emit Socket.io
-        await eventBus.publish('booking:status_updated', updated, {
+        const ownerSafe = redactBookingForRole(updated, 'owner');
+        const publicSafe = redactBookingForRole(updated, 'public');
+
+        await eventBus.publish('booking:status_updated', ownerSafe, {
             room: `user_${existing.customerId}`,
             broadcastWs: true
         });
 
         if (this.io) {
-            this.io.emit('booking_updated', updated);
+            this.io.emit('booking_updated', publicSafe);
         }
 
-        return updated;
+        return redactBookingForRole(updated, user.role, user.userId);
     }
 
     async deleteBooking(id, user) {
@@ -302,11 +1123,14 @@ class BookingsService {
             throw new AppError('Booking not found', 404);
         }
 
+        if (user.role === 'driver') {
+            throw new AppError('Forbidden: Drivers cannot delete bookings.', 403);
+        }
         if (user.role === 'customer' && existing.customerId !== user.userId) {
             throw new AppError('Forbidden', 403);
         }
-        if (user.role === 'owner' && existing.ownerId !== user.userId) {
-            throw new AppError('Forbidden', 403);
+        if (user.role === 'owner') {
+            await this._assertOwnerAccess(existing, user);
         }
 
         await bookingsRepo.softDelete(id);
@@ -317,7 +1141,8 @@ class BookingsService {
         if (user.role !== 'admin') {
             throw new AppError('Forbidden: Only administrators can restore deleted bookings.', 403);
         }
-        return await bookingsRepo.restore(id);
+        const restored = await bookingsRepo.restore(id);
+        return redactBookingForRole(restored, user.role, user.userId);
     }
 }
 

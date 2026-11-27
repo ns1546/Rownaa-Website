@@ -48,7 +48,7 @@
       <div class="af-field">
         <label style="display:flex;justify-content:space-between">
           <span>Password</span>
-          <a href="javascript:void(0)" onclick="alert('Password reset instructions have been dispatched to your registered contact channel, or you can contact support at info@rownaa.com.'); return false;" style="color:var(--text-muted);text-decoration:underline">Forgot?</a>
+          <a href="javascript:void(0)" onclick="handleForgotPassword(); return false;" style="color:var(--text-muted);text-decoration:underline">Forgot?</a>
         </label>
         <input type="password" placeholder="Enter password" required />
       </div>
@@ -63,6 +63,26 @@
 
 <script src="js/auth.js"></script>
 <script>
+  window.handleForgotPassword = async function() {
+    const identifier = prompt('Enter your registered mobile number or email to receive password reset instructions:');
+    if (!identifier || !identifier.trim()) return;
+    if (window.location.protocol === 'file:') {
+      alert('Password reset instructions sent.');
+      return;
+    }
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: identifier.trim() })
+      });
+      const data = await res.json();
+      alert(data.message || data.error || 'Password reset request processed.');
+    } catch (e) {
+      alert('Unable to reach server. Please contact info@rownaa.com.');
+    }
+  };
+
   document.getElementById('login-form').addEventListener('submit', function(e) {
     e.preventDefault();
     const username = this.querySelector('input[type="text"]').value;

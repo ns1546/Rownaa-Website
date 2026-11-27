@@ -7,9 +7,27 @@ document.addEventListener('DOMContentLoaded', () => {
   initParallax();
   initReveal();
   initBookingConsole();
+  populateHomeAmbulanceCategories();
   // initCounter();
   initNumbers();
 });
+
+function populateHomeAmbulanceCategories() {
+  const sel = document.getElementById('amb-cat');
+  if (!sel || !window.PricingEngine || !window.PricingEngine.config?.ambulance?.categories) return;
+  const activeCats = window.PricingEngine.config.ambulance.categories.filter(c => c.active !== false);
+  if (activeCats.length === 0) {
+    sel.innerHTML = '<option value="">No active ambulance categories</option>';
+    return;
+  }
+  const prevVal = sel.value;
+  sel.innerHTML = activeCats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  if (prevVal && activeCats.some(c => c.id === prevVal)) {
+    sel.value = prevVal;
+  }
+}
+
+window.addEventListener('pricingUpdated', populateHomeAmbulanceCategories);
 
 // --- NAV HIDE ON SCROLL & BACKGROUND ---
 function initNav() {
@@ -182,6 +200,47 @@ window.goBook = function(svc) {
       }
     });
 
+    if (svc === 'ambulance') {
+      const cat = document.getElementById('amb-cat')?.value || '';
+      const pick = document.getElementById('amb-pick')?.value.trim() || '';
+      const drop = document.getElementById('amb-drop')?.value.trim() || '';
+      date = document.getElementById('amb-date')?.value || '';
+      time = document.getElementById('amb-time')?.value || '';
+      if (!valid) {
+        const invalidInput = form.querySelector('input[type="text"][style*="var(--accent)"]');
+        if (invalidInput) invalidInput.focus();
+        return;
+      }
+      let url = `checkout.html?service=ambulance`;
+      if (cat) url += `&category=${encodeURIComponent(cat)}`;
+      if (pick) url += `&pickup=${encodeURIComponent(pick)}`;
+      if (drop) url += `&dropoff=${encodeURIComponent(drop)}`;
+      if (date) url += `&date=${encodeURIComponent(date)}`;
+      if (time) url += `&time=${encodeURIComponent(time)}`;
+      window.location.href = url;
+      return;
+    }
+
+    if (svc === 'event') {
+      const subType = document.getElementById('ef-type')?.value || 'wedding_groom';
+      const pick = document.getElementById('ef-pickup')?.value.trim() || '';
+      const venue = document.getElementById('ef-venue')?.value.trim() || '';
+      date = document.getElementById('ef-date')?.value || '';
+      const cars = document.getElementById('ef-cars')?.textContent || '1';
+      if (!valid) {
+        const invalidInput = form.querySelector('input[type="text"][style*="var(--accent)"]');
+        if (invalidInput) invalidInput.focus();
+        return;
+      }
+      let url = `checkout.html?service=event_wedding&subType=${encodeURIComponent(subType)}`;
+      if (pick) url += `&pickup=${encodeURIComponent(pick)}`;
+      if (venue) url += `&dropoff=${encodeURIComponent(venue)}`;
+      if (date) url += `&date=${encodeURIComponent(date)}`;
+      if (cars) url += `&cars=${encodeURIComponent(cars)}`;
+      window.location.href = url;
+      return;
+    }
+
     if (svc === 'airport') {
       loc = document.getElementById('af-loc')?.value || '';
       date = document.getElementById('af-date')?.value || '';
@@ -206,10 +265,6 @@ window.goBook = function(svc) {
       loc = document.getElementById('tf-dest')?.value || '';
       date = document.getElementById('tf-date')?.value || '';
       pax = document.getElementById('tf-pax')?.textContent || '1';
-    } else if (svc === 'event') {
-      loc = document.getElementById('ef-venue')?.value || '';
-      date = document.getElementById('ef-date')?.value || '';
-      pax = document.getElementById('ef-cars')?.textContent || '1';
     } else if (svc === 'corporate') {
       const pick = document.getElementById('cf-pick')?.value || '';
       const drop = document.getElementById('cf-drop')?.value || '';
@@ -347,3 +402,33 @@ function initMaskReveals() {
   
   reveals.forEach(el => observer.observe(el));
 }
+
+// --- LIVE PLATFORM CMS SETTINGS SYNC (/api/settings) ---
+(function syncPublicPlatformSettings() {
+  if (typeof window === 'undefined' || !window.location || window.location.protocol === 'file:') return;
+  document.addEventListener('DOMContentLoaded', async () => {
+    try {
+      const res = await fetch('/api/settings');
+      if (!res.ok) return;
+      const data = await res.json();
+      const s = data.settings;
+      if (!s) return;
+      window.RownaaPlatformSettings = s;
+
+      // Apply disabled service toggles to storefront tabs if present
+      if (s.services) {
+        const svcMap = {
+          airport: '[data-svc="airport"]',
+          hourly: '[data-svc="hourly"]',
+          ambulance: '[data-svc="ambulance"]',
+          event_wedding: '[data-svc="event_wedding"]'
+        };
+        Object.entries(svcMap).forEach(([key, sel]) => {
+          if (s.services[key] === false) {
+            document.querySelectorAll(sel).forEach(el => { el.style.display = 'none'; });
+          }
+        });
+      }
+    } catch (_) {}
+  });
+})();

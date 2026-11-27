@@ -206,14 +206,18 @@ describe('Unified Enterprise Backend Core Test Suite', () => {
 
     describe('6. Unified Users & Partner Management', () => {
         it('GET /api/users/customers should return registered customers', async () => {
-            const res = await request(app).get('/api/users/customers');
+            const res = await request(app)
+                .get('/api/users/customers')
+                .set('Cookie', adminCookie);
             expect(res.status).toBe(200);
             expect(res.body.success).toBe(true);
             expect(Array.isArray(res.body.customers)).toBe(true);
         });
 
         it('GET /api/users/owners should return fleet partners', async () => {
-            const res = await request(app).get('/api/users/owners');
+            const res = await request(app)
+                .get('/api/users/owners')
+                .set('Cookie', adminCookie);
             expect(res.status).toBe(200);
             expect(res.body.success).toBe(true);
             expect(Array.isArray(res.body.owners)).toBe(true);

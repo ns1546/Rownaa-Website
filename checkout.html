@@ -2115,13 +2115,138 @@
           <label class="f-label" for="c-service">Service Tier Required</label>
           <div class="input-box">
             <i class="ph ph-car-profile input-icon"></i>
-            <select class="f-input" id="c-service" onchange="updatePrice()">
+            <select class="f-input" id="c-service" onchange="onCheckoutServiceChange()">
               <option value="hourly">Hourly Rental (Inside Dhaka Metro)</option>
               <option value="intercity">Intercity Travel (Outside Dhaka Highway)</option>
               <option value="airport">Airport Transfer (Zone 1 Express)</option>
               <option value="corporate">Corporate Fleet Account</option>
-              <option value="tour">Travel & Tour (Cox's Bazar / Sylhet / Sreemangal)</option>
+              <option value="tour">Travel &amp; Tour (Cox's Bazar / Sylhet / Sreemangal)</option>
+              <option value="ambulance">Ambulance Service (24/7 Emergency &amp; Transfer)</option>
+              <option value="event_wedding">Event &amp; Wedding Fleet</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Ambulance Service Controls -->
+        <div id="checkout-ambulance-panel" style="display:none; background:rgba(255,255,255,0.02); border:1px solid var(--border-subtle); border-radius:12px; padding:18px; margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+            <strong style="font-size:0.92rem; color:var(--accent); display:flex; align-items:center; gap:6px;"><i class="ph-fill ph-first-aid-kit"></i> Ambulance Configuration</strong>
+            <span id="c-amb-dist-info" style="font-size:0.76rem; color:var(--text-secondary); background:rgba(255,255,255,0.05); padding:4px 10px; border-radius:6px;">Estimated Route Distance: 15 km</span>
+          </div>
+          <div class="form-grid">
+            <div class="f-group" style="margin-bottom:0;">
+              <label class="f-label" for="c-amb-category">Ambulance Category</label>
+              <div class="input-box">
+                <i class="ph ph-first-aid input-icon"></i>
+                <select class="f-input" id="c-amb-category" onchange="updatePrice()"></select>
+              </div>
+            </div>
+            <div class="f-group" style="margin-bottom:0;">
+              <label class="f-label" for="c-amb-trip-type">Trip Mode</label>
+              <div class="input-box">
+                <i class="ph ph-arrows-left-right input-icon"></i>
+                <select class="f-input" id="c-amb-trip-type" onchange="onAmbulanceTripTypeChange()">
+                  <option value="one_way">One-Way Transfer</option>
+                  <option value="round_trip">Round-Trip (Return)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="f-group" id="c-amb-nights-wrap" style="display:none; margin-top:14px; margin-bottom:0;">
+            <label class="f-label" for="c-amb-nights">Waiting Nights (if Multi-Day Round Trip)</label>
+            <div class="input-box">
+              <i class="ph ph-moon input-icon"></i>
+              <input type="number" class="f-input" id="c-amb-nights" value="0" min="0" max="14" oninput="updatePrice()" onchange="updatePrice()"/>
+            </div>
+          </div>
+        </div>
+
+        <!-- Event & Wedding Controls -->
+        <div id="checkout-ew-panel" style="display:none; background:rgba(255,255,255,0.02); border:1px solid var(--border-subtle); border-radius:12px; padding:18px; margin-bottom:18px;">
+          <div id="linked-booking-banner" style="display:none; background:rgba(212,255,0,0.1); border:1px solid rgba(212,255,0,0.35); color:var(--accent); padding:10px 14px; border-radius:8px; font-size:0.8rem; font-weight:600; margin-bottom:14px;"></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+            <strong style="font-size:0.92rem; color:var(--accent); display:flex; align-items:center; gap:6px;"><i class="ph-fill ph-sparkle"></i> Event &amp; Wedding Configuration</strong>
+            <span id="c-ew-dhaka-badge" style="font-size:0.76rem; color:var(--success); background:rgba(48,209,88,0.1); border:1px solid rgba(48,209,88,0.3); padding:4px 10px; border-radius:6px; font-weight:600;">Inside Dhaka Zone</span>
+          </div>
+          <div class="form-grid" style="margin-bottom:14px;">
+            <div class="f-group" style="margin-bottom:0;">
+              <label class="f-label" for="c-ew-subtype">Event Option</label>
+              <div class="input-box">
+                <i class="ph ph-crown input-icon"></i>
+                <select class="f-input" id="c-ew-subtype" onchange="onCheckoutEwStateChange()">
+                  <option value="wedding_groom">Wedding Groom Car</option>
+                  <option value="wedding_guest">Wedding Guest Car</option>
+                  <option value="event">Event Car</option>
+                </select>
+              </div>
+            </div>
+            <div class="f-group" style="margin-bottom:0;">
+              <label class="f-label" for="c-ew-guest-count">Approximate Guest Count (Optional)</label>
+              <div class="input-box">
+                <i class="ph ph-users-three input-icon"></i>
+                <input type="number" class="f-input" id="c-ew-guest-count" min="1" placeholder="e.g. 250 (Admin planning info)"/>
+              </div>
+            </div>
+          </div>
+
+          <!-- Multi-row Vehicle Category & Quantity Selector -->
+          <div class="f-group" style="margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span class="f-label" style="margin-bottom:0;">Vehicle Categories &amp; Quantities</span>
+              <button type="button" id="btn-add-ew-row" class="btn-header-action accent" onclick="addCheckoutEwRow()">
+                <i class="ph-bold ph-plus"></i> Add another category
+              </button>
+            </div>
+            <div id="c-ew-rows-container" style="display:flex; flex-direction:column; gap:10px;"></div>
+          </div>
+
+          <div class="form-grid">
+            <div class="f-group" id="c-ew-trip-wrap" style="margin-bottom:0;">
+              <label class="f-label" for="c-ew-trip-type">Trip Type</label>
+              <div class="input-box">
+                <i class="ph ph-arrows-left-right input-icon"></i>
+                <select class="f-input" id="c-ew-trip-type" onchange="onCheckoutEwStateChange()">
+                  <option value="one_way">One-Way</option>
+                  <option value="same_day">Same-Day Round Trip</option>
+                  <option value="multi_day">Multi-Day Round Trip</option>
+                </select>
+              </div>
+            </div>
+            <div class="f-group" id="c-ew-nights-wrap" style="display:none; margin-bottom:0;">
+              <label class="f-label" for="c-ew-nights">Waiting Nights</label>
+              <div class="input-box">
+                <i class="ph ph-moon input-icon"></i>
+                <input type="number" class="f-input" id="c-ew-nights" value="1" min="1" max="14" oninput="updatePrice()" onchange="updatePrice()"/>
+              </div>
+            </div>
+            <div class="f-group" id="c-ew-package-wrap" style="display:none; margin-bottom:0;">
+              <label class="f-label" for="c-ew-package">Event Package (Inside Dhaka)</label>
+              <div class="input-box">
+                <i class="ph ph-clock input-icon"></i>
+                <select class="f-input" id="c-ew-package" onchange="updatePrice()">
+                  <option value="4h">4 Hours Package</option>
+                  <option value="10h">10 Hours Package</option>
+                </select>
+              </div>
+            </div>
+            <div class="f-group" id="c-ew-extra-hours-wrap" style="display:none; margin-bottom:0;">
+              <label class="f-label" for="c-ew-extra-hours">Extra Hours (Beyond Package)</label>
+              <div class="input-box">
+                <i class="ph ph-timer input-icon"></i>
+                <input type="number" class="f-input" id="c-ew-extra-hours" value="0" min="0" max="24" oninput="updatePrice()" onchange="updatePrice()"/>
+              </div>
+            </div>
+            <div class="f-group" id="c-ew-decoration-wrap" style="margin-bottom:0;">
+              <label class="f-label" for="c-ew-decoration">Car Floral Decoration (Groom Inside Dhaka)</label>
+              <div class="input-box">
+                <i class="ph ph-flower-lotus input-icon"></i>
+                <select class="f-input" id="c-ew-decoration" onchange="updatePrice()">
+                  <option value="none">No Decoration (৳0)</option>
+                  <option value="standard">Standard Decoration (৳1,500)</option>
+                  <option value="premium">Premium Decoration (৳3,500)</option>
+                </select>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2140,7 +2265,7 @@
             </div>
             <div class="input-box">
               <i class="ph ph-map-pin-line input-icon"></i>
-              <input type="text" class="f-input" id="c-pickup" required placeholder="e.g. House 12, Road 7, Gulshan 2, Dhaka"/>
+              <input type="text" class="f-input" id="c-pickup" required placeholder="e.g. House 12, Road 7, Gulshan 2, Dhaka" oninput="onCheckoutLocationChange()" onchange="onCheckoutLocationChange()"/>
             </div>
           </div>
           <div class="f-group">
@@ -2152,7 +2277,7 @@
             </div>
             <div class="input-box">
               <i class="ph ph-flag-pennant input-icon"></i>
-              <input type="text" class="f-input" id="c-dropoff" placeholder="e.g. Hazrat Shahjalal Airport / As Directed"/>
+              <input type="text" class="f-input" id="c-dropoff" placeholder="e.g. Hazrat Shahjalal Airport / As Directed" oninput="onCheckoutLocationChange()" onchange="onCheckoutLocationChange()"/>
             </div>
           </div>
         </div>
@@ -2192,12 +2317,12 @@
         <span class="ssl-chip"><i class="ph-fill ph-lock-key"></i> 256-bit SSL</span>
       </div>
 
-      <div class="fare-breakdown">
-        <div class="sc-row">
+      <div class="fare-breakdown" id="s-fare-breakdown">
+        <div class="sc-row" id="s-base-row">
           <span>Vehicle Base Fare</span>
           <strong id="s-base">৳1500</strong>
         </div>
-        <div class="sc-row">
+        <div class="sc-row" id="s-vat-row">
           <span>Govt VAT &amp; Service Tax (5%)</span>
           <strong id="s-vat">৳75</strong>
         </div>
@@ -2207,6 +2332,43 @@
           </span>
           <strong id="s-discount">-৳0</strong>
         </div>
+      </div>
+
+      <!-- Event & Wedding Detailed Breakdown (1 Car) -->
+      <div class="fare-breakdown" id="s-ew-breakdown" style="display:none;">
+        <div class="sc-row" id="s-ew-base-row" style="display:none;">
+          <span>Base Package Fare</span>
+          <strong id="s-ew-base-val">৳0</strong>
+        </div>
+        <div class="sc-row" id="s-ew-extra-hr-row" style="display:none;">
+          <span id="s-ew-extra-hr-label">Extra Hour</span>
+          <strong id="s-ew-extra-hr-val">৳0</strong>
+        </div>
+        <div class="sc-row" id="s-ew-extra-km-row" style="display:none;">
+          <span id="s-ew-extra-km-label">Extra KM</span>
+          <strong id="s-ew-extra-km-val">৳0</strong>
+        </div>
+        <div class="sc-row">
+          <span>Car Fare</span>
+          <strong id="s-ew-car-fare">৳0</strong>
+        </div>
+        <div class="sc-row" id="s-ew-dec-row" style="display:none;">
+          <span>Decoration (100% Advance)</span>
+          <strong id="s-ew-dec-val">৳0</strong>
+        </div>
+        <div class="sc-row" style="color:var(--accent);">
+          <span id="s-ew-advance-label">Advance Payable (25% Car + 100% Dec)</span>
+          <strong id="s-ew-advance" style="color:var(--accent);">৳0</strong>
+        </div>
+        <div class="sc-row">
+          <span>Balance Due to Driver (75% Car Fare)</span>
+          <strong id="s-ew-driver-balance">৳0</strong>
+        </div>
+      </div>
+
+      <!-- Event & Wedding Multi-Car Quote Notice (2+ Cars) -->
+      <div id="s-ew-quote-box" style="display:none; background:rgba(212,255,0,0.08); border:1px solid rgba(212,255,0,0.35); border-radius:10px; padding:14px; margin-bottom:18px; color:var(--accent); font-size:0.86rem; font-weight:600; line-height:1.45;">
+        <i class="ph-fill ph-phone-call"></i> Quote upon confirmation — our representative will contact you very soon.
       </div>
 
       <!-- Vouchers Hub Trigger -->
@@ -2265,12 +2427,12 @@
       </div>
 
       <!-- Grand Total -->
-      <div class="sc-total-box">
+      <div class="sc-total-box" id="s-total-row-box">
         <div class="sc-total-row">
           <span class="total-label">Total Payable</span>
           <span class="total-amount" id="s-total">৳1575</span>
         </div>
-        <div class="total-note">All fuel, vehicle sanitation, tolls &amp; VAT included</div>
+        <div class="total-note" id="s-total-note">All fuel, vehicle sanitation, tolls &amp; VAT included</div>
       </div>
       
       <!-- Inline Notice / Error Banner -->
@@ -2309,14 +2471,14 @@
       <i class="ph-fill ph-check-circle"></i>
     </div>
     
-    <h2 class="conf-heading">Reservation Confirmed!</h2>
-    <p class="conf-desc">Your chauffeur has been scheduled in the Rownaa dispatch engine. An official booking confirmation has been recorded.</p>
+    <h2 class="conf-heading" id="conf-heading-text">Reservation Confirmed!</h2>
+    <p class="conf-desc" id="conf-desc-text">Your chauffeur has been scheduled in the Rownaa dispatch engine. An official booking confirmation has been recorded.</p>
     
     <!-- Trip Ticket Summary -->
     <div class="conf-ticket">
       <div class="ticket-header-row">
         <span class="ticket-code">REFERENCE: <strong id="conf-booking-id">#BK-94812</strong></span>
-        <span class="ticket-badge"><i class="ph-fill ph-circle"></i> Confirmed</span>
+        <span class="ticket-badge" id="conf-ticket-status-badge"><i class="ph-fill ph-circle"></i> Confirmed</span>
       </div>
       <div class="ticket-grid">
         <div class="tg-item">
@@ -2343,6 +2505,16 @@
           <span class="tg-label">Total Amount</span>
           <span class="tg-val" id="conf-total-val" style="color:var(--accent);">৳1575</span>
         </div>
+      </div>
+    </div>
+
+    <!-- Groom <-> Guest Cross-Sell Prompt -->
+    <div id="conf-cross-sell-box" style="display:none; background:rgba(212,255,0,0.08); border:1px solid rgba(212,255,0,0.35); border-radius:12px; padding:16px; margin-bottom:18px; text-align:left;">
+      <div id="conf-cross-sell-question" style="font-weight:700; color:#fff; font-size:0.95rem; margin-bottom:10px;">Do you also want to book Guest cars?</div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" id="btn-cross-sell-yes" onclick="acceptCrossSellBooking()" style="background:var(--accent); color:#000; font-weight:800; padding:9px 18px; border-radius:8px; font-size:0.85rem;">Yes</button>
+        <button type="button" id="btn-cross-sell-skip" onclick="dismissCrossSellBooking()" style="background:var(--bg-surface); color:#fff; border:1px solid var(--border-strong); font-weight:600; padding:9px 18px; border-radius:8px; font-size:0.85rem;">Skip</button>
+        <button type="button" id="btn-cross-sell-no" onclick="dismissCrossSellBooking()" style="background:transparent; color:var(--text-secondary); border:1px solid var(--border-subtle); font-weight:600; padding:9px 18px; border-radius:8px; font-size:0.85rem;">No</button>
       </div>
     </div>
 
@@ -2597,13 +2769,22 @@
         <i class="ph-bold ph-lock-key"></i> Sign In &amp; Confirm Reservation
       </button>
 
-      <!-- 1-Click Demo Login Pill for quick testing -->
-      <div class="agm-demo-box">
-        <span>Fast Evaluation:</span>
+      <!-- 1-Click Demo Login Pill (hidden in production; visible only in file:// or ?demo=1) -->
+      <div class="agm-demo-box" id="agm-demo-box" style="display:none;">
+        <span>Preview Mode:</span>
         <button type="button" class="btn-quick-demo" onclick="quickFillCustomerAuth('customer', 'customer123')">
           ⚡ 1-Click Demo Rider (Faisal Ahmed)
         </button>
       </div>
+      <script>
+        (function(){
+          const p = new URLSearchParams(window.location.search);
+          if (window.location.protocol === 'file:' || p.get('demo') === '1') {
+            const box = document.getElementById('agm-demo-box');
+            if (box) box.style.display = 'flex';
+          }
+        })();
+      </script>
     </div>
 
     <!-- Tab 2: Quick Register -->
@@ -2636,6 +2817,11 @@
 <script src="js/bookings.js"></script>
 <script src="js/inventory.js"></script>
 <script>
+  function escHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t));
+  }
+
   let currentCarClass = 'sedan_economy';
   let redirectInterval = null;
   let activeMapTarget = 'pickup';
@@ -2761,10 +2947,10 @@
       document.getElementById('rfc-avatar-icon').textContent = initials;
     }
     if (phone) {
-      document.getElementById('rfc-display-phone').innerHTML = `<i class="ph ph-phone"></i> ${phone}`;
+      document.getElementById('rfc-display-phone').innerHTML = `<i class="ph ph-phone"></i> ${escHtml(phone)}`;
     }
     if (email) {
-      document.getElementById('rfc-display-email').innerHTML = `<i class="ph ph-envelope"></i> ${email}`;
+      document.getElementById('rfc-display-email').innerHTML = `<i class="ph ph-envelope"></i> ${escHtml(email)}`;
     }
   }
 
@@ -2869,7 +3055,7 @@
       banner.style.background = 'rgba(48, 209, 88, 0.12)';
       banner.style.border = '1px solid rgba(48, 209, 88, 0.35)';
       banner.style.color = 'var(--success)';
-      banner.innerHTML = `<i class="ph-fill ph-check-circle"></i> Voucher <strong>${code}</strong> successfully applied to your reservation fare!`;
+      banner.innerHTML = `<i class="ph-fill ph-check-circle"></i> Voucher <strong>${escHtml(code)}</strong> successfully applied to your reservation fare!`;
       banner.style.display = 'block';
       setTimeout(() => { banner.style.display = 'none'; }, 4000);
     }
@@ -2960,17 +3146,20 @@ function onMapSearchInput(query) {
     }
   }
 
+  let _lastSearchSuggestions = [];
   function renderSearchSuggestions(items) {
     const dropdown = document.getElementById('uber-suggestions');
     if (!dropdown) return;
 
     if (!items || items.length === 0) {
+      _lastSearchSuggestions = [];
       dropdown.style.display = 'none';
       return;
     }
 
+    _lastSearchSuggestions = items;
     const gpsItemHtml = `
-      <div class="uber-suggestion-item" onclick="locateUserCurrentPosition()" style="background:rgba(212,255,0,0.06);border-bottom:1px solid rgba(255,255,255,0.08);">
+      <div class="uber-suggestion-item" data-search-gps="1" style="background:rgba(212,255,0,0.06);border-bottom:1px solid rgba(255,255,255,0.08);">
         <div class="usi-icon gps-icon"><i class="ph-bold ph-crosshair"></i></div>
         <div class="usi-text">
           <div class="usi-primary" style="color:var(--accent);">Use Your Present Location (GPS)</div>
@@ -2979,14 +3168,24 @@ function onMapSearchInput(query) {
       </div>
     `;
     dropdown.innerHTML = gpsItemHtml + items.map((item, idx) => `
-      <div class="uber-suggestion-item" onclick="selectSearchResult(${idx}, ${item.lat}, ${item.lng}, '${item.name.replace(/'/g, "\\'")}')">
+      <div class="uber-suggestion-item" data-search-idx="${idx}">
         <div class="usi-icon"><i class="ph-fill ph-map-pin"></i></div>
         <div class="usi-text">
-          <div class="usi-primary">${item.name}</div>
-          <div class="usi-secondary">${item.area || 'Bangladesh'}</div>
+          <div class="usi-primary">${escHtml(item.name)}</div>
+          <div class="usi-secondary">${escHtml(item.area || 'Bangladesh')}</div>
         </div>
       </div>
     `).join('');
+
+    const gpsBtn = dropdown.querySelector('[data-search-gps]');
+    if (gpsBtn) gpsBtn.addEventListener('click', () => locateUserCurrentPosition());
+    dropdown.querySelectorAll('[data-search-idx]').forEach(el => {
+      el.addEventListener('click', () => {
+        const idx = parseInt(el.dataset.searchIdx, 10);
+        const item = _lastSearchSuggestions[idx];
+        if (item) selectSearchResult(idx, Number(item.lat), Number(item.lng), String(item.name || ''));
+      });
+    });
 
     dropdown.style.display = 'flex';
   }
@@ -3408,7 +3607,7 @@ function onMapSearchInput(query) {
       document.getElementById('c-dropoff').value = selectedMapLocation.name;
     }
     closeMapModal();
-    updatePrice();
+    onCheckoutLocationChange();
   }
 
   function closeSuccessModal() {
@@ -3417,14 +3616,455 @@ function onMapSearchInput(query) {
   }
 
   // =========================================================
+  // AMBULANCE & EVENT/WEDDING CHECKOUT STATE & HELPERS
+  // =========================================================
+  const EW_CATEGORIES = [
+    { id: 'sedan_economy', name: 'Sedan Economy (4 Seats)' },
+    { id: 'sedan_standard', name: 'Sedan Standard (4 Seats)' },
+    { id: 'sedan_premium', name: 'Sedan Premium (4 Seats)' },
+    { id: 'noah', name: 'Noah (7 Seats)' },
+    { id: 'chander_gari', name: 'Chander Gari (8 Seats)' },
+    { id: 'hiace', name: 'HiAce (11 Seats)' },
+    { id: 'luxury_prado', name: 'Luxury Prado / Camry (6 Seats)' }
+  ];
+
+  let checkoutEwRows = [{ category: 'sedan_economy', quantity: 1 }];
+  let estimatedRouteKm = 15;
+  let lastCalcSeq = 0;
+  let linkedEventBookingId = null;
+  let lastCreatedBookingMeta = null;
+  let _distEstimateTimer = null;
+
+  function _haversineKmLocal(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+    return Math.max(1, Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))));
+  }
+
+  function _matchLocalCoords(text) {
+    if (!text) return null;
+    const q = String(text).toLowerCase();
+    for (const item of LOCATION_DATABASE) {
+      const firstWord = item.name.toLowerCase().split(' ')[0];
+      if (q.includes(item.name.toLowerCase()) || (firstWord.length > 3 && q.includes(firstWord))) {
+        return { lat: item.lat, lng: item.lng };
+      }
+    }
+    return null;
+  }
+
+  function _computeLocalFallbackDistance(pickup, dropoff) {
+    const p = _matchLocalCoords(pickup);
+    const d = _matchLocalCoords(dropoff);
+    if (p && d) return _haversineKmLocal(p.lat, p.lng, d.lat, d.lng);
+    if (window.PricingEngine && !window.PricingEngine.isInsideDhaka(pickup, dropoff)) {
+      return 200;
+    }
+    return 15;
+  }
+
+  async function refreshEstimatedDistance() {
+    const pickup = document.getElementById('c-pickup')?.value.trim() || '';
+    const dropoff = document.getElementById('c-dropoff')?.value.trim() || '';
+    estimatedRouteKm = _computeLocalFallbackDistance(pickup, dropoff);
+
+    if (typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:' && pickup && dropoff) {
+      try {
+        const res = await fetch('/api/dispatch/estimate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ pickupLocation: pickup, dropoffLocation: dropoff, service: 'intercity' })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.route?.distanceKm) {
+            estimatedRouteKm = Math.max(1, Math.round(data.route.distanceKm));
+          }
+        }
+      } catch (e) {}
+    }
+
+    const distBadge = document.getElementById('c-amb-dist-info');
+    if (distBadge) {
+      distBadge.textContent = `Estimated Route Distance: ${estimatedRouteKm} km`;
+    }
+  }
+
+  function populateCheckoutAmbulanceCategories() {
+    const sel = document.getElementById('c-amb-category');
+    if (!sel || !window.PricingEngine) return;
+    const cats = (window.PricingEngine.config?.ambulance?.categories || []).filter(c => c.active !== false);
+    const prev = sel.value;
+    if (cats.length === 0) {
+      sel.innerHTML = '<option value="">No ambulance categories currently available</option>';
+      return;
+    }
+    sel.innerHTML = cats.map(c => `<option value="${escHtml(c.id)}">${escHtml(c.name)}</option>`).join('');
+    if (prev && cats.some(c => c.id === prev)) {
+      sel.value = prev;
+    }
+  }
+
+  function renderCheckoutEwRows() {
+    const container = document.getElementById('c-ew-rows-container');
+    if (!container) return;
+    container.innerHTML = checkoutEwRows.map((row, idx) => {
+      const optionsHtml = EW_CATEGORIES.map(c =>
+        `<option value="${escHtml(c.id)}" ${row.category === c.id ? 'selected' : ''}>${escHtml(c.name)}</option>`
+      ).join('');
+      const removeBtn = checkoutEwRows.length > 1
+        ? `<button type="button" class="btn-header-action" style="color:#ff453a;border-color:rgba(255,69,58,0.35);padding:10px 12px;" aria-label="Remove category row ${idx + 1}" onclick="removeCheckoutEwRow(${idx})"><i class="ph ph-trash"></i></button>`
+        : '';
+      return `
+        <div class="ew-cat-row" style="display:grid; grid-template-columns: 1fr 110px auto; gap:10px; align-items:center;">
+          <select class="f-input" style="padding-left:14px;" aria-label="Vehicle category row ${idx + 1}" onchange="updateCheckoutEwRow(${idx}, 'category', this.value)">
+            ${optionsHtml}
+          </select>
+          <input type="number" class="f-input" style="padding-left:14px;" min="1" max="50" value="${Number(row.quantity) || 1}" aria-label="Quantity row ${idx + 1}" oninput="updateCheckoutEwRow(${idx}, 'quantity', this.value)" onchange="updateCheckoutEwRow(${idx}, 'quantity', this.value)"/>
+          ${removeBtn}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function addCheckoutEwRow() {
+    checkoutEwRows.push({ category: 'sedan_standard', quantity: 1 });
+    renderCheckoutEwRows();
+    onCheckoutEwStateChange();
+  }
+
+  function removeCheckoutEwRow(idx) {
+    if (checkoutEwRows.length <= 1) return;
+    checkoutEwRows.splice(idx, 1);
+    renderCheckoutEwRows();
+    onCheckoutEwStateChange();
+  }
+
+  function updateCheckoutEwRow(idx, field, val) {
+    if (!checkoutEwRows[idx]) return;
+    if (field === 'quantity') {
+      checkoutEwRows[idx].quantity = Math.max(1, parseInt(val, 10) || 1);
+    } else {
+      checkoutEwRows[idx].category = val;
+    }
+    onCheckoutEwStateChange();
+  }
+
+  function getCheckoutEwTotalCars() {
+    return checkoutEwRows.reduce((s, r) => s + (Number(r.quantity) || 0), 0);
+  }
+
+  function syncDecorationSelectLabels() {
+    const decSel = document.getElementById('c-ew-decoration');
+    if (!decSel || !window.PricingEngine) return;
+    const decCfg = window.PricingEngine.config?.eventWedding?.decoration || { standard: 1500, premium: 3500 };
+    const current = decSel.value || 'none';
+    decSel.innerHTML = `
+      <option value="none">No Decoration (৳0)</option>
+      <option value="standard">Standard Decoration (৳${Number(decCfg.standard || 1500).toLocaleString()})</option>
+      <option value="premium">Premium Decoration (৳${Number(decCfg.premium || 3500).toLocaleString()})</option>
+    `;
+    decSel.value = ['none', 'standard', 'premium'].includes(current) ? current : 'none';
+  }
+
+  function onAmbulanceTripTypeChange() {
+    const tripMode = document.getElementById('c-amb-trip-type')?.value || 'one_way';
+    const nightsWrap = document.getElementById('c-amb-nights-wrap');
+    if (nightsWrap) {
+      nightsWrap.style.display = tripMode === 'round_trip' ? 'block' : 'none';
+    }
+    updatePrice();
+  }
+
+  function onCheckoutLocationChange() {
+    clearTimeout(_distEstimateTimer);
+    _distEstimateTimer = setTimeout(async () => {
+      await refreshEstimatedDistance();
+      const svc = document.getElementById('c-service')?.value;
+      if (svc === 'event_wedding') {
+        onCheckoutEwStateChange();
+      } else {
+        updatePrice();
+      }
+    }, 150);
+  }
+
+  function onCheckoutEwStateChange() {
+    const subType = document.getElementById('c-ew-subtype')?.value || 'wedding_groom';
+    const pickup = document.getElementById('c-pickup')?.value || '';
+    const dropoff = document.getElementById('c-dropoff')?.value || '';
+    const isInsideDhaka = window.PricingEngine ? window.PricingEngine.isInsideDhaka(pickup, dropoff) : true;
+    const totalCars = getCheckoutEwTotalCars();
+
+    const dhakaBadge = document.getElementById('c-ew-dhaka-badge');
+    if (dhakaBadge) {
+      if (isInsideDhaka) {
+        dhakaBadge.textContent = 'Inside Dhaka Zone';
+        dhakaBadge.style.color = 'var(--success)';
+        dhakaBadge.style.borderColor = 'rgba(48,209,88,0.3)';
+        dhakaBadge.style.background = 'rgba(48,209,88,0.1)';
+      } else {
+        dhakaBadge.textContent = 'Outside Dhaka (Intercity Rates)';
+        dhakaBadge.style.color = '#f59e0b';
+        dhakaBadge.style.borderColor = 'rgba(245,158,11,0.35)';
+        dhakaBadge.style.background = 'rgba(245,158,11,0.1)';
+      }
+    }
+
+    // Show/hide package vs trip type
+    const pkgWrap = document.getElementById('c-ew-package-wrap');
+    const extraHrWrap = document.getElementById('c-ew-extra-hours-wrap');
+    const tripWrap = document.getElementById('c-ew-trip-wrap');
+    const nightsWrap = document.getElementById('c-ew-nights-wrap');
+    const decWrap = document.getElementById('c-ew-decoration-wrap');
+    const decSel = document.getElementById('c-ew-decoration');
+
+    const isEventInside = (subType === 'event' && isInsideDhaka);
+    if (pkgWrap) pkgWrap.style.display = isEventInside ? 'block' : 'none';
+    if (extraHrWrap) extraHrWrap.style.display = isEventInside ? 'block' : 'none';
+    if (tripWrap) tripWrap.style.display = isEventInside ? 'none' : 'block';
+
+    const tripVal = document.getElementById('c-ew-trip-type')?.value || 'one_way';
+    if (nightsWrap) {
+      nightsWrap.style.display = (!isEventInside && tripVal === 'multi_day') ? 'block' : 'none';
+    }
+
+    // Decoration ONLY for Wedding Groom Car inside Dhaka with 1 car
+    const showDecoration = (subType === 'wedding_groom' && isInsideDhaka && totalCars === 1);
+    if (decWrap) decWrap.style.display = showDecoration ? 'block' : 'none';
+    if (!showDecoration && decSel) decSel.value = 'none';
+
+    syncDecorationSelectLabels();
+    updatePrice();
+  }
+
+  function updateVehicleShowcaseForService(service) {
+    const titleEl = document.getElementById('car-display-name');
+    const badgeEl = document.getElementById('car-category-badge');
+    const seatsEl = document.getElementById('car-seats-spec')?.querySelector('span');
+    const bagsEl = document.getElementById('car-bags-spec')?.querySelector('span');
+    const hiddenVeh = document.getElementById('c-vehicle');
+
+    if (service === 'ambulance') {
+      const catId = document.getElementById('c-amb-category')?.value || '';
+      const cat = (window.PricingEngine?.config?.ambulance?.categories || []).find(c => c.id === catId);
+      const label = cat ? cat.name : 'Ambulance Service';
+      const equip = (cat && Array.isArray(cat.defaultEquipment) && cat.defaultEquipment.length > 0)
+        ? cat.defaultEquipment.join(', ')
+        : 'Medical Transfer Ready';
+      if (titleEl) titleEl.textContent = label;
+      if (badgeEl) badgeEl.textContent = '24/7 Emergency Ambulance';
+      if (seatsEl) seatsEl.textContent = 'Patient + Attendants';
+      if (bagsEl) bagsEl.textContent = equip;
+      if (hiddenVeh) hiddenVeh.value = label;
+    } else if (service === 'event_wedding') {
+      const subType = document.getElementById('c-ew-subtype')?.value || 'wedding_groom';
+      const labelMap = {
+        wedding_groom: 'Wedding Groom Car',
+        wedding_guest: 'Wedding Guest Fleet',
+        event: 'Event Chauffeur Fleet'
+      };
+      const summary = checkoutEwRows.map(r => `${r.quantity}x ${r.category.replace(/_/g, ' ')}`).join(', ');
+      if (titleEl) titleEl.textContent = labelMap[subType] || 'Event & Wedding Fleet';
+      if (badgeEl) badgeEl.textContent = 'Event & Wedding';
+      if (seatsEl) seatsEl.textContent = `${getCheckoutEwTotalCars()} Vehicle(s)`;
+      if (bagsEl) bagsEl.textContent = summary;
+      if (hiddenVeh) hiddenVeh.value = summary;
+    }
+  }
+
+  function onCheckoutServiceChange() {
+    const service = document.getElementById('c-service')?.value || 'hourly';
+    const ambPanel = document.getElementById('checkout-ambulance-panel');
+    const ewPanel = document.getElementById('checkout-ew-panel');
+
+    if (ambPanel) ambPanel.style.display = service === 'ambulance' ? 'block' : 'none';
+    if (ewPanel) ewPanel.style.display = service === 'event_wedding' ? 'block' : 'none';
+
+    if (service === 'ambulance') {
+      populateCheckoutAmbulanceCategories();
+      onAmbulanceTripTypeChange();
+    } else if (service === 'event_wedding') {
+      renderCheckoutEwRows();
+      onCheckoutEwStateChange();
+    } else {
+      updatePrice();
+    }
+  }
+
+  // =========================================================
   // PRICE ENGINE
   // =========================================================
-  function updatePrice() {
+  async function updatePrice() {
     if (!window.PricingEngine) return;
+    const seq = ++lastCalcSeq;
     const service = document.getElementById('c-service').value;
     const normCat = window.PricingEngine._normalizeCategory(currentCarClass || 'sedan_economy');
+
+    const baseRow = document.getElementById('s-base-row');
+    const vatRow = document.getElementById('s-vat-row');
+    const discountRow = document.getElementById('s-discount-row');
+    const ewBreakdown = document.getElementById('s-ew-breakdown');
+    const ewQuoteBox = document.getElementById('s-ew-quote-box');
+    const totalBox = document.getElementById('s-total-row-box');
+    const totalNote = document.getElementById('s-total-note');
+
+    // Reset display modes
+    if (baseRow) baseRow.style.display = 'flex';
+    if (vatRow) vatRow.style.display = 'flex';
+    if (ewBreakdown) ewBreakdown.style.display = 'none';
+    if (ewQuoteBox) ewQuoteBox.style.display = 'none';
+    if (totalBox) totalBox.style.display = 'block';
+    if (totalNote) totalNote.textContent = 'All fuel, vehicle sanitation, tolls & VAT included';
+
+    if (service === 'ambulance') {
+      updateVehicleShowcaseForService('ambulance');
+      // CRITICAL: Hide Base Fare, Per-KM, and VAT for Ambulance; show ONLY Total Price
+      if (baseRow) baseRow.style.display = 'none';
+      if (vatRow) vatRow.style.display = 'none';
+      if (discountRow) discountRow.style.display = 'none';
+
+      const catId = document.getElementById('c-amb-category')?.value || '';
+      const tripMode = document.getElementById('c-amb-trip-type')?.value || 'one_way';
+      const isRoundTrip = tripMode === 'round_trip';
+      const nights = isRoundTrip ? (parseInt(document.getElementById('c-amb-nights')?.value, 10) || 0) : 0;
+      const promo = (document.getElementById('c-promo')?.value || '').trim().toUpperCase();
+
+      if (!catId) {
+        document.getElementById('s-total').textContent = 'Unavailable';
+        return;
+      }
+
+      const calc = await window.PricingEngine.calculateRemote({
+        service: 'ambulance',
+        ambulanceCategoryId: catId,
+        distance: estimatedRouteKm,
+        isRoundTrip,
+        nights,
+        promoCode: promo || undefined
+      });
+      if (seq !== lastCalcSeq) return;
+
+      const finalVal = calc ? (calc.netPayable ?? calc.total) : null;
+      document.getElementById('s-total').textContent = (finalVal !== null && finalVal !== undefined) ? `৳${finalVal}` : '৳0';
+      if (totalNote) totalNote.textContent = 'All-inclusive Ambulance Transfer Fare';
+      return;
+    }
+
+    if (service === 'event_wedding') {
+      updateVehicleShowcaseForService('event_wedding');
+      if (baseRow) baseRow.style.display = 'none';
+      if (vatRow) vatRow.style.display = 'none';
+      if (discountRow) discountRow.style.display = 'none';
+
+      const subType = document.getElementById('c-ew-subtype')?.value || 'wedding_groom';
+      const pickup = document.getElementById('c-pickup')?.value.trim() || '';
+      const dropoff = document.getElementById('c-dropoff')?.value.trim() || '';
+      const isInsideDhaka = window.PricingEngine.isInsideDhaka(pickup, dropoff);
+      const totalCars = getCheckoutEwTotalCars();
+      const tripVal = document.getElementById('c-ew-trip-type')?.value || 'one_way';
+      const isRoundTrip = tripVal !== 'one_way';
+      const nights = tripVal === 'multi_day' ? (parseInt(document.getElementById('c-ew-nights')?.value, 10) || 1) : 0;
+      const is10Hour = (document.getElementById('c-ew-package')?.value || '4h') === '10h';
+      const extraHours = (subType === 'event' && isInsideDhaka)
+        ? Math.max(0, parseInt(document.getElementById('c-ew-extra-hours')?.value, 10) || 0)
+        : 0;
+      const decorationTier = (subType === 'wedding_groom' && isInsideDhaka && totalCars === 1)
+        ? (document.getElementById('c-ew-decoration')?.value || 'none')
+        : 'none';
+      const promo = (document.getElementById('c-promo')?.value || '').trim().toUpperCase();
+
+      if (totalCars >= 2) {
+        if (ewQuoteBox) ewQuoteBox.style.display = 'block';
+        if (totalBox) totalBox.style.display = 'none';
+        document.getElementById('s-total').textContent = 'Quote Pending';
+        return;
+      }
+
+      const calc = await window.PricingEngine.calculateRemote({
+        service: 'event_wedding',
+        subType,
+        rows: checkoutEwRows,
+        pickupLocation: pickup,
+        dropoffLocation: dropoff,
+        isInsideDhaka,
+        distance: estimatedRouteKm,
+        isRoundTrip,
+        nights,
+        is10Hour,
+        extraHours,
+        decorationTier,
+        promoCode: promo || undefined
+      });
+      if (seq !== lastCalcSeq || !calc) return;
+
+      if (discountRow) {
+        if (calc.discount > 0) {
+          discountRow.style.display = 'flex';
+          const discLbl = document.getElementById('s-discount-label');
+          const discVal = document.getElementById('s-discount');
+          if (discLbl) discLbl.textContent = promo || 'PROMO';
+          if (discVal) discVal.textContent = `-৳${calc.discount}`;
+        } else {
+          discountRow.style.display = 'none';
+        }
+      }
+
+      if (ewBreakdown) ewBreakdown.style.display = 'flex';
+      const basePkgRow = document.getElementById('s-ew-base-row');
+      const extraHrRow = document.getElementById('s-ew-extra-hr-row');
+      const extraKmRow = document.getElementById('s-ew-extra-km-row');
+      const showEventHourly = (subType === 'event' && isInsideDhaka && calc.pricingSource === 'event_inside_dhaka_hourly');
+      if (basePkgRow) {
+        basePkgRow.style.display = showEventHourly ? 'flex' : 'none';
+        if (showEventHourly) {
+          document.getElementById('s-ew-base-val').textContent = `৳${calc.baseFare ?? 0}`;
+        }
+      }
+      if (extraHrRow) {
+        extraHrRow.style.display = showEventHourly ? 'flex' : 'none';
+        if (showEventHourly) {
+          document.getElementById('s-ew-extra-hr-label').textContent = `Extra Hour (${calc.extraHours ?? 0} hr)`;
+          document.getElementById('s-ew-extra-hr-val').textContent = `৳${calc.extraHourCharge ?? 0}`;
+        }
+      }
+      if (extraKmRow) {
+        extraKmRow.style.display = showEventHourly ? 'flex' : 'none';
+        if (showEventHourly) {
+          document.getElementById('s-ew-extra-km-label').textContent = `Extra KM (${calc.extraKm ?? 0} km)`;
+          document.getElementById('s-ew-extra-km-val').textContent = `৳${calc.extraKmCharge ?? 0}`;
+        }
+      }
+      document.getElementById('s-ew-car-fare').textContent = `৳${calc.carFare ?? 0}`;
+
+      const decRow = document.getElementById('s-ew-dec-row');
+      if (decRow) {
+        if (calc.decorationCharge > 0) {
+          decRow.style.display = 'flex';
+          document.getElementById('s-ew-dec-val').textContent = `৳${calc.decorationCharge}`;
+        } else {
+          decRow.style.display = 'none';
+        }
+      }
+
+      const advPct = calc.carAdvancePercent ?? 25;
+      const advLbl = document.getElementById('s-ew-advance-label');
+      if (advLbl) {
+        advLbl.textContent = calc.decorationCharge > 0
+          ? `Advance Payable (${advPct}% Car + 100% Dec)`
+          : `Advance Payable (${advPct}% Car Fare)`;
+      }
+      document.getElementById('s-ew-advance').textContent = `৳${calc.advanceAmount ?? 0}`;
+      document.getElementById('s-ew-driver-balance').textContent = `৳${calc.driverBalance ?? 0}`;
+      document.getElementById('s-total').textContent = `৳${calc.netPayable ?? calc.total ?? 0}`;
+      if (totalNote) totalNote.textContent = 'Pay advance to confirm; balance paid directly to chauffeur';
+      return;
+    }
+
     let result = null;
-    
     if (service === 'hourly') {
       result = window.PricingEngine.calculateHourly(normCat, false, 0, 0);
     } else if (service === 'intercity') {
@@ -3436,25 +4076,18 @@ function onMapSearchInput(query) {
     } else if (service === 'tour') {
       result = window.PricingEngine.calculateTour ? window.PricingEngine.calculateTour('rt_cox', normCat, 0) : { baseFare: 26000, total: 26000 };
     }
-    
+
     if (result) {
       let base = result.baseFare || result.total || 2500;
-      
+
       let discount = 0;
       const promo = (document.getElementById('c-promo').value || '').trim().toUpperCase();
-      
-      if (promo === 'ROWNAA20' || promo === 'VIP20') {
-        discount = Math.min(1000, Math.round(base * 0.20));
-      } else if (promo === 'WELCOME50') {
-        discount = Math.min(base, 250);
-      } else if (promo === 'AIRPORTVIP') {
-        discount = Math.min(base, 300);
-      } else if (promo === 'INTERCITY10' || promo === 'ROWNAA10') {
-        discount = Math.round(base * 0.10);
-      } else if (promo === 'CASHBACK100') {
+
+      if (window.PricingEngine && typeof window.PricingEngine._computePromoDiscount === 'function') {
+        discount = window.PricingEngine._computePromoDiscount(base, promo);
+      }
+      if (!discount && promo === 'CASHBACK100') {
         discount = Math.min(base, 100);
-      } else if (promo === 'WELCOME5') {
-        discount = Math.round(base * 0.05);
       }
 
       if (discount > 0) {
@@ -3464,7 +4097,7 @@ function onMapSearchInput(query) {
       } else {
         document.getElementById('s-discount-row').style.display = 'none';
       }
-      
+
       const afterDiscount = Math.max(0, base - discount);
       document.getElementById('s-base').textContent = `৳${base}`;
       const vat = Math.round(afterDiscount * 0.05);
@@ -3475,10 +4108,14 @@ function onMapSearchInput(query) {
 
   // Real-time Pricing Sync across browser tabs & admin changes
   window.addEventListener('pricingUpdated', () => {
+    populateCheckoutAmbulanceCategories();
+    syncDecorationSelectLabels();
     if (typeof updatePrice === 'function') updatePrice();
   });
   window.addEventListener('storage', (e) => {
     if (e.key === 'rownaa_master_pricing') {
+      populateCheckoutAmbulanceCategories();
+      syncDecorationSelectLabels();
       if (typeof updatePrice === 'function') updatePrice();
     }
   });
@@ -3499,11 +4136,11 @@ function onMapSearchInput(query) {
     const name = document.getElementById('c-name')?.value || '';
 
     const previewVeh = document.getElementById('agm-preview-vehicle');
-    if (previewVeh) previewVeh.innerHTML = `<i class="ph-bold ph-car"></i> ${vehicle}`;
+    if (previewVeh) previewVeh.innerHTML = `<i class="ph-bold ph-car"></i> ${escHtml(vehicle)}`;
     const previewPrice = document.getElementById('agm-preview-price');
     if (previewPrice) previewPrice.textContent = price;
     const previewRoute = document.getElementById('agm-preview-route');
-    if (previewRoute) previewRoute.innerHTML = `<span>${pickup}</span> <i class="ph ph-arrow-right"></i> <span>${dropoff}</span>`;
+    if (previewRoute) previewRoute.innerHTML = `<span>${escHtml(pickup)}</span> <i class="ph ph-arrow-right"></i> <span>${escHtml(dropoff)}</span>`;
 
     const userInp = document.getElementById('agm-login-user');
     if (userInp && !userInp.value) userInp.value = phone;
@@ -3683,20 +4320,27 @@ function onMapSearchInput(query) {
     const dropoff = document.getElementById('c-dropoff').value.trim();
     const date = document.getElementById('c-date').value;
     const time = document.getElementById('c-time').value;
+    const service = document.getElementById('c-service').value;
 
     // Reset alert
     const errorBanner = document.getElementById('checkout-error-banner');
     if (errorBanner) errorBanner.style.display = 'none';
 
-    if (!name || !phone || !pickup || !date || !time) {
+    if (!name || !phone || !pickup || !date || !time || ((service === 'ambulance' || service === 'event_wedding') && !dropoff)) {
+      const msg = ((service === 'ambulance' || service === 'event_wedding') && !dropoff)
+        ? "Please enter a Dropoff / Hospital / Venue destination."
+        : "Please fill out all required fields: Name, Phone, Pickup Location, Date, and Time.";
       if (errorBanner) {
         errorBanner.style.background = 'rgba(255,69,58,0.12)';
         errorBanner.style.border = '1px solid rgba(255,69,58,0.3)';
         errorBanner.style.color = '#ff453a';
-        errorBanner.textContent = "Please fill out all required fields: Name, Phone, Pickup Location, Date, and Time.";
+        errorBanner.textContent = msg;
         errorBanner.style.display = 'block';
       } else {
-        alert("Please fill out all required fields: Name, Phone, Pickup Location, Date, and Time.");
+        alert(msg);
+      }
+      if ((service === 'ambulance' || service === 'event_wedding') && !dropoff) {
+        document.getElementById('c-dropoff')?.focus();
       }
       return;
     }
@@ -3754,14 +4398,68 @@ function onMapSearchInput(query) {
       customerEmail: email || `${phone}@rownaa.com`,
       customerPhone: phone || user.phone || '+880 1711 000000',
       pickupLocation: pickup,
-      dropoffLocation: dropoff || 'As Directed',
+      dropoffLocation: (service === 'ambulance' || service === 'event_wedding') ? dropoff : (dropoff || 'As Directed'),
       vehicle: vehicleName,
       service: service,
       dateTime: scheduledDateTime,
       price: priceText,
       paymentMethod: paymentMethod,
+      promoCode: (document.getElementById('c-promo')?.value || '').trim().toUpperCase() || undefined,
       status: 'Pending'
     };
+
+    if (service === 'ambulance') {
+      const catId = document.getElementById('c-amb-category')?.value || '';
+      const tripMode = document.getElementById('c-amb-trip-type')?.value || 'one_way';
+      const isRoundTrip = tripMode === 'round_trip';
+      const nights = isRoundTrip ? (parseInt(document.getElementById('c-amb-nights')?.value, 10) || 0) : 0;
+      const catObj = (window.PricingEngine?.config?.ambulance?.categories || []).find(c => c.id === catId);
+      bookingPayload = {
+        ...bookingPayload,
+        service: `Ambulance Service - ${catObj ? catObj.name : catId}`,
+        serviceType: 'ambulance',
+        ambulanceCategoryId: catId,
+        requestedCategory: catId,
+        distance: estimatedRouteKm,
+        isRoundTrip,
+        nights
+      };
+      delete bookingPayload.vehicle;
+    } else if (service === 'event_wedding') {
+      const subType = document.getElementById('c-ew-subtype')?.value || 'wedding_groom';
+      const isInsideDhaka = window.PricingEngine ? window.PricingEngine.isInsideDhaka(pickup, dropoff) : true;
+      const totalCars = getCheckoutEwTotalCars();
+      const tripVal = document.getElementById('c-ew-trip-type')?.value || 'one_way';
+      const isRoundTrip = tripVal !== 'one_way';
+      const nights = tripVal === 'multi_day' ? (parseInt(document.getElementById('c-ew-nights')?.value, 10) || 1) : 0;
+      const is10Hour = (document.getElementById('c-ew-package')?.value || '4h') === '10h';
+      const extraHours = (subType === 'event' && isInsideDhaka)
+        ? Math.max(0, parseInt(document.getElementById('c-ew-extra-hours')?.value, 10) || 0)
+        : 0;
+      const decorationTier = (subType === 'wedding_groom' && isInsideDhaka && totalCars === 1)
+        ? (document.getElementById('c-ew-decoration')?.value || 'none')
+        : 'none';
+      const guestCountRaw = document.getElementById('c-ew-guest-count')?.value;
+      const approximateGuestCount = guestCountRaw ? parseInt(guestCountRaw, 10) : undefined;
+
+      bookingPayload = {
+        ...bookingPayload,
+        service: `Event & Wedding (${subType})`,
+        serviceType: 'event_wedding',
+        subType,
+        vehicleRows: checkoutEwRows,
+        isInsideDhaka,
+        distance: estimatedRouteKm,
+        isRoundTrip,
+        nights,
+        is10Hour,
+        extraHours,
+        decorationTier,
+        approximateGuestCount,
+        linkedBookingId: linkedEventBookingId || undefined
+      };
+      delete bookingPayload.vehicle;
+    }
 
     let newBookingId = null;
 
@@ -3787,6 +4485,17 @@ function onMapSearchInput(query) {
       } catch (e) {}
     }
 
+    const isQuotePending = service === 'event_wedding' && getCheckoutEwTotalCars() >= 2;
+    lastCreatedBookingMeta = {
+      id: newBookingId,
+      service,
+      subType: bookingPayload.subType || null,
+      date,
+      time,
+      pickup,
+      dropoff
+    };
+
     // Populate Confirmation Modal
     document.getElementById('conf-booking-id').textContent = newBookingId;
     document.getElementById('conf-vehicle-val').textContent = vehicleName;
@@ -3794,25 +4503,101 @@ function onMapSearchInput(query) {
     document.getElementById('conf-pickup-val').textContent = pickup;
     document.getElementById('conf-dropoff-val').textContent = dropoff || 'As Directed';
     document.getElementById('conf-rider-val').textContent = `${name} (${phone})`;
-    document.getElementById('conf-total-val').textContent = priceText;
-    document.getElementById('conf-invoice-btn').href = `invoice.html?id=${newBookingId}`;
+    document.getElementById('conf-total-val').textContent = isQuotePending ? 'Quote Pending' : priceText;
+    document.getElementById('conf-invoice-btn').href = `invoice.html?id=${encodeURIComponent(newBookingId)}`;
+
+    const confHeading = document.getElementById('conf-heading-text');
+    const confDesc = document.getElementById('conf-desc-text');
+    const statusBadge = document.getElementById('conf-ticket-status-badge');
+    if (isQuotePending) {
+      if (confHeading) confHeading.textContent = 'Request Received!';
+      if (confDesc) confDesc.textContent = 'Our representative will contact you very soon.';
+      if (statusBadge) statusBadge.innerHTML = '<i class="ph-fill ph-circle"></i> Awaiting Quote';
+    } else {
+      if (confHeading) confHeading.textContent = 'Reservation Confirmed!';
+      if (confDesc) confDesc.textContent = 'Your chauffeur has been scheduled in the Rownaa dispatch engine. An official booking confirmation has been recorded.';
+      if (statusBadge) statusBadge.innerHTML = '<i class="ph-fill ph-circle"></i> Confirmed';
+    }
+
+    // Groom <-> Guest Cross-Sell Prompt
+    const crossSellBox = document.getElementById('conf-cross-sell-box');
+    const crossSellQ = document.getElementById('conf-cross-sell-question');
+    const timerMsg = document.getElementById('conf-timer-msg');
+    const showCrossSell = service === 'event_wedding' && !linkedEventBookingId && (bookingPayload.subType === 'wedding_groom' || bookingPayload.subType === 'wedding_guest');
+
+    if (crossSellBox && crossSellQ) {
+      if (showCrossSell) {
+        crossSellQ.textContent = bookingPayload.subType === 'wedding_groom'
+          ? 'Do you also want to book Guest cars?'
+          : 'Do you also want to book Groom car?';
+        crossSellBox.style.display = 'block';
+        if (timerMsg) timerMsg.style.display = 'none';
+      } else {
+        crossSellBox.style.display = 'none';
+        if (timerMsg) timerMsg.style.display = 'block';
+      }
+    }
 
     // Show Confirmation Modal
     document.getElementById('successScreen').classList.add('active');
 
-    // Countdown and direct customer panel transition
+    if (!showCrossSell) {
+      startSuccessRedirectTimer(newBookingId);
+    }
+  }
+
+  function startSuccessRedirectTimer(bookingId) {
+    if (redirectInterval) clearInterval(redirectInterval);
     let secondsLeft = 6;
     const countdownEl = document.getElementById('conf-countdown');
     if (countdownEl) countdownEl.textContent = secondsLeft;
-    
     redirectInterval = setInterval(() => {
       secondsLeft--;
       if (countdownEl) countdownEl.textContent = secondsLeft;
       if (secondsLeft <= 0) {
         clearInterval(redirectInterval);
-        window.location.href = `customer-panel.html?tab=trips&booked=true&id=${newBookingId}`;
+        window.location.href = `customer-panel.html?tab=trips&booked=true&id=${encodeURIComponent(bookingId)}`;
       }
     }, 1000);
+  }
+
+  function acceptCrossSellBooking() {
+    if (!lastCreatedBookingMeta) return;
+    linkedEventBookingId = lastCreatedBookingMeta.id;
+    const nextSubType = lastCreatedBookingMeta.subType === 'wedding_groom' ? 'wedding_guest' : 'wedding_groom';
+
+    closeSuccessModal();
+    document.getElementById('c-service').value = 'event_wedding';
+    document.getElementById('c-ew-subtype').value = nextSubType;
+    document.getElementById('c-date').value = lastCreatedBookingMeta.date;
+    document.getElementById('c-time').value = lastCreatedBookingMeta.time;
+    document.getElementById('c-pickup').value = lastCreatedBookingMeta.pickup;
+    document.getElementById('c-dropoff').value = lastCreatedBookingMeta.dropoff;
+
+    checkoutEwRows = [{ category: nextSubType === 'wedding_guest' ? 'noah' : 'sedan_premium', quantity: 1 }];
+    const banner = document.getElementById('linked-booking-banner');
+    if (banner) {
+      banner.style.display = 'block';
+      banner.innerHTML = `<i class="ph-fill ph-link"></i> Linked to your previous ${lastCreatedBookingMeta.subType === 'wedding_groom' ? 'Groom' : 'Guest'} booking (#${escHtml(String(linkedEventBookingId).slice(0, 8))}).`;
+    }
+
+    const submitBtn = document.getElementById('btn-submit-booking');
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = 'Confirm Linked Reservation <span class="btn-arrow-bubble"><i class="ph-bold ph-arrow-right"></i></span>';
+    }
+
+    onCheckoutServiceChange();
+  }
+
+  function dismissCrossSellBooking() {
+    const crossSellBox = document.getElementById('conf-cross-sell-box');
+    const timerMsg = document.getElementById('conf-timer-msg');
+    if (crossSellBox) crossSellBox.style.display = 'none';
+    if (timerMsg) timerMsg.style.display = 'block';
+    if (lastCreatedBookingMeta?.id) {
+      startSuccessRedirectTimer(lastCreatedBookingMeta.id);
+    }
   }
 
   // =========================================================
@@ -3874,8 +4659,8 @@ function onMapSearchInput(query) {
       document.getElementById('rfc-display-name').textContent = finalName;
       const initials = finalName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'VIP';
       document.getElementById('rfc-avatar-icon').textContent = initials;
-      document.getElementById('rfc-display-phone').innerHTML = `<i class="ph ph-phone"></i> ${finalPhone}`;
-      document.getElementById('rfc-display-email').innerHTML = `<i class="ph ph-envelope"></i> ${finalEmail || 'faisal@example.com'}`;
+      document.getElementById('rfc-display-phone').innerHTML = `<i class="ph ph-phone"></i> ${escHtml(finalPhone)}`;
+      document.getElementById('rfc-display-email').innerHTML = `<i class="ph ph-envelope"></i> ${escHtml(finalEmail || 'faisal@example.com')}`;
       
       document.getElementById('rider-folded-card').style.display = 'flex';
       document.getElementById('rider-form-fields').classList.add('collapsed');
@@ -3893,11 +4678,20 @@ function onMapSearchInput(query) {
     if (!document.getElementById('c-pickup').value) {
       document.getElementById('c-pickup').value = 'Gulshan 2, Dhaka';
     }
-    if (!document.getElementById('c-dropoff').value) {
+    const initSvc = urlParams.get('service');
+    if (!document.getElementById('c-dropoff').value && initSvc !== 'ambulance' && initSvc !== 'event_wedding') {
       document.getElementById('c-dropoff').value = 'Hazrat Shahjalal Airport';
     }
+    if (urlParams.get('linkedEventBookingId')) {
+      linkedEventBookingId = urlParams.get('linkedEventBookingId');
+      const banner = document.getElementById('linked-booking-banner');
+      if (banner) {
+        banner.style.display = 'block';
+        banner.innerHTML = `<i class="ph-fill ph-link"></i> Linked to Event booking (#${escHtml(String(linkedEventBookingId).slice(0, 8))}).`;
+      }
+    }
 
-    // 3. Service Tier
+    // 3. Service Tier & Query Param Prefills
     if (urlParams.get('service')) {
       const svcVal = urlParams.get('service');
       const svcSelect = document.getElementById('c-service');
@@ -3906,6 +4700,23 @@ function onMapSearchInput(query) {
           svcSelect.selectedIndex = i;
           break;
         }
+      }
+    }
+
+    // Prefill Ambulance / Event & Wedding query params
+    populateCheckoutAmbulanceCategories();
+    if (urlParams.get('service') === 'ambulance' && urlParams.get('category')) {
+      const ambSel = document.getElementById('c-amb-category');
+      if (ambSel) ambSel.value = urlParams.get('category');
+    }
+    if (urlParams.get('service') === 'event_wedding') {
+      if (urlParams.get('subType')) {
+        const subSel = document.getElementById('c-ew-subtype');
+        if (subSel) subSel.value = urlParams.get('subType');
+      }
+      const carsParam = parseInt(urlParams.get('cars'), 10);
+      if (carsParam > 0) {
+        checkoutEwRows = [{ category: 'sedan_economy', quantity: carsParam }];
       }
     }
 
@@ -3926,11 +4737,22 @@ function onMapSearchInput(query) {
     }
 
     updateSchedulePreviewText();
-    updatePrice();
+    refreshEstimatedDistance().then(() => {
+      onCheckoutServiceChange();
+    });
   });
 
   // Global Exports for DOM attributes
   window.updatePrice = updatePrice;
+  window.onCheckoutServiceChange = onCheckoutServiceChange;
+  window.onAmbulanceTripTypeChange = onAmbulanceTripTypeChange;
+  window.onCheckoutLocationChange = onCheckoutLocationChange;
+  window.onCheckoutEwStateChange = onCheckoutEwStateChange;
+  window.addCheckoutEwRow = addCheckoutEwRow;
+  window.removeCheckoutEwRow = removeCheckoutEwRow;
+  window.updateCheckoutEwRow = updateCheckoutEwRow;
+  window.acceptCrossSellBooking = acceptCrossSellBooking;
+  window.dismissCrossSellBooking = dismissCrossSellBooking;
   window.processBooking = processBooking;
   window.executeAuthenticatedBooking = executeAuthenticatedBooking;
   window.applyPromo = applyPromo;

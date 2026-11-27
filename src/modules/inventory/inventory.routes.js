@@ -6,11 +6,12 @@ const { createCarSchema, updateCarSchema } = require('../../../shared/validation
 
 const router = express.Router();
 
-router.get('/', (req, res, next) => inventoryController.getAll(req, res, next));
-router.get('/:id', (req, res, next) => inventoryController.getById(req, res, next));
+router.get('/health', (req, res) => res.json({ status: 'ok', service: 'inventory-service' }));
+router.get('/', optionalAuth, (req, res, next) => inventoryController.getAll(req, res, next));
+router.get('/:id', optionalAuth, (req, res, next) => inventoryController.getById(req, res, next));
 router.post('/', authGuard, requireRole('owner', 'admin'), validate(createCarSchema), (req, res, next) => inventoryController.create(req, res, next));
 router.put('/:id', authGuard, requireRole('owner', 'admin'), validate(updateCarSchema), (req, res, next) => inventoryController.update(req, res, next));
+router.patch('/:id/restore', authGuard, requireRole('owner', 'admin'), (req, res, next) => inventoryController.restore(req, res, next));
 router.delete('/:id', authGuard, requireRole('owner', 'admin'), (req, res, next) => inventoryController.delete(req, res, next));
-router.get('/health', (req, res) => res.json({ status: 'ok', service: 'inventory-service' }));
 
 module.exports = router;

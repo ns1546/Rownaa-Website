@@ -1,4 +1,5 @@
 const { randomUUID } = require('crypto');
+const bcrypt = require('bcryptjs');
 const driversRepo = require('./drivers.repository');
 const db = require('../../config/db');
 const eventBus = require('../../infrastructure/eventBus');
@@ -60,10 +61,11 @@ class DriversService {
             const username = `driver_${phone.replace(/\D/g, '').slice(-8) || randomUUID().slice(0, 6)}`;
             const existingUser = await db.queryOne('SELECT id FROM users WHERE username = ?', [username]);
             if (!existingUser) {
+                const hashedPass = await bcrypt.hash(randomUUID(), 10);
                 await db.execute(
                     `INSERT INTO users (id, name, username, password, role, status, phone, createdAt)
                      VALUES (?, ?, ?, ?, 'driver', 'active', ?, ?)`,
-                    [id, name.trim(), username, 'driver_default_pass', phone.trim(), createdAt]
+                    [id, name.trim(), username, hashedPass, phone.trim(), createdAt]
                 );
             }
         } catch (e) {

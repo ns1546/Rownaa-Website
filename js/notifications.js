@@ -104,6 +104,11 @@ class NotificationsManager {
 
 window.NotificationsManager = new NotificationsManager();
 
+function escNotifHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t));
+}
+
 // Helper to render notifications in the dropdown
 window.renderNotifications = async function(userId, containerId, badgeId) {
     if (!window.NotificationsManager) return;
@@ -129,19 +134,36 @@ window.renderNotifications = async function(userId, containerId, badgeId) {
     notifs.slice(0, 5).forEach(n => {
         const iconColor = n.type === 'success' ? 'var(--success)' : (n.type === 'warning' ? 'var(--warning)' : 'var(--accent)');
         const bgStyle = n.isRead ? '' : 'background:var(--bg-base); border-left: 3px solid var(--accent);';
+        const timeStr = n.createdAt ? new Date(n.createdAt).toLocaleTimeString() : '';
         html += `
-            <div style="padding:12px; border-bottom:1px solid var(--border-subtle); cursor:pointer; ${bgStyle}" onclick="window.NotificationsManager.markAsRead('${userId}', '${n.id}'); window.renderNotifications('${userId}', '${containerId}', '${badgeId}');">
+            <div class="rownaa-notif-item" data-notif-id="${escNotifHtml(n.id)}" style="padding:12px; border-bottom:1px solid var(--border-subtle); cursor:pointer; ${bgStyle}">
                 <div style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:flex; align-items:center; gap:8px;">
-                    <i class="ph-fill ph-bell" style="color:${iconColor}"></i> ${n.title}
+                    <i class="ph-fill ph-bell" style="color:${iconColor}"></i> ${escNotifHtml(n.title)}
                 </div>
-                <div style="font-size:0.8rem; color:var(--text-secondary)">${n.message}</div>
-                <div style="font-size:0.7rem; color:var(--text-tertiary); margin-top:6px">${new Date(n.createdAt).toLocaleTimeString()}</div>
+                <div style="font-size:0.8rem; color:var(--text-secondary)">${escNotifHtml(n.message)}</div>
+                <div style="font-size:0.7rem; color:var(--text-tertiary); margin-top:6px">${escNotifHtml(timeStr)}</div>
             </div>
         `;
     });
 
-    html += `<div style="padding:12px;text-align:center;font-size:0.85rem;color:var(--accent);cursor:pointer;font-weight:600" onclick="window.NotificationsManager.markAllAsRead('${userId}'); window.renderNotifications('${userId}', '${containerId}', '${badgeId}')">Mark all as read</div>`;
+    html += `<div class="rownaa-notif-mark-all" style="padding:12px;text-align:center;font-size:0.85rem;color:var(--accent);cursor:pointer;font-weight:600">Mark all as read</div>`;
     container.innerHTML = html;
+
+    container.querySelectorAll('.rownaa-notif-item').forEach(el => {
+        el.addEventListener('click', async () => {
+            const nid = el.dataset.notifId;
+            await window.NotificationsManager.markAsRead(userId, nid);
+            await window.renderNotifications(userId, containerId, badgeId);
+        });
+    });
+
+    const markAllEl = container.querySelector('.rownaa-notif-mark-all');
+    if (markAllEl) {
+        markAllEl.addEventListener('click', async () => {
+            await window.NotificationsManager.markAllAsRead(userId);
+            await window.renderNotifications(userId, containerId, badgeId);
+        });
+    }
 };
 
 window.markAsRead = function(userId, notifId) {

@@ -515,6 +515,19 @@ window.continueToCheckout = continueToCheckout;
   }
   window.detectFindCarsCity = detectFindCarsCity;
 
+  function escFcHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t));
+  }
+
+  function safeFcImgUrl(url) {
+    const s = String(url || '').trim();
+    if (/^(https?:\/\/|data:image\/(png|jpeg|jpg|webp|gif);base64,|[a-zA-Z0-9_\-./]+$)/i.test(s)) {
+      return escFcHtml(s);
+    }
+    return '';
+  }
+
   async function renderCarsFiltered(options) {
     const grid = document.getElementById('cars-container');
     if(!grid) return;
@@ -526,13 +539,17 @@ window.continueToCheckout = continueToCheckout;
 
     let cars = [];
     try {
-      const res = await window.InventoryManager.getPaginated(options);
+      const res = await window.InventoryManager.getPaginated({ ...options, vehicleType: 'car' });
       cars = (res && res.data) ? res.data : [];
+      // Strictly exclude ambulances, inactive, and unapproved vehicles from passenger discovery
+      cars = cars.filter(c =>
+        c.vehicleType !== 'ambulance' &&
+        c.isActive !== false && c.isActive !== 0 &&
+        (!c.approvalStatus || c.approvalStatus === 'approved')
+      );
     } catch (err) {
-      console.warn('[FindCars] Inventory fetch fallback:', err);
-      if (window.DEFAULT_FLEET) {
-        cars = window.DEFAULT_FLEET;
-      }
+      console.warn('[FindCars] Inventory fetch error:', err);
+      cars = [];
     }
 
     if (!cars || cars.length === 0) {
@@ -572,23 +589,29 @@ window.continueToCheckout = continueToCheckout;
       }
       let priceText = `৳${(dynamicPrice || car.baseRate || 2000).toLocaleString()} <small>${priceSub}</small>`;
 
+      const safeName = escFcHtml(car.name || 'Vehicle');
+      const safeCat = escFcHtml(car.category || 'Sedan');
+      const safeImg = safeFcImgUrl(car.image);
+      const seatsNum = Number(car.seats) || 4;
+      const ratingNum = Number(car.rating || 4.9).toFixed(1);
+
       html += `
       <div class="car-card">
         <div class="cc-img">
           <i class="ph-fill ph-car-profile cc-fallback-icon"></i>
-          <img src="${car.image}" alt="${car.name}" onerror="this.style.display='none'"/>
-          <div class="cc-badge">${car.category}</div>
+          ${safeImg ? `<img src="${safeImg}" alt="${safeName}" onerror="this.style.display='none'"/>` : ''}
+          <div class="cc-badge">${safeCat}</div>
         </div>
         <div class="cc-body">
-          <h3 class="cc-title">${car.name}</h3>
+          <h3 class="cc-title">${safeName}</h3>
           <div class="cc-meta">
-            <span class="cm-item"><i class="ph-fill ph-users"></i> ${car.seats} Seats</span>
-            <span class="cm-item"><i class="ph-fill ph-star"></i> 4.9 (87)</span>
+            <span class="cm-item"><i class="ph-fill ph-users"></i> ${seatsNum} Seats</span>
+            <span class="cm-item"><i class="ph-fill ph-star"></i> ${ratingNum}</span>
             <span class="cm-item"><i class="ph-fill ph-map-pin"></i> ${car.hasAc ? 'A/C Available' : 'Non A/C'}</span>
           </div>
           <div class="cc-footer">
             <div class="cc-price">${priceText}</div>
-            <button class="btn-select" onclick="openModal('${car.name}')">Select Vehicle ↗</button>
+            <button class="btn-select" data-car-name="${safeName}" onclick="openModal(this.dataset.carName)">Select Vehicle ↗</button>
           </div>
         </div>
       </div>
@@ -652,7 +675,7 @@ window.continueToCheckout = continueToCheckout;
     const svcDrop = document.getElementById('f-svc');
     if (svcDrop) svcDrop.value = 'All Services';
     const zoneDrop = document.getElementById('f-zone');
-    if (zoneDrop) zoneDrop.value = 'Anywhere';
+    if (zoneDrop) zoneDrop.value = '';
     currentServiceTag = '';
     document.querySelectorAll('#f-class .type-btn').forEach(b => b.classList.remove('active'));
     const allBtn = document.querySelector('#f-class .type-btn[data-class=""]');

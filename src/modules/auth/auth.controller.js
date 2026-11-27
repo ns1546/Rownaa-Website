@@ -70,6 +70,15 @@ class AuthController {
             message: 'Session closed successfully'
         });
     }
+
+    async forgotPassword(req, res, next) {
+        try {
+            const result = await authService.requestPasswordReset(req.body?.identifier || req.body?.username || req.body?.email || req.body?.phone);
+            res.json(result);
+        } catch (err) {
+            next(err);
+        }
+    }
 }
 
 module.exports = new AuthController();

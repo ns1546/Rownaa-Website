@@ -36,15 +36,11 @@ class SmsService {
             console.log(`[SMS GATEWAY] Dispatched [${type}] to ${recipient} (${recipientRole}): "${message}"`);
         }
 
-        // Publish to domain event bus and real-time websockets
+        // Publish to domain event bus and admin websocket room only
         await eventBus.publish('sms:dispatched', record, {
             room: 'admin',
             broadcastWs: true
         });
-
-        if (this.io) {
-            this.io.emit('sms_dispatched', record);
-        }
 
         return record;
     }

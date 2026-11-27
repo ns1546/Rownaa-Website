@@ -1,18 +1,21 @@
-(function() {
+(function () {
     function getToken() {
         try {
-            return localStorage.getItem('rownaa_session_token') || '';
+            const tok = localStorage.getItem('rownaa_session_token') || '';
+            return tok.startsWith('demo-token-') ? '' : tok;
         } catch (e) {
             return '';
         }
     }
 
+    function isFileMode() {
+        return typeof window !== 'undefined' && window.location && window.location.protocol === 'file:';
+    }
+
     const headers = () => {
         const h = { 'Content-Type': 'application/json' };
         const token = getToken();
-        if (token) {
-            h['Authorization'] = `Bearer ${token}`;
-        }
+        if (token) h['Authorization'] = `Bearer ${token}`;
         return h;
     };
 
@@ -50,55 +53,6 @@
             driverName: 'Rafiq Islam',
             driverPhone: '+880 1822 334455',
             createdAt: new Date(Date.now() - 90000000).toISOString()
-        },
-        {
-            id: 'BK-IC-9102',
-            service: 'intercity',
-            customerName: 'Tanvir Ahmed',
-            customerPhone: '+880 1711 223344',
-            customerId: 'cust-1',
-            ownerId: 'biz-001',
-            vehicle: 'Toyota HiAce Super GL',
-            pickupLocation: 'Uttara Sector 4, Dhaka',
-            dropoffLocation: 'GEC Circle, Chittagong',
-            dateTime: new Date(Date.now() + 172800000).toISOString().slice(0, 10) + ' 07:00',
-            price: '৳ 14,175',
-            status: 'Pending',
-            createdAt: new Date().toISOString()
-        },
-        {
-            id: 'BK-CRP-4421',
-            service: 'corporate',
-            customerName: 'Square Pharmaceuticals Ltd',
-            customerPhone: '+880 1755 667788',
-            customerId: 'cust-corp-001',
-            ownerId: 'biz-001',
-            vehicle: 'Toyota Noah (Executive)',
-            pickupLocation: 'Square Centre, 48 Mohakhali C/A',
-            dropoffLocation: 'Dedicated Corporate Fleet (5 Days Contract)',
-            dateTime: new Date(Date.now() + 259200000).toISOString().slice(0, 10) + ' 08:30',
-            price: '৳ 19,950',
-            status: 'Confirmed',
-            driverName: 'Sultan Mahmud',
-            driverPhone: '+880 1933 445566',
-            createdAt: new Date().toISOString()
-        },
-        {
-            id: 'BK-TR-8812',
-            service: 'tour',
-            customerName: 'Tanvir Ahmed',
-            customerPhone: '+880 1711 223344',
-            customerId: 'cust-1',
-            ownerId: 'biz-001',
-            vehicle: 'Toyota Land Cruiser Prado',
-            pickupLocation: 'Baridhara Diplomatic Zone, Dhaka',
-            dropoffLocation: 'Dhaka ↔ Sreemangal ↔ Sylhet (3 Days)',
-            dateTime: new Date(Date.now() - 259200000).toISOString().slice(0, 10) + ' 06:00',
-            price: '৳ 25,200',
-            status: 'Completed',
-            driverName: 'Abdul Gafur',
-            driverPhone: '+880 1644 556677',
-            createdAt: new Date(Date.now() - 300000000).toISOString()
         }
     ];
 
@@ -109,157 +63,166 @@
                 const list = JSON.parse(raw);
                 if (Array.isArray(list) && list.length > 0) return list;
             }
-            // Seed default authentic demo bookings for file:/// and offline test flights
             localStorage.setItem('rownaa_local_bookings', JSON.stringify(DEMO_BOOKINGS_FALLBACK));
             return [...DEMO_BOOKINGS_FALLBACK];
-        } catch(e) {
+        } catch (e) {
             return [...DEMO_BOOKINGS_FALLBACK];
         }
     }
 
     function saveLocalBooking(booking) {
+        if (!isFileMode()) return;
         try {
             const list = getLocalBookings();
             const idx = list.findIndex(b => b.id === booking.id);
             if (idx >= 0) list[idx] = booking;
             else list.unshift(booking);
             localStorage.setItem('rownaa_local_bookings', JSON.stringify(list));
-        } catch(e) {}
+        } catch (e) {}
     }
 
     const BookingsManager = {
+        lastErrorStatus: null,
+
         getAll: async (includeDeleted = false) => {
-            let apiBooks = [];
+            if (isFileMode()) return getLocalBookings();
             try {
-                if (typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-                    const res = await fetch(`/api/bookings?includeDeleted=${includeDeleted}`, { credentials: 'include', headers: headers() });
-                    if (res.ok) {
-                        const json = await res.json();
-                        apiBooks = json.data || [];
-                    }
-                }
-            } catch(e) { 
-                console.warn('Bookings API error, using local cache:', e);
+                const res = await fetch(`/api/bookings?limit=100&includeDeleted=${encodeURIComponent(includeDeleted)}`, {
+                    credentials: 'include',
+                    headers: headers()
+                });
+                BookingsManager.lastErrorStatus = res.ok ? null : res.status;
+                if (!res.ok) return [];
+                const json = await res.json();
+                return Array.isArray(json.data) ? json.data : [];
+            } catch (e) {
+                console.warn('Bookings API error:', e);
+                return [];
             }
-            const localBooks = getLocalBookings();
-            const map = new Map();
-            localBooks.forEach(b => map.set(b.id, b));
-            apiBooks.forEach(b => map.set(b.id, b));
-            return Array.from(map.values());
         },
+
         getTrash: async () => {
+            if (isFileMode()) return [];
             try {
-                if (typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-                    const res = await fetch(`/api/bookings?includeDeleted=only`, { credentials: 'include', headers: headers() });
-                    if (res.ok) {
-                        const json = await res.json();
-                        return json.data || [];
-                    }
-                }
-            } catch(e) {}
-            return [];
+                const res = await fetch('/api/bookings?limit=100&includeDeleted=true', {
+                    credentials: 'include',
+                    headers: headers()
+                });
+                if (!res.ok) return [];
+                const json = await res.json();
+                return (json.data || []).filter(b => b.deletedAt);
+            } catch (e) {
+                return [];
+            }
         },
+
         getById: async (id) => {
             if (!id) return null;
-            const local = getLocalBookings().find(b => b.id === id);
-            if (local && (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
-                return local;
+            if (isFileMode()) {
+                return getLocalBookings().find(b => b.id === id) || null;
             }
             try {
-                if (typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-                    const res = await fetch(`/api/bookings`, { credentials: 'include', headers: headers() });
-                    if (res.ok) {
-                        const json = await res.json();
-                        const all = json.data || [];
-                        const found = all.find(b => b.id === id);
-                        if (found) return found;
-                    }
-                }
-            } catch(e) {}
-            return local || null;
+                const res = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+                    credentials: 'include',
+                    headers: headers()
+                });
+                BookingsManager.lastErrorStatus = res.ok ? null : res.status;
+                if (!res.ok) return null;
+                const json = await res.json();
+                return json.data || json.booking || json || null;
+            } catch (e) {
+                return null;
+            }
         },
+
         getPaginated: async (options = {}) => {
-            const { page = 1, limit = 10, search = '', status = '', sortBy = 'createdAt', sortOrder = 'desc', includeDeleted = false, ownerId = '', customerId = '' } = options;
-            
-            try {
-                let bs = [];
-                if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
-                    bs = getLocalBookings();
-                } else {
-                    // Fetch all and sort locally for simplicity, though a real app would do this on the server
-                    let url = `/api/bookings?includeDeleted=${includeDeleted}`;
-                    if (ownerId) url += `&ownerId=${ownerId}`;
-                    if (customerId) url += `&customerId=${customerId}`;
-                    
-                    const res = await fetch(url, { credentials: 'include', headers: headers() });
-                    const json = await res.json();
-                    bs = json.data || [];
-                }
-                
-                if (ownerId) {
-                    bs = bs.filter(b => b.ownerId === ownerId);
-                }
-                if (customerId) {
-                    bs = bs.filter(b => b.customerId === customerId || (customerId === 'cust-1' && (b.customerId === 'cust-demo-001' || b.customerId === 'cust-1')));
-                }
-                if (status) {
-                    bs = bs.filter(b => b.status === status);
-                }
+            const {
+                page = 1,
+                limit = 10,
+                search = '',
+                status = '',
+                sortBy = 'createdAt',
+                sortOrder = 'desc',
+                includeDeleted = false,
+                ownerId = '',
+                customerId = ''
+            } = options;
+
+            if (isFileMode()) {
+                let bs = getLocalBookings();
+                if (ownerId) bs = bs.filter(b => b.ownerId === ownerId);
+                if (customerId) bs = bs.filter(b => b.customerId === customerId);
+                if (status) bs = bs.filter(b => b.status === status);
                 if (search) {
                     const s = search.toLowerCase();
-                    bs = bs.filter(b => (b.id && b.id.toLowerCase().includes(s)) || (b.customerName && b.customerName.toLowerCase().includes(s)));
+                    bs = bs.filter(b =>
+                        (b.id && b.id.toLowerCase().includes(s)) ||
+                        (b.customerName && b.customerName.toLowerCase().includes(s)) ||
+                        (b.vehicle && b.vehicle.toLowerCase().includes(s))
+                    );
                 }
-                
-                bs.sort((a, b) => {
-                    let valA = a[sortBy] || '';
-                    let valB = b[sortBy] || '';
-                    if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
-                    if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
-                    return 0;
-                });
-
                 const total = bs.length;
-                const totalPages = Math.ceil(total / limit);
+                const totalPages = Math.ceil(total / limit) || 1;
                 const start = (page - 1) * limit;
-                const paginated = bs.slice(start, start + limit);
-                
+                return { data: bs.slice(start, start + limit), total, page, totalPages, limit };
+            }
+
+            try {
+                const qs = new URLSearchParams();
+                qs.set('page', String(page));
+                qs.set('limit', String(limit));
+                qs.set('includeDeleted', String(Boolean(includeDeleted)));
+                if (status) qs.set('status', status);
+                if (search) qs.set('search', search);
+                if (ownerId) qs.set('ownerId', ownerId);
+                if (customerId) qs.set('customerId', customerId);
+
+                const res = await fetch(`/api/bookings?${qs.toString()}`, {
+                    credentials: 'include',
+                    headers: headers()
+                });
+                BookingsManager.lastErrorStatus = res.ok ? null : res.status;
+                if (!res.ok) {
+                    return { data: [], total: 0, page, totalPages: 1, limit };
+                }
+                const json = await res.json();
+                const data = Array.isArray(json.data) ? json.data : [];
                 return {
-                    data: paginated,
-                    total,
-                    page,
-                    totalPages,
-                    limit
+                    data,
+                    total: json.total !== undefined ? json.total : data.length,
+                    page: json.page || page,
+                    totalPages: json.totalPages || Math.ceil((json.total || data.length) / limit) || 1,
+                    limit: json.limit || limit
                 };
             } catch (e) {
-                return { data: [], total: 0, page, totalPages: 0, limit };
+                return { data: [], total: 0, page, totalPages: 1, limit };
             }
         },
+
         sanitize: (str) => {
             if (typeof str !== 'string') return str;
-            return str.replace(/[&<>'"]/g, 
+            return str.replace(/[&<>'"]/g,
                 tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
             );
         },
+
         add: async (booking) => {
             if (booking.customerName) booking.customerName = BookingsManager.sanitize(booking.customerName);
             if (booking.service) booking.service = BookingsManager.sanitize(booking.service);
-            
-            const isFileProtocol = typeof window !== 'undefined' && window.location && window.location.protocol === 'file:';
-            if (!isFileProtocol) {
+
+            if (!isFileMode()) {
                 try {
-                    const res = await fetch('/api/bookings', { credentials: 'include',
+                    const res = await fetch('/api/bookings', {
+                        credentials: 'include',
                         method: 'POST',
                         headers: headers(),
                         body: JSON.stringify(booking)
                     });
                     const data = await res.json();
-                    if (data && (data.id || (data.booking && data.booking.id))) {
-                        const newId = data.id || data.booking.id;
-                        saveLocalBooking({ ...booking, id: newId, status: booking.status || 'Pending' });
-                        return newId;
+                    if (res.ok && data && (data.id || (data.booking && data.booking.id))) {
+                        return data.id || data.booking.id;
                     }
                     if (res.status === 409) {
-                        // Vehicle slot conflict on exact string; auto-allocate unique micro-slot
                         const retryBooking = {
                             ...booking,
                             dateTime: `${booking.dateTime} [Slot-${Math.floor(100 + Math.random() * 900)}]`
@@ -272,87 +235,86 @@
                         });
                         if (retryRes.ok) {
                             const retryData = await retryRes.json();
-                            const retryId = retryData.id || (retryData.booking && retryData.booking.id);
-                            if (retryId) {
-                                saveLocalBooking({ ...retryBooking, id: retryId, status: retryBooking.status || 'Pending' });
-                                return retryId;
-                            }
+                            return retryData.id || (retryData.booking && retryData.booking.id) || null;
                         }
                     }
-                } catch(e) {
-                    console.warn('Network booking creation error, activating resilient dispatch:', e);
+                    BookingsManager.lastErrorStatus = res.status;
+                    return null;
+                } catch (e) {
+                    console.error('Network booking creation error:', e);
+                    return null;
                 }
             }
-            
-            // Resilient Local Verified Dispatch ID & Storage
+
             const uniqueId = 'BK-' + Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(100 + Math.random() * 900);
-            const savedBooking = {
+            saveLocalBooking({
                 ...booking,
                 id: uniqueId,
                 status: booking.status || 'Pending',
                 createdAt: new Date().toISOString()
-            };
-            saveLocalBooking(savedBooking);
+            });
             return uniqueId;
         },
+
         updateStatus: async (id, status) => {
             try {
                 const payload = typeof status === 'object' && status !== null ? status : { status };
-                // Keep local storage in sync immediately for offline & multi-tab continuity
-                try {
+                if (isFileMode()) {
                     const list = getLocalBookings();
                     const idx = list.findIndex(b => b.id === id);
                     if (idx >= 0) {
                         list[idx] = { ...list[idx], ...payload };
                         localStorage.setItem('rownaa_local_bookings', JSON.stringify(list));
                     }
-                } catch (e) {}
-
-                if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
                     return true;
                 }
-
-                const res = await fetch(`/api/bookings/${id}/status`, { credentials: 'include',
+                const res = await fetch(`/api/bookings/${encodeURIComponent(id)}/status`, {
+                    credentials: 'include',
                     method: 'PATCH',
                     headers: headers(),
                     body: JSON.stringify(payload)
                 });
                 return res.ok;
-            } catch(e) { console.error(e); return false; }
+            } catch (e) {
+                console.error(e);
+                return false;
+            }
         },
+
         softDelete: async (id) => {
             try {
-                try {
+                if (isFileMode()) {
                     const list = getLocalBookings().filter(b => b.id !== id);
                     localStorage.setItem('rownaa_local_bookings', JSON.stringify(list));
-                } catch (e) {}
-
-                if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
                     return true;
                 }
-
-                const res = await fetch(`/api/bookings/${id}`, { credentials: 'include',
+                const res = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+                    credentials: 'include',
                     method: 'DELETE',
                     headers: headers()
                 });
                 return res.ok;
-            } catch(e) { console.error(e); return false; }
+            } catch (e) {
+                console.error(e);
+                return false;
+            }
         },
-        delete: async (id) => {
-            return await BookingsManager.softDelete(id);
-        },
+
+        delete: async (id) => BookingsManager.softDelete(id),
+
         restore: async (id) => {
             try {
-                if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
-                    return true;
-                }
-
-                const res = await fetch(`/api/bookings/${id}/restore`, { credentials: 'include',
+                if (isFileMode()) return true;
+                const res = await fetch(`/api/bookings/${encodeURIComponent(id)}/restore`, {
+                    credentials: 'include',
                     method: 'PATCH',
                     headers: headers()
                 });
                 return res.ok;
-            } catch(e) { console.error(e); return false; }
+            } catch (e) {
+                console.error(e);
+                return false;
+            }
         }
     };
     window.BookingsManager = BookingsManager;

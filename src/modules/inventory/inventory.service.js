@@ -3,36 +3,102 @@ const inventoryRepo = require('./inventory.repository');
 const { AppError } = require('../../middlewares/errorHandler');
 const cache = require('../../infrastructure/cache');
 
+const INVENTORY_SENSITIVE_FIELDS = [
+    'ownerNidNumber',
+    'ownerNidFront',
+    'ownerNidBack',
+    'ownerTin',
+    'ownerPhone',
+    'ownerPhoto',
+    'ownerPermanentAddress',
+    'ownerPresentAddress',
+    'payoutMethod',
+    'payoutDetailsJson',
+    'documentsJson',
+    'documents',
+    'registeredByAdminId'
+];
+
+function redactInventoryForRole(car, user) {
+    if (!car) return car;
+    const isAdmin = user?.role === 'admin';
+    const isOwningPartner = Boolean(user?.userId && car.ownerId && car.ownerId === user.userId);
+    if (isAdmin || isOwningPartner) {
+        return car;
+    }
+    const sanitized = { ...car };
+    for (const field of INVENTORY_SENSITIVE_FIELDS) {
+        delete sanitized[field];
+    }
+    return sanitized;
+}
+
 class InventoryService {
-    async getInventory({ includeDeleted, ownerId, category, search }) {
-        const cacheKey = `inventory:${ownerId || 'all'}:${category || 'all'}:${search || 'none'}:${includeDeleted ? 'all' : 'active'}`;
-        return await cache.getOrSet(cacheKey, async () => {
-            return await inventoryRepo.findAll({ includeDeleted, ownerId, category, search });
+    async getInventory({ includeDeleted, ownerId, category, search, zone, serviceTag, sortBy, sortOrder, approvalStatus = 'approved', vehicleType, user = null }) {
+        const effectiveApproval = approvalStatus || 'approved';
+        const cacheKey = `inventory:${ownerId || 'all'}:${category || 'all'}:${search || 'none'}:${zone || 'any'}:${serviceTag || 'any'}:${sortBy || 'name'}:${sortOrder || 'asc'}:${includeDeleted ? String(includeDeleted) : 'active'}:${effectiveApproval}:${vehicleType || 'all'}`;
+        const rows = await cache.getOrSet(cacheKey, async () => {
+            return await inventoryRepo.findAll({
+                includeDeleted,
+                ownerId,
+                category,
+                search,
+                zone,
+                serviceTag,
+                sortBy,
+                sortOrder,
+                approvalStatus: effectiveApproval,
+                vehicleType
+            });
         }, 60);
+        return rows.map(car => redactInventoryForRole(car, user));
     }
 
-    async getCarById(id) {
+    async getCarById(id, user = null) {
         const cacheKey = `car:${id}`;
-        return await cache.getOrSet(cacheKey, async () => {
-            const car = await inventoryRepo.findById(id);
-            if (!car) throw new AppError('Vehicle not found', 404);
-            return car;
+        const car = await cache.getOrSet(cacheKey, async () => {
+            const found = await inventoryRepo.findById(id);
+            if (!found) throw new AppError('Vehicle not found', 404);
+            return found;
         }, 120);
+
+        const isAdmin = user?.role === 'admin';
+        if (!isAdmin) {
+            if (car.deletedAt || (car.approvalStatus && car.approvalStatus !== 'approved')) {
+                throw new AppError('Vehicle not found', 404);
+            }
+        }
+
+        return redactInventoryForRole(car, user);
     }
 
     async addCar(carData, user) {
         const id = carData.id || `veh-${randomUUID().slice(0, 8)}`;
         const ownerId = (user && user.role === 'owner') ? user.userId : (carData.ownerId || null);
 
+        const serializeMaybe = (val) => {
+            if (val === undefined || val === null) return null;
+            return typeof val === 'string' ? val : JSON.stringify(val);
+        };
+
         const created = await inventoryRepo.create({
             ...carData,
             id,
-            ownerId
+            ownerId,
+            vehicleType: carData.vehicleType || 'car',
+            registrationCase: carData.registrationCase || 'case_3',
+            primaryDriverId: carData.primaryDriverId || null,
+            model: carData.model || null,
+            year: carData.year !== undefined && carData.year !== null ? String(carData.year) : null,
+            color: carData.color || null,
+            equipmentChecklist: serializeMaybe(carData.equipmentChecklist),
+            photosJson: carData.photosJson || serializeMaybe(carData.photos),
+            documentsJson: carData.documentsJson || serializeMaybe(carData.documents),
+            approvalStatus: carData.approvalStatus || 'approved'
         });
 
-        // Invalidate fleet cache
         await cache.delPattern('inventory:*');
-        return created;
+        return redactInventoryForRole(created, user);
     }
 
     async updateCar(id, updates, user) {
@@ -43,12 +109,17 @@ class InventoryService {
             throw new AppError('Forbidden: You can only edit your own vehicles.', 403);
         }
 
-        const updated = await inventoryRepo.update(id, updates);
+        const safeUpdates = { ...updates };
+        if (user && user.role !== 'admin') {
+            delete safeUpdates.approvalStatus;
+            delete safeUpdates.adminCategoryOverride;
+        }
 
-        // Invalidate caches
+        const updated = await inventoryRepo.update(id, safeUpdates);
+
         await cache.del(`car:${id}`);
         await cache.delPattern('inventory:*');
-        return updated;
+        return redactInventoryForRole(updated, user);
     }
 
     async updateLocation(id, { lat, lng, currentZone }) {
@@ -61,7 +132,7 @@ class InventoryService {
         return updated;
     }
 
-    async deleteCar(id, user) {
+    async deleteCar(id, user, hard = false) {
         const existing = await inventoryRepo.findById(id);
         if (!existing) throw new AppError('Vehicle not found', 404);
 
@@ -69,12 +140,27 @@ class InventoryService {
             throw new AppError('Forbidden: You can only delete your own vehicles.', 403);
         }
 
-        await inventoryRepo.softDelete(id);
+        if (hard && user?.role === 'admin') {
+            await inventoryRepo.hardDelete(id);
+        } else {
+            await inventoryRepo.softDelete(id);
+        }
 
-        // Invalidate caches
         await cache.del(`car:${id}`);
         await cache.delPattern('inventory:*');
         return { success: true };
+    }
+
+    async restoreCar(id, user) {
+        const existing = await inventoryRepo.findById(id);
+        if (!existing) throw new AppError('Vehicle not found', 404);
+        if (user && user.role !== 'admin' && existing.ownerId !== user.userId) {
+            throw new AppError('Forbidden: You can only restore your own vehicles.', 403);
+        }
+        const restored = await inventoryRepo.restore(id);
+        await cache.del(`car:${id}`);
+        await cache.delPattern('inventory:*');
+        return redactInventoryForRole(restored, user);
     }
 }
 

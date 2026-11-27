@@ -104,11 +104,11 @@
       <span id="inv-subtotal">৳0</span>
     </div>
     <div class="sum-row" style="color:var(--text-secondary)">
-      <span>VAT (5%)</span>
+      <span id="inv-vat-label">VAT (5%)</span>
       <span id="inv-vat">৳0</span>
     </div>
     <div class="sum-row sum-total">
-      <span>Total Paid</span>
+      <span>Total Payable</span>
       <span id="inv-total">৳0</span>
     </div>
   </div>
@@ -120,6 +120,11 @@
 
 <script src="js/bookings.js"></script>
 <script>
+  function escHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t));
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
     const urlParams = new URLSearchParams(window.location.search);
     const id = urlParams.get('id');
@@ -132,23 +137,39 @@
             <p style="color:var(--text-secondary); margin-bottom: 24px;">Please enter your Booking ID to view and download your verified receipt.</p>
             <div style="display:flex; gap:8px; max-width:400px; margin: 0 auto;">
               <input type="text" id="manual-inv-id" placeholder="Enter Booking ID" style="background:var(--bg-base); border:1px solid var(--border-subtle); padding:10px 14px; border-radius:6px; color:#fff; width:100%; outline:none;" />
-              <button onclick="const val = document.getElementById('manual-inv-id').value.trim(); if(val) window.location.href='invoice.html?id=' + encodeURIComponent(val);" style="background:var(--accent); color:#000; font-weight:700; border:none; padding:10px 18px; border-radius:6px; cursor:pointer;">Lookup</button>
+              <button type="button" id="btn-manual-inv-lookup" style="background:var(--accent); color:#000; font-weight:700; border:none; padding:10px 18px; border-radius:6px; cursor:pointer;">Lookup</button>
             </div>
             <div style="margin-top:24px;">
               <a href="customer-panel.html" style="color:var(--accent); text-decoration:underline; font-size:0.9rem;">Return to Customer Portal →</a>
             </div>
           </div>
         `;
+        const lookupBtn = document.getElementById('btn-manual-inv-lookup');
+        if (lookupBtn) {
+          lookupBtn.addEventListener('click', () => {
+            const val = document.getElementById('manual-inv-id')?.value.trim();
+            if (val) window.location.href = 'invoice.html?id=' + encodeURIComponent(val);
+          });
+        }
         return;
     }
 
     const b = await window.BookingsManager.getById(id);
     if(!b) {
-        document.getElementById('invoiceArea').innerHTML = `
+        const isAuthRequired = window.BookingsManager.lastErrorStatus === 401 || window.BookingsManager.lastErrorStatus === 403;
+        const redirectTarget = 'invoice.html?id=' + encodeURIComponent(id);
+        document.getElementById('invoiceArea').innerHTML = isAuthRequired ? `
+          <div style="text-align:center; padding: 40px 20px;">
+            <i class="ph ph-lock-key" style="font-size: 3rem; color: var(--accent); margin-bottom: 16px; display:inline-block;"></i>
+            <h2 style="margin-bottom: 8px;">Sign In Required</h2>
+            <p style="color:var(--text-secondary); margin-bottom: 24px;">Please sign in to your Rownaa account to view invoice #${escHtml(id)}.</p>
+            <a href="login-sliding.html?redirect=${encodeURIComponent(redirectTarget)}" style="background:var(--accent); color:#000; font-weight:700; padding:10px 20px; border-radius:6px; text-decoration:none; display:inline-block;">Sign In to View Invoice</a>
+          </div>
+        ` : `
           <div style="text-align:center; padding: 40px 20px;">
             <i class="ph ph-warning-circle" style="font-size: 3rem; color: var(--accent); margin-bottom: 16px; display:inline-block;"></i>
             <h2 style="margin-bottom: 8px;">Booking Not Found</h2>
-            <p style="color:var(--text-secondary); margin-bottom: 24px;">No reservation records found matching ID "${id}".</p>
+            <p style="color:var(--text-secondary); margin-bottom: 24px;">No reservation records found matching ID "${escHtml(id)}".</p>
             <a href="customer-panel.html" style="background:var(--accent); color:#000; font-weight:700; padding:10px 20px; border-radius:6px; text-decoration:none; display:inline-block;">View My Bookings</a>
           </div>
         `;
@@ -156,32 +177,109 @@
     }
     
     document.getElementById('inv-date').textContent = new Date().toLocaleDateString();
-    document.getElementById('inv-customer').innerHTML = `<b>${b.customerName || 'Valued Customer'}</b><br>${b.customerPhone || b.customerEmail || 'Contact on file'}`;
-    document.getElementById('inv-ref').innerHTML = `<b>${b.id.slice(0, 8).toUpperCase()}</b><br>${(b.service||'Rental').toUpperCase()}`;
+    document.getElementById('inv-customer').innerHTML = `<b>${escHtml(b.customerName || 'Valued Customer')}</b><br>${escHtml(b.customerPhone || b.customerEmail || 'Contact on file')}`;
+    document.getElementById('inv-ref').innerHTML = `<b>${escHtml(String(b.id || '').slice(0, 8).toUpperCase())}</b><br>${escHtml((b.service || 'Rental').toUpperCase())}`;
     
-    if (b.status === 'Pending') document.getElementById('inv-status').textContent = 'PAYMENT DUE (80%)';
+    if (b.quoteStatus === 'awaiting_quote') document.getElementById('inv-status').textContent = 'AWAITING QUOTE';
+    else if (b.status === 'Pending') document.getElementById('inv-status').textContent = 'PAYMENT DUE';
     else if (b.status === 'Cancelled') document.getElementById('inv-status').textContent = 'CANCELLED';
     else document.getElementById('inv-status').textContent = 'PAID (CONFIRMED)';
+
+    const isAmbulance = b.serviceType === 'ambulance' || String(b.service || '').toLowerCase().includes('ambulance');
+    const isEventWedding = b.serviceType === 'event_wedding' || String(b.service || '').toLowerCase().includes('event') || String(b.service || '').toLowerCase().includes('wedding');
+    const decCharge = Number(b.decorationCharge || 0);
+    const hasExplicitCarFare = b.carFare !== undefined && b.carFare !== null && !isNaN(Number(b.carFare));
+    const hasExplicitCustomerTotal = b.customerTotalPrice !== undefined && b.customerTotalPrice !== null && !isNaN(Number(b.customerTotalPrice));
+
+    let total = 0;
+    if (hasExplicitCustomerTotal) {
+      total = Number(b.customerTotalPrice);
+    } else if (hasExplicitCarFare) {
+      total = Number(b.carFare) + decCharge;
+    } else {
+      total = parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0;
+    }
+
+    const vatLabelEl = document.getElementById('inv-vat-label');
+    let base = total;
+    let vat = 0;
+    let itemsHtml = '';
+
+    if (isAmbulance) {
+      if (vatLabelEl) vatLabelEl.textContent = 'VAT (0%)';
+      base = total;
+      vat = 0;
+      itemsHtml = `
+        <tr>
+          <td>
+            <b>${escHtml(b.vehicle || b.service || 'Ambulance Service')}</b><br>
+            <span style="color:var(--text-secondary);font-size:0.85rem">Route: ${escHtml(b.pickupLocation || 'Pickup')} → ${escHtml(b.dropoffLocation || 'Hospital')}</span>
+          </td>
+          <td>${escHtml(b.dateTime || 'Immediate')}</td>
+          <td>৳${total.toLocaleString()}</td>
+        </tr>
+      `;
+    } else if (isEventWedding) {
+      if (vatLabelEl) vatLabelEl.textContent = 'VAT (0%)';
+      const carFare = hasExplicitCarFare ? Number(b.carFare) : Math.max(0, total - decCharge);
+      base = carFare + decCharge;
+      vat = 0;
+      if (b.quoteStatus === 'awaiting_quote') {
+        itemsHtml = `
+          <tr>
+            <td>
+              <b>${escHtml(b.vehicle || b.service || 'Event & Wedding Fleet')}</b><br>
+              <span style="color:var(--text-secondary);font-size:0.85rem">Route: ${escHtml(b.pickupLocation || 'Pickup')} → ${escHtml(b.dropoffLocation || 'Venue')}</span>
+            </td>
+            <td>${escHtml(b.dateTime || 'Scheduled')}</td>
+            <td>Awaiting Quote</td>
+          </tr>
+        `;
+      } else {
+        itemsHtml = `
+          <tr>
+            <td>
+              <b>${escHtml(b.vehicle || 'Event & Wedding Fleet')}</b><br>
+              <span style="color:var(--text-secondary);font-size:0.85rem">Car Fare · Route: ${escHtml(b.pickupLocation || 'Pickup')} → ${escHtml(b.dropoffLocation || 'Venue')}</span>
+            </td>
+            <td>${escHtml(b.dateTime || 'Scheduled')}</td>
+            <td>৳${carFare.toLocaleString()}</td>
+          </tr>
+        `;
+        if (decCharge > 0) {
+          itemsHtml += `
+            <tr>
+              <td>
+                <b>Floral Car Decoration (${escHtml((b.decorationTier || 'standard').toUpperCase())})</b><br>
+                <span style="color:var(--text-secondary);font-size:0.85rem">100% Advance Payable</span>
+              </td>
+              <td>${escHtml(b.dateTime || 'Scheduled')}</td>
+              <td>৳${decCharge.toLocaleString()}</td>
+            </tr>
+          `;
+        }
+      }
+    } else {
+      if (vatLabelEl) vatLabelEl.textContent = 'VAT (5%)';
+      if (!total) total = 2500;
+      base = Math.round(total / 1.05);
+      vat = total - base;
+      itemsHtml = `
+        <tr>
+          <td>
+            <b>${escHtml(b.vehicle || 'Assigned Vehicle')}</b><br>
+            <span style="color:var(--text-secondary);font-size:0.85rem">Zone: ${escHtml(b.zone || b.pickupLocation || 'N/A')}</span>
+          </td>
+          <td>${escHtml(b.dateTime || '')}</td>
+          <td>৳${base.toLocaleString()}</td>
+        </tr>
+      `;
+    }
     
-    // Parse price to calculate backwards
-    let total = parseInt((b.price || '0').replace(/[^0-9]/g, '')) || 2500;
-    let base = Math.round(total / 1.05);
-    let vat = total - base;
-    
-    document.getElementById('inv-items').innerHTML = `
-      <tr>
-        <td>
-          <b>${b.vehicle || 'Assigned Vehicle'}</b><br>
-          <span style="color:var(--text-secondary);font-size:0.85rem">Zone: ${b.zone || 'N/A'}</span>
-        </td>
-        <td>${b.dateTime}</td>
-        <td>৳${base}</td>
-      </tr>
-    `;
-    
-    document.getElementById('inv-subtotal').textContent = `৳${base}`;
-    document.getElementById('inv-vat').textContent = `৳${vat}`;
-    document.getElementById('inv-total').textContent = `৳${total}`;
+    document.getElementById('inv-items').innerHTML = itemsHtml;
+    document.getElementById('inv-subtotal').textContent = b.quoteStatus === 'awaiting_quote' ? 'Pending Quote' : `৳${base.toLocaleString()}`;
+    document.getElementById('inv-vat').textContent = `৳${vat.toLocaleString()}`;
+    document.getElementById('inv-total').textContent = b.quoteStatus === 'awaiting_quote' ? 'Pending Quote' : `৳${total.toLocaleString()}`;
   });
 </script>
 </body>

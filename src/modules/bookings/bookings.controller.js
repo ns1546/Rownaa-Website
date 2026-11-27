@@ -4,10 +4,12 @@ class BookingsController {
     async getAll(req, res, next) {
         try {
             const { page, limit, status, search, includeDeleted, ownerId, customerId } = req.query;
+            const clampedPage = Math.max(1, parseInt(page, 10) || 1);
+            const clampedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 50));
             const result = await bookingsService.getBookings({
                 user: req.user,
-                page: page ? parseInt(page) : 1,
-                limit: limit ? parseInt(limit) : 50,
+                page: clampedPage,
+                limit: clampedLimit,
                 status,
                 search,
                 includeDeleted: includeDeleted === 'true' || includeDeleted === '1',
@@ -34,7 +36,9 @@ class BookingsController {
             const created = await bookingsService.createBooking(req.body, req.user);
             res.status(201).json({
                 success: true,
-                message: 'Booking confirmed successfully',
+                message: created.quoteStatus === 'awaiting_quote'
+                    ? 'Our representative will contact you very soon.'
+                    : 'Booking confirmed successfully',
                 id: created.id,
                 booking: created
             });
@@ -43,13 +47,64 @@ class BookingsController {
         }
     }
 
+    async assign(req, res, next) {
+        try {
+            const updated = await bookingsService.assignBooking(req.params.id, req.body, req.user);
+            res.json({
+                success: true,
+                message: 'Vehicle and driver assigned successfully',
+                booking: updated
+            });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async swapDriver(req, res, next) {
+        try {
+            const updated = await bookingsService.swapDriver(req.params.id, req.body, req.user);
+            res.json({
+                success: true,
+                message: 'Driver swapped successfully',
+                booking: updated
+            });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async quote(req, res, next) {
+        try {
+            const updated = await bookingsService.quoteBooking(req.params.id, req.body, req.user);
+            res.json({
+                success: true,
+                message: 'Quote saved and customer notified',
+                booking: updated
+            });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async confirmQuote(req, res, next) {
+        try {
+            const updated = await bookingsService.confirmQuote(req.params.id, req.body, req.user);
+            res.json({
+                success: true,
+                message: 'Quote confirmed and advance payment recorded',
+                booking: updated
+            });
+        } catch (err) {
+            next(err);
+        }
+    }
+
     async updateStatus(req, res, next) {
         try {
-            const status = req.body.status || 'Confirmed';
             const updated = await bookingsService.updateStatus(req.params.id, req.body, req.user);
             res.json({
                 success: true,
-                message: `Booking status updated to ${status}`,
+                message: `Booking status updated to ${updated.status}`,
                 booking: updated
             });
         } catch (err) {

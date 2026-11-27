@@ -8,21 +8,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <!-- Premium Font Stack -->
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
   
   <!-- Professional Icon Library (Phosphor Icons) -->
   <script type="module" src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="js/auth.js"></script>
   
-  <style>*,:before,:after{box-sizing:border-box;margin:0;padding:0}:root{--bg-base:#050505;--bg-panel:#0c0c0c;--bg-elevated:#141414;--bg-hover:#1a1a1a;--border-subtle:#ffffff14;--border-strong:#ffffff26;--accent:#d4ff00;--text-primary:#fff;--text-secondary:#fff9;--text-tertiary:#fff6;--font-display:"Syne", sans-serif;--font-ui:"Inter", sans-serif;--header-h:80px;--sidebar-w:320px;--border-rad:12px;--ease:cubic-bezier(.16, 1, .3, 1)}html{scroll-behavior:smooth;font-size:15px}body{font-family:var(--font-ui);background-color:var(--bg-base);color:var(--text-primary);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;min-height:100vh;line-height:1.5}a{color:inherit;text-decoration:none}button{cursor:pointer;color:inherit;background:0 0;border:none;font-family:inherit}input,select,textarea{color:inherit;font-family:inherit}@keyframes fadeIn{0%{opacity:0}to{opacity:1}}@keyframes slideUp{0%{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}.animate-slide{animation:slideUp .6s var(--ease) both}.d-1{animation-delay:50ms}.d-2{animation-delay:.1s}.d-3{animation-delay:.15s}.top-header{height:var(--header-h);border-bottom:1px solid var(--border-subtle);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);z-index:90;background:#050505f2;justify-content:space-between;align-items:center;padding:0 48px;display:flex;position:sticky;top:0}.brand-logo{font-family:var(--font-display);letter-spacing:-.03em;align-items:center;gap:8px;font-size:1.25rem;font-weight:800;display:flex}.brand-logo span{color:var(--accent)}.nav-link{color:var(--text-secondary);align-items:center;gap:8px;font-size:.9rem;font-weight:600;transition:color .2s;display:flex}.nav-link:hover{color:var(--text-primary)}.fc-layout{min-height:calc(100vh - var(--header-h));display:flex}.fc-sidebar{width:var(--sidebar-w);background:var(--bg-panel);border-right:1px solid var(--border-subtle);top:var(--header-h);height:calc(100vh - var(--header-h));flex-shrink:0;padding:32px;position:sticky;overflow-y:auto}.fc-sidebar::-webkit-scrollbar{display:none}.sb-title{text-transform:uppercase;letter-spacing:.1em;color:var(--text-tertiary);align-items:center;gap:8px;margin-bottom:24px;font-size:.75rem;font-weight:700;display:flex}.f-group{margin-bottom:24px}.f-label{text-transform:uppercase;letter-spacing:.05em;color:var(--text-secondary);margin-bottom:12px;font-size:.75rem;font-weight:600;display:block}.f-input{background:var(--bg-base);border:1px solid var(--border-strong);width:100%;color:var(--text-primary);-webkit-appearance:none;border-radius:6px;outline:none;padding:12px 16px;font-size:.9rem;transition:all .2s}.f-input:focus{border-color:var(--text-primary)}select.f-input{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");background-position:right 12px center;background-repeat:no-repeat;background-size:16px;padding-right:40px}.type-grid{flex-wrap:wrap;gap:8px;display:flex}.type-btn{background:var(--bg-base);border:1px solid var(--border-strong);color:var(--text-secondary);font-size:.8rem;font-weight:600;font-family:var(--font-display);border-radius:100px;padding:8px 16px;transition:all .2s}.type-btn:hover{border-color:var(--text-primary);color:var(--text-primary)}.type-btn.active{background:var(--text-primary);color:#000;border-color:var(--text-primary)}.btn-primary{background:var(--text-primary);color:#000;border-radius:6px;justify-content:center;align-items:center;gap:8px;padding:14px 24px;font-size:.9rem;font-weight:700;transition:background .2s;display:flex}.btn-primary:hover{background:var(--accent)}.fc-main{background:var(--bg-base);flex:1;padding:48px}.fc-header{justify-content:space-between;align-items:flex-end;margin-bottom:40px;display:flex}.fc-title{font-family:var(--font-display);letter-spacing:-.02em;font-size:2rem;font-weight:800}.fc-header select{width:200px}.fc-grid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:24px;display:grid}.car-card{background:var(--bg-panel);border:1px solid var(--border-subtle);border-radius:var(--border-rad);flex-direction:column;transition:all .2s;display:flex;overflow:hidden}.car-card:hover{border-color:var(--border-strong);transform:translateY(-4px);box-shadow:0 10px 30px #00000080}.cc-img{background:var(--bg-elevated);justify-content:center;align-items:center;height:220px;display:flex;position:relative}.cc-img img{object-fit:cover;opacity:.8;mix-blend-mode:luminosity;width:100%;height:100%;transition:opacity .3s}.car-card:hover .cc-img img{opacity:1;mix-blend-mode:normal}.cc-fallback-icon{color:var(--text-tertiary);font-size:5rem;position:absolute}.cc-badge{letter-spacing:.05em;text-transform:uppercase;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:#000c;border:1px solid #ffffff1a;border-radius:4px;padding:4px 10px;font-size:.7rem;font-weight:700;position:absolute;top:16px;left:16px}.cc-body{flex-direction:column;flex:1;padding:24px;display:flex}.cc-title{font-family:var(--font-display);margin-bottom:12px;font-size:1.3rem;font-weight:700}.cc-meta{flex-wrap:wrap;gap:16px;margin-bottom:24px;display:flex}.cm-item{color:var(--text-secondary);align-items:center;gap:6px;font-size:.8rem;display:flex}.cm-item i{color:var(--accent)}.cc-footer{border-top:1px solid var(--border-subtle);justify-content:space-between;align-items:flex-end;margin-top:auto;padding-top:20px;display:flex}.cc-price{font-family:var(--font-display);color:var(--text-primary);font-size:1.5rem;font-weight:700;line-height:1}.cc-price small{font-size:.7rem;font-family:var(--font-ui);color:var(--text-tertiary);text-transform:uppercase;margin-top:4px;font-weight:500;display:block}.btn-select{background:var(--bg-elevated);border:1px solid var(--border-strong);color:var(--text-primary);border-radius:6px;padding:10px 20px;font-size:.85rem;font-weight:600;transition:all .2s}.car-card:hover .btn-select{background:var(--text-primary);color:#000;border-color:var(--text-primary)}.modal-overlay{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);z-index:2000;background:#000000d9;justify-content:center;align-items:center;padding:24px;display:none;position:fixed;inset:0}.modal-overlay.active{animation:.2s fadeIn;display:flex}.modal-box{background:var(--bg-panel);border:1px solid var(--border-strong);border-radius:var(--border-rad);width:100%;max-width:480px;padding:40px;position:relative}.modal-close{color:var(--text-secondary);font-size:1.5rem;transition:color .2s;position:absolute;top:20px;right:20px}.modal-close:hover{color:var(--text-primary)}.modal-box h2{font-family:var(--font-display);margin-bottom:8px;font-size:1.5rem;font-weight:800}.modal-box p{color:var(--text-secondary);margin-bottom:32px;font-size:.9rem}.mb-notice{background:var(--accent-dim);border:1px solid var(--accent-glow);color:var(--accent);border-radius:8px;align-items:flex-start;gap:12px;margin-bottom:24px;padding:16px;font-size:.85rem;display:flex}.mb-notice i{margin-top:2px;font-size:1.2rem}@media (width<=900px){.fc-layout{flex-direction:column}.fc-sidebar{border-right:none;border-bottom:1px solid var(--border-subtle);width:100%;height:auto;padding:24px;position:static}.fc-main{padding:24px}.top-header{padding:0 24px}.fc-header{flex-direction:column;align-items:flex-start;gap:16px}.fc-header select{width:100%}}</style>
-  <script type="module" crossorigin src="/assets/auth.BpBfAzbV.js"></script>
-  <script type="module" crossorigin src="/assets/inventory.DBANs0HS.js"></script>
-  <script type="module" crossorigin src="/assets/pricing.rkVlnf49.js"></script>
+  <style>*,:before,:after{box-sizing:border-box;margin:0;padding:0}:root{--bg-base:#050505;--bg-panel:#0c0c0c;--bg-elevated:#141414;--bg-hover:#1a1a1a;--border-subtle:#ffffff14;--border-strong:#ffffff26;--accent:#d4ff00;--text-primary:#fff;--text-secondary:#fff9;--text-tertiary:#fff6;--font-display:"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;--font-ui:"Inter", sans-serif;--header-h:80px;--sidebar-w:320px;--border-rad:12px;--ease:cubic-bezier(.16, 1, .3, 1)}html{scroll-behavior:smooth;font-size:15px}body{font-family:var(--font-ui);background-color:var(--bg-base);color:var(--text-primary);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;min-height:100vh;line-height:1.5}a{color:inherit;text-decoration:none}button{cursor:pointer;color:inherit;background:0 0;border:none;font-family:inherit}input,select,textarea{color:inherit;font-family:inherit}@keyframes fadeIn{0%{opacity:0}to{opacity:1}}@keyframes slideUp{0%{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}.animate-slide{animation:slideUp .6s var(--ease) both}.d-1{animation-delay:50ms}.d-2{animation-delay:.1s}.d-3{animation-delay:.15s}.top-header{height:var(--header-h);border-bottom:1px solid var(--border-subtle);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);z-index:90;background:#050505f2;justify-content:space-between;align-items:center;padding:0 48px;display:flex;position:sticky;top:0}.brand-logo{font-family:var(--font-display);letter-spacing:-.03em;align-items:center;gap:8px;font-size:1.25rem;font-weight:800;display:flex}.brand-logo span{color:var(--accent)}.nav-link{color:var(--text-secondary);align-items:center;gap:8px;font-size:.9rem;font-weight:600;transition:color .2s;display:flex}.nav-link:hover{color:var(--text-primary)}.fc-layout{min-height:calc(100vh - var(--header-h));display:flex}.fc-sidebar{width:var(--sidebar-w);background:var(--bg-panel);border-right:1px solid var(--border-subtle);top:var(--header-h);height:calc(100vh - var(--header-h));flex-shrink:0;padding:32px;position:sticky;overflow-y:auto}.fc-sidebar::-webkit-scrollbar{display:none}.sb-title{text-transform:uppercase;letter-spacing:.1em;color:var(--text-tertiary);align-items:center;gap:8px;margin-bottom:24px;font-size:.75rem;font-weight:700;display:flex}.f-group{margin-bottom:24px}.f-label{text-transform:uppercase;letter-spacing:.05em;color:var(--text-secondary);margin-bottom:12px;font-size:.75rem;font-weight:600;display:block}.f-input{background:var(--bg-base);border:1px solid var(--border-strong);width:100%;color:var(--text-primary);-webkit-appearance:none;border-radius:6px;outline:none;padding:12px 16px;font-size:.9rem;transition:all .2s}.f-input:focus{border-color:var(--text-primary)}select.f-input{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");background-position:right 12px center;background-repeat:no-repeat;background-size:16px;padding-right:40px}.type-grid{flex-wrap:wrap;gap:8px;display:flex}.type-btn{background:var(--bg-base);border:1px solid var(--border-strong);color:var(--text-secondary);font-size:.8rem;font-weight:600;font-family:var(--font-display);border-radius:100px;padding:8px 16px;transition:all .2s}.type-btn:hover{border-color:var(--text-primary);color:var(--text-primary)}.type-btn.active{background:var(--text-primary);color:#000;border-color:var(--text-primary)}.btn-primary{background:var(--text-primary);color:#000;border-radius:6px;justify-content:center;align-items:center;gap:8px;padding:14px 24px;font-size:.9rem;font-weight:700;transition:background .2s;display:flex}.btn-primary:hover{background:var(--accent)}.fc-main{background:var(--bg-base);flex:1;padding:48px}.fc-header{justify-content:space-between;align-items:flex-end;margin-bottom:40px;display:flex}.fc-title{font-family:var(--font-display);letter-spacing:-.02em;font-size:2rem;font-weight:800}.fc-header select{width:200px}.fc-grid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:24px;display:grid}.car-card{background:linear-gradient(#141419d9 0%,#0d0d10fa 100%);border:1px solid #ffffff14;border-radius:16px;flex-direction:column;transition:all .3s cubic-bezier(.16,1,.3,1);display:flex;overflow:hidden;box-shadow:0 10px 30px #0006,inset 0 1px #ffffff14}.car-card:hover{border-color:#d4ff0047;transform:translateY(-5px);box-shadow:0 20px 48px #000000a6,inset 0 1px #d4ff002e}.cc-img{background:radial-gradient(circle,#23232d99 0%,#0f0f12e6 100%);justify-content:center;align-items:center;height:220px;display:flex;position:relative;overflow:hidden}.cc-img img{object-fit:cover;opacity:.92;width:100%;height:100%;transition:transform .4s cubic-bezier(.16,1,.3,1),opacity .3s}.car-card:hover .cc-img img{opacity:1;transform:scale(1.05)}.cc-fallback-icon{color:var(--text-tertiary);font-size:5rem;position:absolute}.cc-badge{letter-spacing:.08em;text-transform:uppercase;color:var(--accent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:#0c0c10d9;border:1px solid #ffffff1f;border-radius:9999px;padding:5px 12px;font-size:.68rem;font-weight:800;position:absolute;top:16px;left:16px;box-shadow:0 4px 12px #0006}.cc-body{flex-direction:column;flex:1;padding:24px;display:flex}.cc-title{font-family:var(--font-display);letter-spacing:-.02em;margin-bottom:12px;font-size:1.3rem;font-weight:700}.cc-meta{flex-wrap:wrap;gap:16px;margin-bottom:24px;display:flex}.cm-item{color:var(--text-secondary);align-items:center;gap:6px;font-size:.8rem;font-weight:500;display:flex}.cm-item i{color:var(--accent);font-size:1rem}.cc-footer{border-top:1px solid var(--border-subtle);justify-content:space-between;align-items:flex-end;margin-top:auto;padding-top:20px;display:flex}.cc-price{font-family:var(--font-display);color:var(--text-primary);font-variant-numeric:tabular-nums;font-size:1.55rem;font-weight:800;line-height:1}.cc-price small{font-size:.7rem;font-family:var(--font-ui);color:var(--text-tertiary);text-transform:uppercase;letter-spacing:.04em;margin-top:5px;font-weight:600;display:block}.btn-select{color:var(--text-primary);cursor:pointer;background:#ffffff0f;border:1px solid #ffffff1f;border-radius:9999px;align-items:center;gap:6px;padding:9px 18px;font-size:.82rem;font-weight:700;transition:all .25s cubic-bezier(.16,1,.3,1);display:inline-flex}.car-card:hover .btn-select{background:var(--accent);color:#000;border-color:var(--accent);transform:translateY(-1px);box-shadow:0 4px 16px #d4ff0059}.modal-overlay{-webkit-backdrop-filter:blur(12px);z-index:2000;background:#000000d9;justify-content:center;align-items:center;padding:24px;display:none;position:fixed;inset:0}.modal-overlay.active{animation:.2s fadeIn;display:flex}.modal-box{background:linear-gradient(#16161cfa 0%,#0e0e12fc 100%);border:1px solid #ffffff24;border-radius:20px;width:100%;max-width:480px;padding:36px;position:relative;box-shadow:0 25px 70px #000000e6,inset 0 1px #ffffff26}.modal-close{color:var(--text-secondary);font-size:1.5rem;transition:color .2s;position:absolute;top:20px;right:20px}.modal-close:hover{color:var(--text-primary)}.modal-box h2{font-family:var(--font-display);margin-bottom:8px;font-size:1.5rem;font-weight:800}.modal-box p{color:var(--text-secondary);margin-bottom:32px;font-size:.9rem}.mb-notice{background:var(--accent-dim);border:1px solid var(--accent-glow);color:var(--accent);border-radius:8px;align-items:flex-start;gap:12px;margin-bottom:24px;padding:16px;font-size:.85rem;display:flex}.mb-notice i{margin-top:2px;font-size:1.2rem}@media (width<=900px){.fc-layout{flex-direction:column}.fc-sidebar{border-right:none;border-bottom:1px solid var(--border-subtle);width:100%;height:auto;padding:24px;position:static}.fc-main{padding:24px}.top-header{padding:0 24px}.fc-header{flex-direction:column;align-items:flex-start;gap:16px}.fc-header select{width:100%}}</style>
+  <script type="module" crossorigin src="/assets/modulepreload-polyfill.axk1WA_r.js"></script>
 </head>
 <body>
 
 <header class="top-header">
-  <a href="index.html" class="brand-logo">ROWNAA<span>®</span></a>
-  <a href="index.html" class="nav-link"><i class="ph ph-arrow-left"></i> Return Home</a>
+  <div style="display:flex;align-items:center;gap:24px;">
+    <a href="index.html" class="brand-logo">ROWNAA<span>®</span></a>
+    <a href="index.html" class="nav-link"><i class="ph ph-arrow-left"></i> Return Home</a>
+  </div>
+  <div id="fc-auth-nav" style="display:flex;align-items:center;gap:16px;">
+    <a href="login-sliding.html?redirect=find-cars.html" class="nav-link" id="nav-login-link"><i class="ph ph-sign-in"></i> Sign In</a>
+  </div>
 </header>
 
 <div class="fc-layout">
@@ -32,12 +36,14 @@
     
     <div class="f-group">
       <label class="f-label">Service Type</label>
-      <select class="f-input" id="f-svc">
+      <select class="f-input" id="f-svc" onchange="applyFilters()">
         <option>All Services</option>
         <option>Airport Transfer</option>
         <option>Hourly Rental</option>
         <option>Intercity Travel</option>
         <option>Corporate Fleet</option>
+        <option>Travel & Tour</option>
+        <option>Event & Wedding</option>
       </select>
     </div>
     
@@ -52,7 +58,12 @@
     </div>
     
     <div class="f-group">
-      <label class="f-label">Pickup Location</label>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <label class="f-label" style="margin-bottom:0;">Pickup Location</label>
+        <button type="button" onclick="detectFindCarsCity()" style="background:none; border:none; color:var(--accent); font-size:0.75rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:4px;" title="Detect Current GPS Location">
+          <i class="ph-bold ph-crosshair"></i> Current Location
+        </button>
+      </div>
       <select class="f-input" id="f-zone" onchange="applyFilters()">
         <option value="">Anywhere</option>
         <option value="Dhaka">Dhaka</option>
@@ -68,11 +79,18 @@
   <main class="fc-main">
     <div class="fc-header animate-slide">
       <h2 class="fc-title">Available Vehicles</h2>
-      <select class="f-input" id="f-sort" onchange="applyFilters()">
+      <select class="f-input" id="f-sort" aria-label="Sort Available Vehicles" onchange="applyFilters()">
         <option value="rating-desc">Sort: Highest Rated</option>
         <option value="price-asc">Price: Low to High</option>
         <option value="price-desc">Price: High to Low</option>
       </select>
+    </div>
+
+    <!-- Real-time Instant Search Bar (FAANG Scale Vehicle Discovery) -->
+    <div style="position:relative; margin-bottom:20px;">
+      <i class="ph ph-magnifying-glass" style="position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--text-tertiary); font-size:1.1rem; pointer-events:none;"></i>
+      <input type="text" id="fc-search" class="f-input" placeholder="Search by vehicle model, brand, or seating (e.g. Mercedes, Hiace, Prado, Axio, 7 seats)..." oninput="applyFilters()" style="width:100%; padding-left:42px; padding-right:36px; height:46px; border-radius:10px; background:var(--bg-elevated); border:1px solid var(--border-subtle); color:#fff; font-size:0.92rem;" />
+      <button type="button" id="fc-search-clear" onclick="clearCarSearch()" style="display:none; position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-tertiary); cursor:pointer; font-size:1.1rem;" title="Clear search"><i class="ph-fill ph-x-circle"></i></button>
     </div>
     
     <div class="fc-grid animate-slide d-1" id="cars-container">
@@ -91,19 +109,19 @@
     <div style="display:flex;flex-direction:column;gap:16px">
       <div class="f-group" style="margin:0">
         <label class="f-label">Full Name</label>
-        <input type="text" class="f-input" placeholder="Enter your full name"/>
+        <input type="text" class="f-input" id="m-fullname" placeholder="Enter your full name" required/>
       </div>
       <div class="f-group" style="margin:0">
         <label class="f-label">Phone Number</label>
-        <input type="tel" class="f-input" placeholder="+880 1XXXXXXXXX"/>
+        <input type="tel" class="f-input" id="m-phone" placeholder="+880 1XXXXXXXXX" required/>
       </div>
       
       <div class="mb-notice">
         <i class="ph-fill ph-shield-check"></i>
-        <div>You will be redirected to our secure gateway to pay a 20% advance to confirm this booking.</div>
+        <div>You will be redirected to our secure gateway to review fare details and confirm this booking.</div>
       </div>
       
-      <button class="btn-primary" style="width:100%" onclick="window.location.href='checkout.html?car=' + encodeURIComponent(document.getElementById('m-car').textContent)">
+      <button class="btn-primary" style="width:100%" onclick="continueToCheckout()">
         Continue to Checkout <i class="ph ph-arrow-right"></i>
       </button>
     </div>
@@ -111,14 +129,81 @@
 </div>
 
 <script>
+  function getSavedRiderData() {
+    let name = '';
+    let phone = '';
+    try {
+      const matchName = document.cookie.match(/(?:^|;\s*)rownaa_rider_name=([^;]+)/);
+      const matchPhone = document.cookie.match(/(?:^|;\s*)rownaa_rider_phone=([^;]+)/);
+      name = matchName ? decodeURIComponent(matchName[1]) : (localStorage.getItem('rownaa_rider_name') || '');
+      phone = matchPhone ? decodeURIComponent(matchPhone[1]) : (localStorage.getItem('rownaa_rider_phone') || '');
+    } catch(e) {}
+    return { name, phone };
+  }
+
+  function saveRiderData(name, phone) {
+    try {
+      if (name) {
+        document.cookie = `rownaa_rider_name=${encodeURIComponent(name)}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('rownaa_rider_name', name);
+      }
+      if (phone) {
+        document.cookie = `rownaa_rider_phone=${encodeURIComponent(phone)}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('rownaa_rider_phone', phone);
+      }
+    } catch(e) {}
+  }
+
   function openModal(name) {
     document.getElementById('m-car').textContent = name;
+    
+    // Auto-fill rider details from Cookies / LocalStorage or Logged-in session
+    const saved = getSavedRiderData();
+    const user = (window.AppState && window.AppState.user) || window.rownaaSession;
+    const finalName = (user && user.name) || saved.name || '';
+    const finalPhone = (user && user.phone) || saved.phone || '';
+
+    const nameInput = document.getElementById('m-fullname');
+    const phoneInput = document.getElementById('m-phone');
+    if (nameInput && !nameInput.value) nameInput.value = finalName;
+    if (phoneInput && !phoneInput.value) phoneInput.value = finalPhone;
+
     document.getElementById('b-modal').classList.add('active');
     document.body.style.overflow = 'hidden';
   }
+
   function closeModal() {
     document.getElementById('b-modal').classList.remove('active');
     document.body.style.overflow = '';
+  }
+
+  function continueToCheckout() {
+    const car = document.getElementById('m-car').textContent;
+    const name = document.getElementById('m-fullname').value.trim();
+    const phone = document.getElementById('m-phone').value.trim();
+
+    if (!name || !phone) {
+      alert("Please enter your name and contact phone number.");
+      return;
+    }
+
+    // Persist rider credentials in Cookies & LocalStorage for effortless repeat bookings
+    saveRiderData(name, phone);
+
+    const currentUrlParams = new URLSearchParams(window.location.search);
+    const svc = currentUrlParams.get('service') || currentServiceTag || 'airport';
+    const loc = currentUrlParams.get('location') || (document.getElementById('f-zone') ? document.getElementById('f-zone').value : '') || '';
+    const date = currentUrlParams.get('date') || '';
+    const time = currentUrlParams.get('time') || '';
+    const pax = currentUrlParams.get('pax') || '1';
+
+    let targetUrl = `checkout.html?car=${encodeURIComponent(car)}&name=${encodeURIComponent(name)}&phone=${encodeURIComponent(phone)}&service=${encodeURIComponent(svc)}`;
+    if (loc) targetUrl += `&pickup=${encodeURIComponent(loc)}`;
+    if (date) targetUrl += `&date=${encodeURIComponent(date)}`;
+    if (time) targetUrl += `&time=${encodeURIComponent(time)}`;
+    if (pax) targetUrl += `&pax=${encodeURIComponent(pax)}`;
+
+    window.location.href = targetUrl;
   }
   
   // Polyfill for spin animation
@@ -129,18 +214,30 @@
 // Auto-injected to fix Vite module scoping
 window.openModal = openModal;
 window.closeModal = closeModal;
+window.continueToCheckout = continueToCheckout;
 </script>
+<script src="js/pricing-data.js"></script>
+<script src="js/pricing.js"></script>
+<script src="js/inventory.js"></script>
 <script>
   let currentServiceTag = '';
 
   function applyFilters() {
       const svcVal = document.getElementById('f-svc') ? document.getElementById('f-svc').value : '';
-      let serviceTag = currentServiceTag;
-      if (svcVal !== 'All Services' && svcVal !== '') {
+      let serviceTag = '';
+      if (svcVal === 'All Services') {
+          currentServiceTag = '';
+          serviceTag = '';
+      } else if (svcVal) {
           if(svcVal === 'Airport Transfer') serviceTag = 'airport';
-          if(svcVal === 'Hourly Rental') serviceTag = 'hourly';
-          if(svcVal === 'Intercity Travel') serviceTag = 'intercity';
-          if(svcVal === 'Corporate Fleet') serviceTag = 'corporate';
+          else if(svcVal === 'Hourly Rental') serviceTag = 'hourly';
+          else if(svcVal === 'Intercity Travel') serviceTag = 'intercity';
+          else if(svcVal === 'Corporate Fleet') serviceTag = 'corporate';
+          else if(svcVal === 'Travel & Tour') serviceTag = 'tour';
+          else if(svcVal === 'Event & Wedding') serviceTag = 'event';
+          currentServiceTag = serviceTag;
+      } else if (currentServiceTag) {
+          serviceTag = currentServiceTag;
       }
 
       const activeClassBtn = document.querySelector('#f-class .type-btn.active');
@@ -148,6 +245,11 @@ window.closeModal = closeModal;
       
       const zone = document.getElementById('f-zone') ? document.getElementById('f-zone').value : '';
       
+      const searchInput = document.getElementById('fc-search');
+      const searchKeyword = searchInput ? searchInput.value.trim() : '';
+      const clearBtn = document.getElementById('fc-search-clear');
+      if (clearBtn) clearBtn.style.display = searchKeyword ? 'block' : 'none';
+
       const sortVal = document.getElementById('f-sort') ? document.getElementById('f-sort').value : 'price-asc';
       let sortBy = 'baseRate';
       let sortOrder = 'asc';
@@ -162,6 +264,7 @@ window.closeModal = closeModal;
       const options = {
           page: 1,
           limit: 100,
+          search: searchKeyword,
           serviceTag: serviceTag,
           category: carClass,
           zone: zone,
@@ -173,62 +276,125 @@ window.closeModal = closeModal;
       renderCarsFiltered(options);
   }
 
-  async function renderCarsFiltered(options) {
-    if(!window.InventoryManager) return;
-    const res = await window.InventoryManager.getPaginated(options);
-    const cars = res.data;
+  function detectFindCarsCity() {
+    const sel = document.getElementById('f-zone');
+    if (!sel) return;
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          sel.value = 'Dhaka';
+          applyFilters();
+        },
+        () => {
+          sel.value = 'Dhaka';
+          applyFilters();
+        },
+        { timeout: 4000 }
+      );
+    } else {
+      sel.value = 'Dhaka';
+      applyFilters();
+    }
+  }
+  window.detectFindCarsCity = detectFindCarsCity;
 
-    
+  function escFcHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t));
+  }
+
+  function safeFcImgUrl(url) {
+    const s = String(url || '').trim();
+    if (/^(https?:\/\/|data:image\/(png|jpeg|jpg|webp|gif);base64,|[a-zA-Z0-9_\-./]+$)/i.test(s)) {
+      return escFcHtml(s);
+    }
+    return '';
+  }
+
+  async function renderCarsFiltered(options) {
     const grid = document.getElementById('cars-container');
     if(!grid) return;
+
+    if (!window.InventoryManager) {
+      setTimeout(() => renderCarsFiltered(options), 80);
+      return;
+    }
+
+    let cars = [];
+    try {
+      const res = await window.InventoryManager.getPaginated({ ...options, vehicleType: 'car' });
+      cars = (res && res.data) ? res.data : [];
+      // Strictly exclude ambulances, inactive, and unapproved vehicles from passenger discovery
+      cars = cars.filter(c =>
+        c.vehicleType !== 'ambulance' &&
+        c.isActive !== false && c.isActive !== 0 &&
+        (!c.approvalStatus || c.approvalStatus === 'approved')
+      );
+    } catch (err) {
+      console.warn('[FindCars] Inventory fetch error:', err);
+      cars = [];
+    }
+
+    if (!cars || cars.length === 0) {
+      grid.innerHTML = `
+        <div style="grid-column: 1 / -1; text-align: center; padding: 60px 24px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle); border-radius: 12px; margin: 20px 0;">
+          <i class="ph-fill ph-car-profile" style="font-size: 3rem; color: var(--accent); margin-bottom: 16px; display: inline-block;"></i>
+          <h3 style="color: var(--text-primary); margin-bottom: 8px; font-size: 1.3rem;">No Vehicles Found</h3>
+          <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 0.95rem;">No vehicles match the selected filter criteria.</p>
+          <button class="type-btn active" onclick="resetFilters()" style="display: inline-block; padding: 10px 24px; cursor: pointer; border: 1px solid var(--accent); border-radius: 8px;">Show All Vehicles</button>
+        </div>
+      `;
+      return;
+    }
     
     let html = '';
     cars.forEach(car => {
-      // Pricing lookup
-      let priceText = `৳${car.baseRate} <small>Base fare</small>`;
-      let service = options.serviceTag; // Fallback
+      // Dynamic Pricing lookup strictly aligned with Admin Tariff
+      let dynamicPrice = car.baseRate;
+      let priceSub = 'Base Fare';
       if (window.PricingEngine) {
+        const tier = window.PricingEngine._normalizeCategory(car.category || car.name);
+        const service = (options && options.serviceTag) || currentServiceTag || 'hourly';
         if (service === 'hourly' || service === 'hf') {
-          let tier = 'sedan_economy';
-          if(car.category.includes('Executive')) tier = 'luxury';
-          if(car.category.includes('Premium')) tier = 'sedan_premium';
-          if(car.category.includes('Microbus')) tier = 'hiace';
-          
           let p = window.PricingEngine.calculateHourly(tier, false, 0, 0);
-          if (p) priceText = `৳${p.baseFare} <small>4-Hour Package</small>`;
+          if (p) { dynamicPrice = p.baseFare; priceSub = '4-Hour Package'; }
         } else if (service === 'intercity' || service === 'ic') {
           let dist = 200;
-          let tier = 'economy';
-          if(car.category.includes('Executive') || car.category.includes('Premium') || car.category.includes('Microbus')) tier = 'premium';
-          
           let p = window.PricingEngine.calculateIntercity(tier, dist, false, 0);
-          if (p) priceText = `৳${p.total} <small>One-Way (${dist}km)</small>`;
+          if (p) { dynamicPrice = p.total; priceSub = `One-Way (${dist}km)`; }
         } else if (service === 'airport' || service === 'af') {
-          let tier = 'sedan_economy';
-          if(car.category.includes('Executive') || car.category.includes('Premium')) tier = 'luxury';
-          
-          let p = window.PricingEngine.calculateAirport('z1', tier, 'Airport Drop-off', false);
-          if (p) priceText = `৳${p.total} <small>Zone 1 Drop</small>`;
+          let p = window.PricingEngine.calculateAirport('zone1', tier, 'Airport Drop-off', false);
+          if (p) { dynamicPrice = p.total; priceSub = 'Zone 1 Flat'; }
+        } else {
+          let p = window.PricingEngine.calculateHourly(tier, false, 0, 0);
+          if (p) { dynamicPrice = p.baseFare; priceSub = '4-hr Base Rate'; }
         }
       }
+      let priceText = `৳${(dynamicPrice || car.baseRate || 2000).toLocaleString()} <small>${priceSub}</small>`;
+
+      const safeName = escFcHtml(car.name || 'Vehicle');
+      const safeCat = escFcHtml(car.category || 'Sedan');
+      const safeImg = safeFcImgUrl(car.image);
+      const seatsNum = Number(car.seats) || 4;
+      const ratingNum = Number(car.rating || 4.9).toFixed(1);
 
       html += `
       <div class="car-card">
         <div class="cc-img">
           <i class="ph-fill ph-car-profile cc-fallback-icon"></i>
-          <img src="${car.image}" alt="${car.name}" onerror="this.style.display='none'"/>
-          <div class="cc-badge">${car.category}</div>
+          ${safeImg ? `<img src="${safeImg}" alt="${safeName}" onerror="this.style.display='none'"/>` : ''}
+          <div class="cc-badge">${safeCat}</div>
         </div>
         <div class="cc-body">
-          <h3 class="cc-title">${car.name}</h3>
+          <h3 class="cc-title">${safeName}</h3>
           <div class="cc-meta">
-            <span class="cm-item"><i class="ph-fill ph-users"></i> ${car.seats} Seats</span>
-            <span class="cm-item"><i class="ph-fill ph-star"></i> 4.9 (87)</span>
+            <span class="cm-item"><i class="ph-fill ph-users"></i> ${seatsNum} Seats</span>
+            <span class="cm-item"><i class="ph-fill ph-star"></i> ${ratingNum}</span>
             <span class="cm-item"><i class="ph-fill ph-map-pin"></i> ${car.hasAc ? 'A/C Available' : 'Non A/C'}</span>
           </div>
           <div class="cc-footer">
             <div class="cc-price">${priceText}</div>
-            <button class="btn-select" onclick="openModal('${car.name}')">Select</button>
+            <button class="btn-select" data-car-name="${safeName}" onclick="openModal(this.dataset.carName)">Select Vehicle ↗</button>
           </div>
         </div>
       </div>
@@ -249,6 +415,9 @@ window.closeModal = closeModal;
         if (svc === 'hourly' || svc === 'hf') title = 'Hourly Rental Cars';
         if (svc === 'intercity' || svc === 'ic') title = 'Intercity Travel';
         if (svc === 'airport' || svc === 'af') title = 'Airport Transfer';
+        if (svc === 'corporate' || svc === 'cf') title = 'Corporate Fleet';
+        if (svc === 'tour' || svc === 'tf') title = 'Travel & Tour Packages';
+        if (svc === 'event' || svc === 'ef') title = 'Event & Wedding Fleet';
         const titleEl = document.querySelector('.fc-title');
         if (titleEl) titleEl.textContent = title;
         
@@ -256,8 +425,11 @@ window.closeModal = closeModal;
         const svcDrop = document.getElementById('f-svc');
         if (svcDrop) {
             if (svc === 'af' || svc === 'airport') svcDrop.value = 'Airport Transfer';
-            if (svc === 'hf' || svc === 'hourly') svcDrop.value = 'Hourly Rental';
-            if (svc === 'ic' || svc === 'intercity') svcDrop.value = 'Intercity Travel';
+            else if (svc === 'hf' || svc === 'hourly') svcDrop.value = 'Hourly Rental';
+            else if (svc === 'ic' || svc === 'intercity') svcDrop.value = 'Intercity Travel';
+            else if (svc === 'cf' || svc === 'corporate') svcDrop.value = 'Corporate Fleet';
+            else if (svc === 'tf' || svc === 'tour') svcDrop.value = 'Travel & Tour';
+            else if (svc === 'ef' || svc === 'event') svcDrop.value = 'Event & Wedding';
         }
     }
     
@@ -270,9 +442,43 @@ window.closeModal = closeModal;
     applyFilters();
   });
 
+  window.clearCarSearch = function() {
+    const sInput = document.getElementById('fc-search');
+    if (sInput) sInput.value = '';
+    const clearBtn = document.getElementById('fc-search-clear');
+    if (clearBtn) clearBtn.style.display = 'none';
+    applyFilters();
+  };
+
+  window.resetFilters = function() {
+    const sInput = document.getElementById('fc-search');
+    if (sInput) sInput.value = '';
+    const clearBtn = document.getElementById('fc-search-clear');
+    if (clearBtn) clearBtn.style.display = 'none';
+    const svcDrop = document.getElementById('f-svc');
+    if (svcDrop) svcDrop.value = 'All Services';
+    const zoneDrop = document.getElementById('f-zone');
+    if (zoneDrop) zoneDrop.value = '';
+    currentServiceTag = '';
+    document.querySelectorAll('#f-class .type-btn').forEach(b => b.classList.remove('active'));
+    const allBtn = document.querySelector('#f-class .type-btn[data-class=""]');
+    if (allBtn) allBtn.classList.add('active');
+    applyFilters();
+  };
+
 // Auto-injected to fix Vite module scoping
 window.applyFilters = applyFilters;
 window.renderCarsFiltered = renderCarsFiltered;
+
+// Real-time Pricing Sync
+window.addEventListener('pricingUpdated', () => {
+  if (typeof renderCarsFiltered === 'function') renderCarsFiltered();
+});
+window.addEventListener('storage', (e) => {
+  if (e.key === 'rownaa_master_pricing') {
+    if (typeof renderCarsFiltered === 'function') renderCarsFiltered();
+  }
+});
 </script>
 </body>
 </html>

@@ -1,11 +1,30 @@
 const pricingRepo = require('./pricing.repository');
 const cache = require('../../infrastructure/cache');
+const { AppError } = require('../../middlewares/errorHandler');
 
 class PricingService {
     async getConfig() {
         return await cache.getOrSet('pricing:master_config', async () => {
             return await pricingRepo.getConfig();
         }, 300);
+    }
+
+    getPublicSafeConfig(config) {
+        if (!config) return config;
+        return {
+            ...config,
+            ambulance: {
+                roundTripUsesIntercityRules: Boolean(config.ambulance?.roundTripUsesIntercityRules ?? true),
+                categories: (config.ambulance?.categories || [])
+                    .filter(c => c.active !== false)
+                    .map(c => ({
+                        id: c.id,
+                        name: c.name,
+                        active: c.active !== false,
+                        defaultEquipment: Array.isArray(c.defaultEquipment) ? c.defaultEquipment : []
+                    }))
+            }
+        };
     }
 
     async updateConfig(newConfig) {
@@ -42,10 +61,270 @@ class PricingService {
         return id;
     }
 
-    async calculate({ service, category, zone, distance = 0, is10Hour = false, extraHours = 0, isRoundTrip = false, nights = 0, days = 1, direction = 'Airport Drop-off', isLateNight = false, routeId = 'rt_cox', extraDays = 0, promoCode }) {
+    _computePromoDiscount(amount, promoCode) {
+        const code = promoCode ? String(promoCode).trim().toUpperCase() : '';
+        if (code === 'ROWNAA20' || code === 'VIP20') {
+            return Math.round(amount * 0.20);
+        }
+        if (code === 'INTERCITY15') {
+            return Math.round(amount * 0.15);
+        }
+        if (code === 'ROWNAA10' || code === 'INTERCITY10') {
+            return Math.round(amount * 0.10);
+        }
+        if (code === 'AIRPORTVIP') {
+            return Math.min(amount, 300);
+        }
+        if (code === 'WELCOME50') {
+            return Math.min(amount, 250);
+        }
+        if (code === 'EID100') {
+            return Math.min(amount, 500);
+        }
+        if (code === 'CASHBACK100') {
+            return Math.min(amount, 100);
+        }
+        if (code === 'WELCOME5') {
+            return Math.round(amount * 0.05);
+        }
+        return 0;
+    }
+
+    _matchesInsideDhakaArea(locationStr, areas) {
+        if (!locationStr || !String(locationStr).trim()) return null;
+        const loc = String(locationStr).toLowerCase().trim();
+        const outsideKeywords = [
+            'outside dhaka', 'out of dhaka', 'savar', 'ashulia', 'keraniganj',
+            'narayanganj', 'gazipur', 'dhamrai', 'highway', 'chittagong', 'chattogram',
+            'sylhet', 'cox', 'rajshahi', 'khulna', 'barisal', 'rangpur',
+            'mymensingh', 'comilla', 'cumilla', 'bogra', 'bogura', 'jessore', 'jashore'
+        ];
+        if (outsideKeywords.some(kw => loc.includes(kw))) return false;
+        if (loc === 'dhaka' || loc === 'dhaka city' || loc === 'dhaka metro') return true;
+        return areas.some(area => {
+            const a = String(area).toLowerCase().trim();
+            return a && a !== 'dhaka' && loc.includes(a);
+        });
+    }
+
+    _resolveIsInsideDhaka(pickupLocation, dropoffLocation, explicitFlag, insideDhakaAreas) {
+        const areas = Array.isArray(insideDhakaAreas) ? insideDhakaAreas : [];
+        const pickupTrimmed = pickupLocation ? String(pickupLocation).trim() : '';
+        const dropoffTrimmed = dropoffLocation ? String(dropoffLocation).trim() : '';
+        const dropoffLower = dropoffTrimmed.toLowerCase();
+        const isGenericDropoff = !dropoffTrimmed || dropoffLower === 'as directed' || dropoffLower === 'destination';
+
+        const hasPickup = Boolean(pickupTrimmed);
+        const hasDropoff = !isGenericDropoff;
+
+        if (!hasPickup && !hasDropoff) {
+            return explicitFlag !== undefined ? Boolean(explicitFlag) : true;
+        }
+        if (hasPickup && hasDropoff) {
+            return Boolean(this._matchesInsideDhakaArea(pickupTrimmed, areas)) &&
+                   Boolean(this._matchesInsideDhakaArea(dropoffTrimmed, areas));
+        }
+        return Boolean(this._matchesInsideDhakaArea(hasPickup ? pickupTrimmed : dropoffTrimmed, areas));
+    }
+
+    _computeDistanceTierFare(tier, ruleCfg, distance, isRoundTrip, nights) {
+        const extraKmEnabled = ruleCfg.extraKmEnabled !== false;
+        const distanceCharge = extraKmEnabled ? (distance * (tier.perKm || 0)) : 0;
+        const oneWayPrice = (tier.baseFare || 0) + distanceCharge;
+
+        if (!isRoundTrip) {
+            return { oneWayPrice, total: oneWayPrice, isSameDay: false, effectiveNights: 0, surcharge: 0, waitCharge: 0 };
+        }
+
+        const maxSameDay = ruleCfg.maxSameDayDistance ?? 250;
+        const sameDayPercent = ruleCfg.sameDayReturnChargePercent ?? 50;
+        const waitChargePerDay = ruleCfg.dailyWaitingCharge ?? 2000;
+        const requestedNights = Number(nights) || 0;
+
+        if (distance <= maxSameDay && requestedNights === 0) {
+            const surcharge = Math.round((tier.baseFare || 0) * (sameDayPercent / 100));
+            return { oneWayPrice, total: oneWayPrice + surcharge, isSameDay: true, effectiveNights: 0, surcharge, waitCharge: 0 };
+        }
+
+        const effectiveNights = distance > maxSameDay ? Math.max(1, requestedNights) : requestedNights;
+        const waitCharge = effectiveNights * waitChargePerDay;
+        return { oneWayPrice, total: oneWayPrice + waitCharge, isSameDay: false, effectiveNights, surcharge: 0, waitCharge };
+    }
+
+    async calculate(params = {}) {
+        const {
+            service,
+            category,
+            ambulanceCategoryId,
+            vehicleType,
+            zone,
+            is10Hour = false,
+            extraHours = 0,
+            isRoundTrip = false,
+            nights = 0,
+            days = 1,
+            direction = 'Airport Drop-off',
+            isLateNight = false,
+            routeId = 'rt_cox',
+            extraDays = 0,
+            promoCode,
+            subType = 'wedding_groom',
+            pickupLocation,
+            dropoffLocation,
+            isInsideDhaka: explicitInsideDhaka,
+            decorationTier = 'none',
+            rows,
+            vehicleRows
+        } = params;
+
+        const distance = Number(params.distance ?? params.distanceKm ?? 0) || 0;
+        const rawCategory = category || vehicleType;
         const config = await this.getConfig();
-        const normCat = this._normalizeCategory(category);
+        const normCat = this._normalizeCategory(rawCategory);
         let result = null;
+
+        if (service === 'ambulance') {
+            const requestedId = ambulanceCategoryId || rawCategory;
+            const cat = (config.ambulance?.categories || []).find(c => c.id === requestedId);
+            if (!cat || cat.active === false) {
+                throw new AppError('Selected ambulance category is unavailable', 400);
+            }
+
+            const intercityRules = config.intercity || {};
+            const calc = this._computeDistanceTierFare(cat, { ...intercityRules, extraKmEnabled: true }, distance, isRoundTrip, nights);
+            const discount = this._computePromoDiscount(calc.total, promoCode);
+            const netPayable = Math.max(0, calc.total - discount);
+
+            return {
+                service: 'Ambulance Service',
+                categoryId: cat.id,
+                category: cat.name,
+                total: calc.total,
+                discount,
+                vat: 0,
+                netPayable,
+                hideBreakdown: true
+            };
+        }
+
+        if (service === 'event_wedding') {
+            const ew = config.eventWedding || {};
+            const activeRows = Array.isArray(rows) && rows.length > 0
+                ? rows
+                : (Array.isArray(vehicleRows) && vehicleRows.length > 0
+                    ? vehicleRows
+                    : [{ category: rawCategory || 'sedan_economy', quantity: Number(params.quantity) || 1 }]);
+
+            const totalCars = activeRows.reduce((sum, r) => sum + (Number(r.quantity) || 0), 0);
+            const isInsideDhaka = this._resolveIsInsideDhaka(pickupLocation, dropoffLocation, explicitInsideDhaka, ew.insideDhakaAreas);
+
+            if (totalCars >= 2) {
+                return {
+                    service: 'Event & Wedding',
+                    subType,
+                    isInsideDhaka,
+                    totalCars,
+                    quoteRequired: true,
+                    hidePrice: true,
+                    total: null,
+                    carFare: null,
+                    decorationCharge: 0,
+                    advanceAmount: null,
+                    driverBalance: null,
+                    discount: 0,
+                    vat: 0,
+                    netPayable: null,
+                    message: 'Our representative will contact you very soon.'
+                };
+            }
+
+            const decTier = String(decorationTier || 'none').toLowerCase().trim();
+            if (decTier !== 'none') {
+                if (subType !== 'wedding_groom' || !isInsideDhaka) {
+                    throw new AppError('Decoration is only available for Wedding Groom Car inside Dhaka', 400);
+                }
+                if (!['standard', 'premium'].includes(decTier)) {
+                    throw new AppError('Invalid decoration tier', 400);
+                }
+            }
+
+            const rowCat = this._normalizeCategory(activeRows[0]?.category || rawCategory);
+            let rawCarFare = 0;
+            let pricingSource = '';
+            let eventHourlyDetails = {};
+
+            if (!isInsideDhaka) {
+                const intercityCfg = config.intercity || {};
+                const tiers = intercityCfg.tiers || [];
+                const tier = tiers.find(t => t.id === rowCat && t.active !== false) || tiers.find(t => t.id === rowCat) || tiers[0];
+                const calc = this._computeDistanceTierFare(tier, intercityCfg, distance, isRoundTrip, nights);
+                rawCarFare = calc.total;
+                pricingSource = 'intercity_outside_dhaka';
+            } else if (subType === 'event') {
+                const hCfg = ew.eventInsideDhakaHourly || config.hourly;
+                const cats = hCfg.categories || [];
+                const cat = cats.find(c => c.id === rowCat && c.active !== false) || cats.find(c => c.id === rowCat) || cats[0];
+                const base = is10Hour ? cat.rate10h : cat.rate4h;
+                const extraHoursRounded = Math.ceil(Math.max(0, Number(extraHours) || 0));
+                const extraHourCharge = extraHoursRounded * (cat.extraHour || 350);
+                const includedDist = hCfg.includedDistance ?? 40;
+                const extraKm = distance > includedDist ? distance - includedDist : 0;
+                const extraKmCharge = extraKm * (cat.extraKm || 15);
+                rawCarFare = base + extraHourCharge + extraKmCharge;
+                pricingSource = 'event_inside_dhaka_hourly';
+                eventHourlyDetails = {
+                    baseFare: base,
+                    includedDistance: includedDist,
+                    extraHours: extraHoursRounded,
+                    extraHourCharge,
+                    extraKm,
+                    extraKmCharge
+                };
+            } else {
+                const tableCfg = subType === 'wedding_groom' ? ew.groomInsideDhaka : ew.guestInsideDhaka;
+                const tiers = tableCfg?.tiers || config.intercity.tiers;
+                const tier = tiers.find(t => t.id === rowCat && t.active !== false) || tiers.find(t => t.id === rowCat) || tiers[0];
+                const calc = this._computeDistanceTierFare(tier, tableCfg || config.intercity, distance, isRoundTrip, nights);
+                rawCarFare = calc.total;
+                pricingSource = subType === 'wedding_groom' ? 'groom_inside_dhaka' : 'guest_inside_dhaka';
+            }
+
+            const discount = this._computePromoDiscount(rawCarFare, promoCode);
+            const carFare = Math.max(0, rawCarFare - discount);
+            const decorationCharge = (subType === 'wedding_groom' && isInsideDhaka && decTier !== 'none')
+                ? Number(ew.decoration?.[decTier] || 0)
+                : 0;
+
+            const carAdvancePercent = Number(ew.carAdvancePercent ?? 25);
+            const carAdvance = Math.round(carFare * (carAdvancePercent / 100));
+            const advanceAmount = carAdvance + decorationCharge;
+            const driverBalance = Math.max(0, carFare - carAdvance);
+            const total = carFare + decorationCharge;
+
+            return {
+                service: 'Event & Wedding',
+                subType,
+                category: rowCat,
+                isInsideDhaka,
+                totalCars: 1,
+                quoteRequired: false,
+                hidePrice: false,
+                pricingSource,
+                ...eventHourlyDetails,
+                rawCarFare,
+                carFare,
+                decorationTier: decTier,
+                decorationCharge,
+                carAdvancePercent,
+                carAdvance,
+                advanceAmount,
+                driverBalance,
+                total,
+                discount,
+                vat: 0,
+                netPayable: total
+            };
+        }
 
         if (service === 'hourly') {
             const cat = config.hourly.categories.find(c => c.id === normCat) || config.hourly.categories[0];
@@ -69,20 +348,13 @@ class PricingService {
             };
         } else if (service === 'intercity') {
             const tier = config.intercity.tiers.find(t => t.id === normCat) || config.intercity.tiers[0];
-            const oneWayPrice = tier.baseFare + (distance * tier.perKm);
+            const calc = this._computeDistanceTierFare(tier, config.intercity, distance, isRoundTrip, nights);
             if (!isRoundTrip) {
-                result = { service: 'Intercity (One-Way)', baseFare: tier.baseFare, distance, perKm: tier.perKm, distanceCharge: distance * tier.perKm, total: oneWayPrice };
+                result = { service: 'Intercity (One-Way)', baseFare: tier.baseFare, distance, perKm: tier.perKm, distanceCharge: distance * tier.perKm, total: calc.oneWayPrice };
+            } else if (calc.isSameDay) {
+                result = { service: 'Intercity (Round-Trip Same Day)', oneWayPrice: calc.oneWayPrice, returnSurcharge: calc.surcharge, total: calc.total };
             } else {
-                const maxSameDay = config.intercity.maxSameDayDistance || 250;
-                const sameDayPercent = config.intercity.sameDayReturnChargePercent || 50;
-                const waitChargePerDay = config.intercity.dailyWaitingCharge || 2000;
-                if (distance <= maxSameDay && nights === 0) {
-                    const surcharge = Math.round(tier.baseFare * (sameDayPercent / 100));
-                    result = { service: 'Intercity (Round-Trip Same Day)', oneWayPrice, returnSurcharge: surcharge, total: oneWayPrice + surcharge };
-                } else {
-                    const waitCharge = nights * waitChargePerDay;
-                    result = { service: `Intercity (Round-Trip ${nights} Nights)`, oneWayPrice, nights, waitCharge, total: oneWayPrice + waitCharge };
-                }
+                result = { service: `Intercity (Round-Trip ${calc.effectiveNights} Nights)`, oneWayPrice: calc.oneWayPrice, nights: calc.effectiveNights, waitCharge: calc.waitCharge, total: calc.total };
             }
         } else if (service === 'airport') {
             const normZone = this._normalizeZone(zone);
@@ -142,15 +414,7 @@ class PricingService {
         }
 
         // Apply Promo Code
-        let discount = 0;
-        const code = promoCode ? promoCode.trim().toUpperCase() : '';
-        if (code === 'ROWNAA20' || code === 'VIP20') {
-            discount = Math.round(result.total * 0.20);
-        } else if (code === 'ROWNAA10') {
-            discount = Math.round(result.total * 0.10);
-        } else if (code === 'WELCOME5') {
-            discount = Math.round(result.total * 0.05);
-        }
+        const discount = this._computePromoDiscount(result.total, promoCode);
         const vat = Math.round((result.total - discount) * 0.05);
 
         return {
@@ -163,4 +427,3 @@ class PricingService {
 }
 
 module.exports = new PricingService();
-

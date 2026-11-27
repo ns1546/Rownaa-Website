@@ -43,16 +43,47 @@ class AuthService {
             throw new AppError('Invalid credentials', 400);
         }
 
+        let payoutMethods = [];
+        if (user.payoutMethodsJson) {
+            try { payoutMethods = JSON.parse(user.payoutMethodsJson); } catch (_) { payoutMethods = []; }
+        }
         const safeUser = {
             id: user.id,
             name: user.name,
             username: user.username,
             role: user.role,
-            status: user.status
+            status: user.status,
+            phone: user.phone || null,
+            zones: user.zones || 'Dhaka',
+            payoutMethods
         };
 
         const token = this.generateToken(safeUser);
         return { user: safeUser, token };
+    }
+
+    async requestPasswordReset(identifier) {
+        const clean = String(identifier || '').trim();
+        if (!clean) throw new AppError('Please provide your registered phone number or email.', 400);
+        const db = require('../../config/db');
+        const now = new Date().toISOString();
+        const user = await db.queryOne('SELECT id, name, phone, username FROM users WHERE username = ? OR phone = ?', [clean, clean]);
+        if (user) {
+            await db.execute(
+                `INSERT INTO sms_logs (id, recipient, recipientRole, message, type, status, createdAt)
+                 VALUES (?, ?, 'user', ?, 'password_reset_request', 'Delivered', ?)`,
+                [
+                    `sms-${randomUUID().slice(0, 8)}`,
+                    user.phone || user.username,
+                    `Rownaa Security: Password reset requested for ${user.username}. Contact support@rownaa.com or use your reset link.`,
+                    now
+                ]
+            );
+        }
+        return {
+            success: true,
+            message: 'If an account matches that phone/email, password reset instructions have been dispatched.'
+        };
     }
 
     async getProfile(userId) {

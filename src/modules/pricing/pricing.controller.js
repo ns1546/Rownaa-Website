@@ -4,7 +4,10 @@ class PricingController {
     async getConfig(req, res, next) {
         try {
             const config = await pricingService.getConfig();
-            res.json(config);
+            if (req.user?.role === 'admin') {
+                return res.json(config);
+            }
+            return res.json(pricingService.getPublicSafeConfig(config));
         } catch (err) {
             next(err);
         }

@@ -1,33 +1,104 @@
 const db = require('../../config/db');
 
+function safeParseJson(val, fallback) {
+    if (!val) return fallback;
+    if (typeof val !== 'string') return val;
+    try {
+        return JSON.parse(val);
+    } catch (_) {
+        return fallback;
+    }
+}
+
+function formatJoinedRow(row) {
+    if (!row) return row;
+    return {
+        ...row,
+        vehicleEquipment: safeParseJson(row.vehicleEquipment, [])
+    };
+}
+
 class BookingsRepository {
-    async findAll({ limit = 50, offset = 0, status, customerId, ownerId, includeDeleted = false }) {
-        let sql = 'SELECT * FROM bookings WHERE 1=1';
+    async findAssignmentsByBookingIds(bookingIds, tx = null) {
+        if (!bookingIds || bookingIds.length === 0) return new Map();
+        const exec = tx || db;
+        const placeholders = bookingIds.map(() => '?').join(', ');
+        const rows = await exec.queryAll(
+            `SELECT ba.*,
+                    i.registration AS vehicleRegistration,
+                    i.equipmentChecklist AS vehicleEquipment,
+                    i.vehicleType AS vehicleType,
+                    d.photo AS driverPhoto,
+                    d.licenseNumber AS driverLicense
+             FROM booking_assignments ba
+             LEFT JOIN inventory i ON i.id = ba.vehicleId
+             LEFT JOIN drivers d ON d.id = ba.driverId
+             WHERE ba.bookingId IN (${placeholders})
+             ORDER BY ba.rowIndex ASC, ba.slotIndex ASC`,
+            bookingIds
+        );
+        const map = new Map();
+        for (const r of rows) {
+            const formatted = formatJoinedRow(r);
+            if (!map.has(formatted.bookingId)) map.set(formatted.bookingId, []);
+            map.get(formatted.bookingId).push(formatted);
+        }
+        return map;
+    }
+
+    async findAll({ limit = 50, offset = 0, status, search, customerId, ownerId, driverIds, includeDeleted = false }) {
+        let sql = `
+            SELECT b.*,
+                   i.registration AS vehicleRegistration,
+                   i.equipmentChecklist AS vehicleEquipment,
+                   i.vehicleType AS vehicleType,
+                   d.photo AS driverPhoto,
+                   d.licenseNumber AS driverLicense
+            FROM bookings b
+            LEFT JOIN inventory i ON i.id = b.vehicleId
+            LEFT JOIN drivers d ON d.id = b.driverId
+            WHERE 1=1
+        `;
         const params = [];
 
         if (!includeDeleted) {
-            sql += ' AND deletedAt IS NULL';
+            sql += ' AND b.deletedAt IS NULL';
         }
         if (status) {
-            sql += ' AND status = ?';
+            sql += ' AND b.status = ?';
             params.push(status);
         }
+        if (search && String(search).trim()) {
+            const q = `%${String(search).trim()}%`;
+            sql += ' AND (b.id LIKE ? OR b.customerName LIKE ? OR b.customerPhone LIKE ? OR b.vehicle LIKE ? OR b.service LIKE ? OR b.pickupLocation LIKE ? OR b.dropoffLocation LIKE ?)';
+            params.push(q, q, q, q, q, q, q);
+        }
         if (customerId) {
-            sql += ' AND customerId = ?';
+            sql += ' AND b.customerId = ?';
             params.push(customerId);
         }
         if (ownerId) {
-            sql += ' AND ownerId = ?';
-            params.push(ownerId);
+            sql += ' AND (b.ownerId = ? OR EXISTS (SELECT 1 FROM booking_assignments ba WHERE ba.bookingId = b.id AND ba.ownerId = ?))';
+            params.push(ownerId, ownerId);
+        }
+        if (Array.isArray(driverIds) && driverIds.length > 0) {
+            const ph = driverIds.map(() => '?').join(', ');
+            sql += ` AND (b.driverId IN (${ph}) OR EXISTS (SELECT 1 FROM booking_assignments ba WHERE ba.bookingId = b.id AND ba.driverId IN (${ph})))`;
+            params.push(...driverIds, ...driverIds);
         }
 
-        sql += ' ORDER BY createdAt DESC LIMIT ? OFFSET ?';
+        sql += ' ORDER BY b.createdAt DESC LIMIT ? OFFSET ?';
         params.push(limit, offset);
 
-        return await db.queryAll(sql, params);
+        const rows = await db.queryAll(sql, params);
+        const assignMap = await this.findAssignmentsByBookingIds(rows.map(r => r.id));
+        return rows.map(r => ({
+            ...formatJoinedRow(r),
+            assignments: assignMap.get(r.id) || []
+        }));
     }
 
-    async count({ status, customerId, ownerId, includeDeleted = false }) {
+    async count({ status, search, customerId, ownerId, driverIds, includeDeleted = false }) {
         let sql = 'SELECT COUNT(*) as count FROM bookings WHERE 1=1';
         const params = [];
 
@@ -38,21 +109,50 @@ class BookingsRepository {
             sql += ' AND status = ?';
             params.push(status);
         }
+        if (search && String(search).trim()) {
+            const q = `%${String(search).trim()}%`;
+            sql += ' AND (id LIKE ? OR customerName LIKE ? OR customerPhone LIKE ? OR vehicle LIKE ? OR service LIKE ? OR pickupLocation LIKE ? OR dropoffLocation LIKE ?)';
+            params.push(q, q, q, q, q, q, q);
+        }
         if (customerId) {
             sql += ' AND customerId = ?';
             params.push(customerId);
         }
         if (ownerId) {
-            sql += ' AND ownerId = ?';
-            params.push(ownerId);
+            sql += ' AND (ownerId = ? OR EXISTS (SELECT 1 FROM booking_assignments ba WHERE ba.bookingId = bookings.id AND ba.ownerId = ?))';
+            params.push(ownerId, ownerId);
+        }
+        if (Array.isArray(driverIds) && driverIds.length > 0) {
+            const ph = driverIds.map(() => '?').join(', ');
+            sql += ` AND (driverId IN (${ph}) OR EXISTS (SELECT 1 FROM booking_assignments ba WHERE ba.bookingId = bookings.id AND ba.driverId IN (${ph})))`;
+            params.push(...driverIds, ...driverIds);
         }
 
         const row = await db.queryOne(sql, params);
         return row ? row.count : 0;
     }
 
-    async findById(id) {
-        return await db.queryOne('SELECT * FROM bookings WHERE id = ?', [id]);
+    async findById(id, tx = null) {
+        const exec = tx || db;
+        const row = await exec.queryOne(
+            `SELECT b.*,
+                    i.registration AS vehicleRegistration,
+                    i.equipmentChecklist AS vehicleEquipment,
+                    i.vehicleType AS vehicleType,
+                    d.photo AS driverPhoto,
+                    d.licenseNumber AS driverLicense
+             FROM bookings b
+             LEFT JOIN inventory i ON i.id = b.vehicleId
+             LEFT JOIN drivers d ON d.id = b.driverId
+             WHERE b.id = ?`,
+            [id]
+        );
+        if (!row) return null;
+        const assignMap = await this.findAssignmentsByBookingIds([id], tx);
+        return {
+            ...formatJoinedRow(row),
+            assignments: assignMap.get(id) || []
+        };
     }
 
     async findConflictingBooking(vehicle, dateTime) {
@@ -66,13 +166,18 @@ class BookingsRepository {
         );
     }
 
-    async create(booking) {
-        await db.execute(
+    async create(booking, tx = null) {
+        const exec = tx || db;
+        await exec.execute(
             `INSERT INTO bookings (
                 id, service, customerName, customerId, ownerId, price, status, 
                 dateTime, vehicle, pickupLocation, dropoffLocation, customerPhone, createdAt,
-                pickupLat, pickupLng, dropoffLat, dropoffLng, distanceKm, estimatedMinutes, surgeMultiplier
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                pickupLat, pickupLng, dropoffLat, dropoffLng, distanceKm, estimatedMinutes, surgeMultiplier,
+                serviceType, subType, vehicleId, driverId, organizationId, isReplacementDriver,
+                isInsideDhaka, totalCars, approximateGuestCount, quoteStatus,
+                carFare, decorationTier, decorationCharge, advancePercent, advanceAmount,
+                driverBalance, customerTotalPrice, linkedBookingId, ambulanceCategoryId, metadataJson
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 booking.id,
                 booking.service,
@@ -93,27 +198,111 @@ class BookingsRepository {
                 booking.dropoffLng !== undefined ? booking.dropoffLng : null,
                 booking.distanceKm !== undefined ? booking.distanceKm : null,
                 booking.estimatedMinutes !== undefined ? booking.estimatedMinutes : null,
-                booking.surgeMultiplier !== undefined ? booking.surgeMultiplier : 1.0
+                booking.surgeMultiplier !== undefined ? booking.surgeMultiplier : 1.0,
+                booking.serviceType || null,
+                booking.subType || null,
+                booking.vehicleId || null,
+                booking.driverId || null,
+                booking.organizationId || null,
+                booking.isReplacementDriver ? 1 : 0,
+                booking.isInsideDhaka !== undefined && booking.isInsideDhaka !== null ? (booking.isInsideDhaka ? 1 : 0) : null,
+                booking.totalCars || 1,
+                booking.approximateGuestCount !== undefined ? booking.approximateGuestCount : null,
+                booking.quoteStatus || 'priced',
+                booking.carFare !== undefined ? booking.carFare : null,
+                booking.decorationTier || null,
+                booking.decorationCharge || 0,
+                booking.advancePercent || 0,
+                booking.advanceAmount || 0,
+                booking.driverBalance || 0,
+                booking.customerTotalPrice !== undefined ? booking.customerTotalPrice : null,
+                booking.linkedBookingId || null,
+                booking.ambulanceCategoryId || null,
+                booking.metadataJson || null
             ]
         );
-        return this.findById(booking.id);
+        return this.findById(booking.id, tx);
+    }
+
+    async createAssignments(assignments, tx = null) {
+        if (!Array.isArray(assignments) || assignments.length === 0) return [];
+        const exec = tx || db;
+        for (const a of assignments) {
+            await exec.execute(
+                `INSERT INTO booking_assignments (
+                    id, bookingId, rowIndex, slotIndex, requestedCategory,
+                    vehicleId, vehicleName, driverId, driverName, driverPhone,
+                    organizationId, ownerId, isReplacementDriver, rowCarFare, status,
+                    createdAt, updatedAt
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    a.id,
+                    a.bookingId,
+                    a.rowIndex ?? 0,
+                    a.slotIndex ?? 0,
+                    a.requestedCategory || null,
+                    a.vehicleId || null,
+                    a.vehicleName || null,
+                    a.driverId || null,
+                    a.driverName || null,
+                    a.driverPhone || null,
+                    a.organizationId || null,
+                    a.ownerId || null,
+                    a.isReplacementDriver ? 1 : 0,
+                    a.rowCarFare ?? 0,
+                    a.status || 'pending',
+                    a.createdAt,
+                    a.updatedAt
+                ]
+            );
+        }
+        return await exec.queryAll('SELECT * FROM booking_assignments WHERE bookingId = ? ORDER BY rowIndex ASC, slotIndex ASC', [assignments[0].bookingId]);
+    }
+
+    async updateAssignment(id, updates) {
+        const allowed = ['vehicleId', 'vehicleName', 'driverId', 'driverName', 'driverPhone', 'organizationId', 'ownerId', 'isReplacementDriver', 'rowCarFare', 'status', 'updatedAt'];
+        const fields = [];
+        const values = [];
+        for (const k of allowed) {
+            if (updates[k] !== undefined) {
+                fields.push(`${k} = ?`);
+                values.push(k === 'isReplacementDriver' ? (updates[k] ? 1 : 0) : updates[k]);
+            }
+        }
+        if (fields.length > 0) {
+            values.push(id);
+            await db.execute(`UPDATE booking_assignments SET ${fields.join(', ')} WHERE id = ?`, values);
+        }
+        return await db.queryOne('SELECT * FROM booking_assignments WHERE id = ?', [id]);
+    }
+
+    async updateFields(id, updates) {
+        const allowed = [
+            'status', 'vehicle', 'vehicleId', 'driverId', 'driverName', 'driverPhone',
+            'organizationId', 'ownerId', 'isReplacementDriver', 'quoteStatus',
+            'carFare', 'decorationTier', 'decorationCharge', 'advancePercent',
+            'advanceAmount', 'driverBalance', 'customerTotalPrice', 'price', 'metadataJson'
+        ];
+        const fields = [];
+        const values = [];
+        for (const k of allowed) {
+            if (updates[k] !== undefined) {
+                fields.push(`${k} = ?`);
+                values.push(k === 'isReplacementDriver' ? (updates[k] ? 1 : 0) : updates[k]);
+            }
+        }
+        if (fields.length > 0) {
+            values.push(id);
+            await db.execute(`UPDATE bookings SET ${fields.join(', ')} WHERE id = ?`, values);
+        }
+        return this.findById(id);
     }
 
     async updateStatus(id, updateData) {
         if (typeof updateData === 'string') {
             await db.execute('UPDATE bookings SET status = ? WHERE id = ?', [updateData, id]);
         } else if (typeof updateData === 'object' && updateData !== null) {
-            const { status, vehicle, driverName, driverPhone } = updateData;
-            const fields = [];
-            const values = [];
-            if (status) { fields.push('status = ?'); values.push(status); }
-            if (vehicle) { fields.push('vehicle = ?'); values.push(vehicle); }
-            if (driverName) { fields.push('driverName = ?'); values.push(driverName); }
-            if (driverPhone) { fields.push('driverPhone = ?'); values.push(driverPhone); }
-            if (fields.length > 0) {
-                values.push(id);
-                await db.execute(`UPDATE bookings SET ${fields.join(', ')} WHERE id = ?`, values);
-            }
+            return await this.updateFields(id, updateData);
         }
         return this.findById(id);
     }

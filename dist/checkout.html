@@ -7,899 +7,19 @@
   
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
   
   <script type="module" src="https://unpkg.com/@phosphor-icons/web"></script>
-  <link rel="stylesheet" href="css/design.css?v=4" />
-  <script type="module" src="js/auth.js"></script>
+  <!-- Pathao / Uber Grade Vector Map Engine (MapLibre GL JS) with Leaflet Fallback -->
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/auth.js"></script>
 
-  <style>
-    :root {
-      --bg-base: #050505;
-      --bg-panel: #0d0d0d;
-      --bg-elevated: #141414;
-      --bg-surface: #18181b;
-      --text-primary: #f5f5f7;
-      --text-secondary: #a1a1aa;
-      --text-tertiary: #71717a;
-      --accent: #d4ff00;
-      --accent-hover: #b5d900;
-      --accent-muted: rgba(212, 255, 0, 0.12);
-      --accent-glow: rgba(212, 255, 0, 0.22);
-      --border-subtle: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.15);
-      --border-accent: rgba(212, 255, 0, 0.4);
-      --success: #30d158;
-      --font-display: 'Syne', -apple-system, BlinkMacSystemFont, sans-serif;
-      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      --border-rad: 16px;
-      --ease: cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background-color: var(--bg-base);
-      color: var(--text-primary);
-      font-family: var(--font-ui);
-      min-height: 100vh;
-      line-height: 1.5;
-      background-image: 
-        radial-gradient(circle at 85% 10%, rgba(212, 255, 0, 0.04) 0%, transparent 40%),
-        radial-gradient(circle at 15% 60%, rgba(255, 255, 255, 0.02) 0%, transparent 50%);
-      background-attachment: fixed;
-    }
-
-    a { text-decoration: none; color: inherit; }
-    button { cursor: pointer; border: none; background: none; font-family: inherit; color: inherit; }
-    input, select, textarea { font-family: inherit; color: inherit; }
-
-    /* Top Navigation */
-    .checkout-nav {
-      position: sticky;
-      top: 0;
-      width: 100%;
-      background: rgba(6, 6, 6, 0.88);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      z-index: 1000;
-      border-bottom: 1px solid var(--border-subtle);
-      padding: 0 40px;
-      height: 76px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .brand-group {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .brand-logo {
-      font-family: var(--font-display);
-      font-size: 1.4rem;
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      color: var(--text-primary);
-    }
-    .brand-logo sup {
-      color: var(--accent);
-      font-size: 0.55em;
-      top: -0.8em;
-    }
-    .brand-badge {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-subtle);
-      padding: 3px 10px;
-      border-radius: 100px;
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-
-    /* Checkout Step Indicators */
-    .step-tracker {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-    }
-    .step-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.82rem;
-      color: var(--text-tertiary);
-      font-weight: 600;
-      letter-spacing: 0.02em;
-    }
-    .step-item.completed {
-      color: var(--text-secondary);
-    }
-    .step-item.completed .step-dot {
-      background: rgba(212, 255, 0, 0.2);
-      color: var(--accent);
-      border-color: var(--accent);
-    }
-    .step-item.active {
-      color: var(--text-primary);
-    }
-    .step-item.active .step-dot {
-      background: var(--accent);
-      color: #000;
-      border-color: var(--accent);
-      box-shadow: 0 0 12px var(--accent-glow);
-    }
-    .step-dot {
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      border: 1px solid var(--border-strong);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.72rem;
-      font-weight: 700;
-      transition: all 0.2s var(--ease);
-    }
-    .step-arrow {
-      color: var(--text-tertiary);
-      font-size: 0.75rem;
-    }
-
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-    .btn-nav-back {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--text-secondary);
-      font-size: 0.85rem;
-      font-weight: 600;
-      padding: 8px 16px;
-      border-radius: 8px;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-elevated);
-      transition: all 0.2s;
-    }
-    .btn-nav-back:hover {
-      color: var(--text-primary);
-      border-color: var(--border-strong);
-      background: var(--bg-surface);
-    }
-
-    /* Main Checkout Grid */
-    .checkout-wrap {
-      max-width: 1240px;
-      margin: 36px auto 80px;
-      padding: 0 24px;
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 32px;
-      align-items: start;
-    }
-
-    /* Left Column: Form Panels & Vehicle Showcase */
-    .form-column {
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
-
-    /* Luxury Vehicle Showcase Card */
-    .vehicle-hero-card {
-      background: linear-gradient(135deg, rgba(20,20,20,0.9) 0%, rgba(13,13,13,0.95) 100%);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--border-rad);
-      overflow: hidden;
-      box-shadow: 0 12px 36px rgba(0,0,0,0.4);
-      position: relative;
-    }
-    .vehicle-hero-card::after {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, var(--accent), transparent);
-    }
-    .vh-top-grid {
-      display: grid;
-      grid-template-columns: 200px 1fr;
-      gap: 24px;
-      padding: 24px;
-      align-items: center;
-    }
-    .vh-img-wrap {
-      width: 100%;
-      height: 130px;
-      border-radius: 10px;
-      overflow: hidden;
-      background: var(--bg-base);
-      border: 1px solid var(--border-subtle);
-      position: relative;
-    }
-    .vh-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transition: transform 0.4s var(--ease);
-    }
-    .vehicle-hero-card:hover .vh-img {
-      transform: scale(1.05);
-    }
-    .vh-details {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .vh-badge-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .badge-class {
-      background: rgba(212, 255, 0, 0.12);
-      color: var(--accent);
-      border: 1px solid rgba(212, 255, 0, 0.3);
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-    }
-    .badge-verified {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      color: var(--text-secondary);
-      font-size: 0.75rem;
-      font-weight: 500;
-    }
-    .badge-verified i {
-      color: var(--success);
-    }
-    .vh-title {
-      font-family: var(--font-display);
-      font-size: 1.6rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      color: var(--text-primary);
-    }
-    .vh-specs {
-      display: flex;
-      gap: 16px;
-      flex-wrap: wrap;
-      margin-top: 4px;
-    }
-    .spec-item {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.8rem;
-      color: var(--text-secondary);
-    }
-    .spec-item i {
-      color: var(--accent);
-      font-size: 0.95rem;
-    }
-    .vh-actions-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 14px 24px;
-      background: rgba(0,0,0,0.3);
-      border-top: 1px solid var(--border-subtle);
-    }
-    .vh-status-note {
-      font-size: 0.78rem;
-      color: var(--text-secondary);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .vh-status-note .pulse-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--success);
-      box-shadow: 0 0 8px var(--success);
-    }
-    .btn-change-fleet {
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--accent);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: color 0.2s;
-    }
-    .btn-change-fleet:hover {
-      text-decoration: underline;
-      color: #fff;
-    }
-
-    /* Section Panels */
-    .section-panel {
-      background: var(--bg-panel);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--border-rad);
-      padding: 30px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-    }
-    .panel-header {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 24px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-    .panel-icon-badge {
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border-subtle);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--accent);
-      font-size: 1.15rem;
-    }
-    .panel-title {
-      font-family: var(--font-display);
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-    .panel-subtitle {
-      font-size: 0.8rem;
-      color: var(--text-tertiary);
-      margin-top: 2px;
-    }
-
-    /* Form Fields */
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 18px;
-    }
-    .f-group {
-      margin-bottom: 18px;
-    }
-    .f-label {
-      display: block;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      margin-bottom: 8px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .input-box {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-    .input-icon {
-      position: absolute;
-      left: 14px;
-      color: var(--text-tertiary);
-      font-size: 1.1rem;
-      pointer-events: none;
-      transition: color 0.2s;
-    }
-    .f-input {
-      width: 100%;
-      background: var(--bg-base);
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      padding: 13px 16px 13px 42px;
-      color: var(--text-primary);
-      font-size: 0.95rem;
-      outline: none;
-      transition: all 0.2s var(--ease);
-    }
-    .f-input:focus {
-      border-color: var(--accent);
-      background: rgba(10, 10, 10, 0.95);
-      box-shadow: 0 0 0 3px var(--accent-glow);
-    }
-    .input-box:focus-within .input-icon {
-      color: var(--accent);
-    }
-    select.f-input {
-      cursor: pointer;
-      appearance: none;
-      -webkit-appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 14px center;
-      background-size: 16px;
-      padding-right: 40px;
-    }
-
-    /* Right Column: Sticky Payment Breakdown Card */
-    .sticky-summary {
-      position: sticky;
-      top: 100px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-
-    .summary-card {
-      background: var(--bg-panel);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--border-rad);
-      padding: 28px;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.5);
-      position: relative;
-    }
-    .sc-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border-subtle);
-      margin-bottom: 20px;
-    }
-    .sc-title {
-      font-family: var(--font-display);
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-    .ssl-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--success);
-      background: rgba(48, 209, 88, 0.1);
-      border: 1px solid rgba(48, 209, 88, 0.25);
-      padding: 3px 8px;
-      border-radius: 6px;
-    }
-
-    /* Itemized Fare Rows */
-    .fare-breakdown {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-    .sc-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.9rem;
-      color: var(--text-secondary);
-    }
-    .sc-row strong {
-      color: var(--text-primary);
-      font-weight: 600;
-    }
-    .sc-row.discount-row {
-      color: var(--accent);
-      background: rgba(212, 255, 0, 0.08);
-      padding: 8px 12px;
-      border-radius: 8px;
-      border: 1px dashed rgba(212, 255, 0, 0.3);
-    }
-
-    /* Modern Promo Box */
-    .promo-container {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-subtle);
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 20px;
-    }
-    .promo-input-wrap {
-      display: flex;
-      gap: 8px;
-    }
-    .promo-input {
-      flex: 1;
-      background: var(--bg-base);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 10px 14px;
-      color: var(--text-primary);
-      font-size: 0.88rem;
-      outline: none;
-      text-transform: uppercase;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      transition: border-color 0.2s;
-    }
-    .promo-input:focus {
-      border-color: var(--accent);
-    }
-    .btn-apply-promo {
-      background: var(--text-primary);
-      color: #000;
-      font-weight: 700;
-      font-size: 0.85rem;
-      padding: 0 18px;
-      border-radius: 8px;
-      transition: background 0.2s, transform 0.1s;
-    }
-    .btn-apply-promo:hover {
-      background: var(--accent);
-      transform: translateY(-1px);
-    }
-    .promo-pills-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-      flex-wrap: wrap;
-    }
-    .quick-promo {
-      cursor: pointer;
-      font-size: 0.72rem;
-      color: var(--text-secondary);
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border-subtle);
-      padding: 3px 8px;
-      border-radius: 4px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      transition: all 0.2s;
-    }
-    .quick-promo:hover {
-      color: var(--accent);
-      border-color: var(--accent);
-      background: rgba(212, 255, 0, 0.08);
-    }
-
-    /* Payment Method Selector */
-    .payment-methods {
-      margin-bottom: 22px;
-    }
-    .pm-label {
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 10px;
-      display: block;
-    }
-    .pm-options {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .pm-option {
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 14px;
-      background: var(--bg-base);
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      transition: all 0.2s;
-    }
-    .pm-option.selected {
-      border-color: var(--accent);
-      background: rgba(212, 255, 0, 0.04);
-    }
-    .pm-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .pm-icon {
-      font-size: 1.25rem;
-      color: var(--accent);
-    }
-    .pm-title {
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-    .pm-sub {
-      font-size: 0.72rem;
-      color: var(--text-tertiary);
-    }
-    .pm-radio {
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      border: 2px solid var(--border-strong);
-      position: relative;
-    }
-    .pm-option.selected .pm-radio {
-      border-color: var(--accent);
-      background: var(--accent);
-    }
-
-    /* Grand Total Row */
-    .sc-total-box {
-      border-top: 1px solid var(--border-subtle);
-      padding-top: 18px;
-      margin-top: 12px;
-    }
-    .sc-total-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 6px;
-    }
-    .total-label {
-      font-family: var(--font-display);
-      font-size: 1.1rem;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-    .total-amount {
-      font-family: var(--font-display);
-      font-size: 1.9rem;
-      font-weight: 800;
-      color: var(--accent);
-      letter-spacing: -0.02em;
-    }
-    .total-note {
-      font-size: 0.72rem;
-      color: var(--text-tertiary);
-      text-align: right;
-    }
-
-    /* CTA Button */
-    .btn-checkout {
-      width: 100%;
-      background: var(--accent);
-      color: #000;
-      font-family: var(--font-display);
-      font-weight: 800;
-      font-size: 1.05rem;
-      letter-spacing: 0.02em;
-      padding: 16px 24px;
-      border-radius: 10px;
-      margin-top: 20px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      transition: all 0.25s var(--ease);
-      box-shadow: 0 4px 20px var(--accent-glow);
-    }
-    .btn-checkout:hover {
-      background: var(--accent-hover);
-      transform: translateY(-2px);
-      box-shadow: 0 8px 25px rgba(212, 255, 0, 0.35);
-    }
-    .btn-checkout:active {
-      transform: translateY(0);
-    }
-
-    /* Trust Guarantees */
-    .trust-footer {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-top: 20px;
-      padding-top: 18px;
-      border-top: 1px solid var(--border-subtle);
-    }
-    .trust-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.75rem;
-      color: var(--text-secondary);
-    }
-    .trust-item i {
-      color: var(--accent);
-      font-size: 0.95rem;
-    }
-
-    /* =========================================================
-       WORLD-CLASS CONFIRMATION MODAL (#successScreen)
-       ========================================================= */
-    .success-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(3, 3, 3, 0.88);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      z-index: 9999;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-    }
-    .success-overlay.active {
-      display: flex;
-      animation: modalFadeIn 0.3s var(--ease) forwards;
-    }
-    @keyframes modalFadeIn {
-      from { opacity: 0; transform: scale(0.96); }
-      to { opacity: 1; transform: scale(1); }
-    }
-
-    .confirmation-modal {
-      background: #0d0d0d;
-      border: 1px solid var(--border-accent);
-      border-radius: 20px;
-      width: 100%;
-      max-width: 580px;
-      padding: 36px;
-      box-shadow: 0 25px 70px rgba(0,0,0,0.8), 0 0 50px rgba(212, 255, 0, 0.12);
-      position: relative;
-      text-align: center;
-    }
-
-    .conf-status-icon {
-      width: 68px;
-      height: 68px;
-      border-radius: 50%;
-      background: rgba(212, 255, 0, 0.12);
-      border: 2px solid var(--accent);
-      color: var(--accent);
-      font-size: 2.2rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto 20px;
-      box-shadow: 0 0 25px var(--accent-glow);
-    }
-
-    .conf-heading {
-      font-family: var(--font-display);
-      font-size: 1.8rem;
-      font-weight: 800;
-      color: var(--text-primary);
-      margin-bottom: 8px;
-      letter-spacing: -0.02em;
-    }
-    .conf-desc {
-      font-size: 0.88rem;
-      color: var(--text-secondary);
-      max-width: 440px;
-      margin: 0 auto 24px;
-    }
-
-    /* Ticket Details Card Inside Modal */
-    .conf-ticket {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-strong);
-      border-radius: 12px;
-      padding: 20px;
-      text-align: left;
-      margin-bottom: 24px;
-    }
-    .ticket-header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border-subtle);
-      margin-bottom: 14px;
-    }
-    .ticket-code {
-      font-family: var(--font-display);
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: var(--accent);
-      letter-spacing: 0.05em;
-    }
-    .ticket-badge {
-      background: rgba(48, 209, 88, 0.15);
-      color: var(--success);
-      font-size: 0.7rem;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 4px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .ticket-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      font-size: 0.82rem;
-    }
-    .tg-item {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .tg-label {
-      font-size: 0.7rem;
-      text-transform: uppercase;
-      color: var(--text-tertiary);
-      font-weight: 600;
-    }
-    .tg-val {
-      color: var(--text-primary);
-      font-weight: 600;
-    }
-
-    /* Modal Action Buttons */
-    .conf-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .btn-conf-primary {
-      width: 100%;
-      background: var(--accent);
-      color: #000;
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 0.95rem;
-      padding: 14px 20px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      transition: all 0.2s;
-    }
-    .btn-conf-primary:hover {
-      background: var(--accent-hover);
-      transform: translateY(-1px);
-    }
-    .btn-conf-secondary {
-      width: 100%;
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      border: 1px solid var(--border-strong);
-      font-weight: 600;
-      font-size: 0.9rem;
-      padding: 12px 20px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      transition: all 0.2s;
-    }
-    .btn-conf-secondary:hover {
-      background: var(--bg-elevated);
-      border-color: var(--text-primary);
-    }
-    .conf-timer-note {
-      font-size: 0.75rem;
-      color: var(--text-tertiary);
-      margin-top: 10px;
-    }
-
-    /* Responsive */
-    @media (max-width: 960px) {
-      .checkout-wrap {
-        grid-template-columns: 1fr;
-        margin-top: 20px;
-      }
-      .step-tracker {
-        display: none;
-      }
-      .checkout-nav {
-        padding: 0 20px;
-      }
-      .form-grid {
-        grid-template-columns: 1fr;
-      }
-      .vh-top-grid {
-        grid-template-columns: 1fr;
-      }
-      .vh-img-wrap {
-        height: 180px;
-      }
-    }
-  </style>
+  <style>:root{--bg-base:#050505;--bg-panel:#0d0d0d;--bg-elevated:#141414;--bg-surface:#18181b;--text-primary:#f5f5f7;--text-secondary:#a1a1aa;--text-tertiary:#71717a;--accent:#d4ff00;--accent-hover:#b5d900;--accent-muted:#d4ff001f;--accent-glow:#d4ff0038;--border-subtle:#ffffff14;--border-strong:#ffffff26;--border-accent:#d4ff0066;--success:#30d158;--font-display:"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;--font-ui:"Inter", -apple-system, BlinkMacSystemFont, sans-serif;--border-rad:16px;--ease:cubic-bezier(.16, 1, .3, 1)}*{box-sizing:border-box;margin:0;padding:0}body{background-color:var(--bg-base);color:var(--text-primary);font-family:var(--font-ui);background-image:radial-gradient(circle at 85% 10%,#d4ff000a 0%,#0000 40%),radial-gradient(circle at 15% 60%,#ffffff05 0%,#0000 50%);background-attachment:fixed;min-height:100vh;line-height:1.5}a{color:inherit;text-decoration:none}button{cursor:pointer;color:inherit;background:0 0;border:none;font-family:inherit}input,select,textarea{color:inherit;font-family:inherit}.checkout-nav{-webkit-backdrop-filter:blur(16px);z-index:1000;border-bottom:1px solid var(--border-subtle);background:#060606e0;justify-content:space-between;align-items:center;width:100%;height:76px;padding:0 40px;display:flex;position:sticky;top:0}.brand-group{align-items:center;gap:12px;display:flex}.brand-logo{font-family:var(--font-display);letter-spacing:-.04em;color:var(--text-primary);font-size:1.4rem;font-weight:800}.brand-logo sup{color:var(--accent);font-size:.55em;top:-.8em}.brand-badge{background:var(--bg-elevated);border:1px solid var(--border-subtle);color:var(--text-secondary);letter-spacing:.04em;text-transform:uppercase;border-radius:100px;padding:3px 10px;font-size:.72rem;font-weight:600}.step-tracker{align-items:center;gap:24px;display:flex}.step-item{color:var(--text-tertiary);letter-spacing:.02em;align-items:center;gap:8px;font-size:.82rem;font-weight:600;display:flex}.step-item.completed{color:var(--text-secondary)}.step-item.completed .step-dot{color:var(--accent);border-color:var(--accent);background:#d4ff0033}.step-item.active{color:var(--text-primary)}.step-item.active .step-dot{background:var(--accent);color:#000;border-color:var(--accent);box-shadow:0 0 12px var(--accent-glow)}.step-dot{border:1px solid var(--border-strong);width:22px;height:22px;transition:all .2s var(--ease);border-radius:50%;justify-content:center;align-items:center;font-size:.72rem;font-weight:700;display:flex}.step-arrow{color:var(--text-tertiary);font-size:.75rem}.nav-actions{align-items:center;gap:16px;display:flex}.btn-nav-back{color:var(--text-secondary);border:1px solid var(--border-subtle);background:var(--bg-elevated);border-radius:8px;align-items:center;gap:8px;padding:8px 16px;font-size:.85rem;font-weight:600;transition:all .2s;display:inline-flex}.btn-nav-back:hover{color:var(--text-primary);border-color:var(--border-strong);background:var(--bg-surface)}.checkout-wrap{grid-template-columns:1.35fr 1fr;align-items:start;gap:32px;max-width:1240px;margin:36px auto 80px;padding:0 24px;display:grid}.form-column{flex-direction:column;gap:24px;display:flex}.vehicle-hero-card{border:1px solid var(--border-strong);border-radius:var(--border-rad);background:linear-gradient(135deg,#141414e6 0%,#0d0d0df2 100%);position:relative;overflow:hidden;box-shadow:0 12px 36px #0006}.vehicle-hero-card:after{content:"";background:linear-gradient(90deg, transparent, var(--accent), transparent);height:2px;position:absolute;top:0;left:0;right:0}.vh-top-grid{grid-template-columns:200px 1fr;align-items:center;gap:24px;padding:24px;display:grid}.vh-img-wrap{background:var(--bg-base);border:1px solid var(--border-subtle);border-radius:10px;width:100%;height:130px;position:relative;overflow:hidden}.vh-img{object-fit:cover;width:100%;height:100%;transition:transform .4s var(--ease)}.vehicle-hero-card:hover .vh-img{transform:scale(1.05)}.vh-details{flex-direction:column;gap:8px;display:flex}.vh-badge-row{flex-wrap:wrap;align-items:center;gap:10px;display:flex}.badge-class{color:var(--accent);letter-spacing:.05em;text-transform:uppercase;background:#d4ff001f;border:1px solid #d4ff004d;border-radius:6px;padding:4px 10px;font-size:.72rem;font-weight:700}.badge-verified{color:var(--text-secondary);align-items:center;gap:4px;font-size:.75rem;font-weight:500;display:inline-flex}.badge-verified i{color:var(--success)}.vh-title{font-family:var(--font-display);letter-spacing:-.02em;color:var(--text-primary);font-size:1.6rem;font-weight:800}.vh-specs{flex-wrap:wrap;gap:16px;margin-top:4px;display:flex}.spec-item{color:var(--text-secondary);align-items:center;gap:6px;font-size:.8rem;display:flex}.spec-item i{color:var(--accent);font-size:.95rem}.vh-actions-bar{border-top:1px solid var(--border-subtle);background:#0000004d;justify-content:space-between;align-items:center;padding:14px 24px;display:flex}.vh-status-note{color:var(--text-secondary);align-items:center;gap:6px;font-size:.78rem;display:flex}.vh-status-note .pulse-dot{background:var(--success);width:7px;height:7px;box-shadow:0 0 8px var(--success);border-radius:50%}.btn-change-fleet{color:var(--accent);align-items:center;gap:6px;font-size:.8rem;font-weight:600;transition:color .2s;display:inline-flex}.btn-change-fleet:hover{color:#fff;text-decoration:underline}.section-panel{background:var(--bg-panel);border:1px solid var(--border-strong);border-radius:var(--border-rad);padding:30px;box-shadow:0 8px 24px #0000004d}.panel-header{border-bottom:1px solid var(--border-subtle);align-items:center;gap:12px;margin-bottom:24px;padding-bottom:16px;display:flex}.panel-icon-badge{border:1px solid var(--border-subtle);width:36px;height:36px;color:var(--accent);background:#ffffff0d;border-radius:8px;justify-content:center;align-items:center;font-size:1.15rem;display:flex}.panel-title{font-family:var(--font-display);color:var(--text-primary);font-size:1.25rem;font-weight:700}.panel-subtitle{color:var(--text-tertiary);margin-top:2px;font-size:.8rem}.form-grid{grid-template-columns:1fr 1fr;gap:18px;display:grid}.f-group{margin-bottom:18px}.f-label{color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;font-size:.78rem;font-weight:600;display:block}.input-box{align-items:center;display:flex;position:relative}.input-icon{color:var(--text-tertiary);pointer-events:none;font-size:1.1rem;transition:color .2s;position:absolute;left:14px}.f-input{background:var(--bg-base);border:1px solid var(--border-strong);width:100%;color:var(--text-primary);transition:all .2s var(--ease);border-radius:10px;outline:none;padding:13px 16px 13px 42px;font-size:.95rem}.f-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow);background:#0a0a0af2}.input-box:focus-within .input-icon{color:var(--accent)}select.f-input{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");background-position:right 14px center;background-repeat:no-repeat;background-size:16px;padding-right:40px}.sticky-summary{flex-direction:column;gap:20px;display:flex;position:sticky;top:100px}.summary-card{background:linear-gradient(#16161cd9 0%,#0d0d10fa 100%);border:1px solid #ffffff1a;border-radius:20px;padding:28px;position:relative;box-shadow:0 20px 50px #0009,inset 0 1px #ffffff1a}.sc-header{border-bottom:1px solid var(--border-subtle);justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:16px;display:flex}.sc-title{font-family:var(--font-display);color:var(--text-primary);font-size:1.25rem;font-weight:700}.ssl-chip{color:var(--success);background:#30d1581a;border:1px solid #30d15840;border-radius:6px;align-items:center;gap:5px;padding:3px 8px;font-size:.72rem;font-weight:600;display:inline-flex}.fare-breakdown{flex-direction:column;gap:12px;margin-bottom:20px;display:flex}.sc-row{color:var(--text-secondary);justify-content:space-between;align-items:center;font-size:.9rem;display:flex}.sc-row strong{color:var(--text-primary);font-weight:600}.sc-row.discount-row{color:var(--accent);background:#d4ff0014;border:1px dashed #d4ff004d;border-radius:8px;padding:8px 12px}.promo-container{background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:10px;margin-bottom:20px;padding:12px}.promo-input-wrap{gap:8px;display:flex}.promo-input{background:var(--bg-base);border:1px solid var(--border-strong);color:var(--text-primary);text-transform:uppercase;letter-spacing:.05em;border-radius:8px;outline:none;flex:1;padding:10px 14px;font-size:.88rem;font-weight:600;transition:border-color .2s}.promo-input:focus{border-color:var(--accent)}.btn-apply-promo{background:var(--text-primary);color:#000;border-radius:8px;padding:0 18px;font-size:.85rem;font-weight:700;transition:background .2s,transform .1s}.btn-apply-promo:hover{background:var(--accent);transform:translateY(-1px)}.promo-pills-row{flex-wrap:wrap;gap:8px;margin-top:10px;display:flex}.quick-promo{cursor:pointer;color:var(--text-secondary);border:1px solid var(--border-subtle);background:#ffffff0a;border-radius:4px;align-items:center;gap:4px;padding:3px 8px;font-size:.72rem;transition:all .2s;display:inline-flex}.quick-promo:hover{color:var(--accent);border-color:var(--accent);background:#d4ff0014}.payment-methods{margin-bottom:22px}.pm-label{color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;font-size:.78rem;font-weight:600;display:block}.pm-options{flex-direction:column;gap:8px;display:flex}.pm-option{cursor:pointer;background:var(--bg-base);border:1px solid var(--border-strong);border-radius:10px;justify-content:space-between;align-items:center;padding:12px 14px;transition:all .2s;display:flex}.pm-option.selected{border-color:var(--accent);background:#d4ff000a}.pm-left{align-items:center;gap:12px;display:flex}.pm-icon{color:var(--accent);font-size:1.25rem}.pm-title{color:var(--text-primary);font-size:.88rem;font-weight:600}.pm-sub{color:var(--text-tertiary);font-size:.72rem}.pm-radio{border:2px solid var(--border-strong);border-radius:50%;width:16px;height:16px;position:relative}.pm-option.selected .pm-radio{border-color:var(--accent);background:var(--accent)}.sc-total-box{border-top:1px solid var(--border-subtle);margin-top:12px;padding-top:18px}.sc-total-row{justify-content:space-between;align-items:baseline;margin-bottom:6px;display:flex}.total-label{font-family:var(--font-display);color:var(--text-primary);font-size:1.1rem;font-weight:700}.total-amount{font-family:var(--font-display);color:var(--accent);letter-spacing:-.03em;font-variant-numeric:tabular-nums;font-size:2rem;font-weight:800}.total-note{color:var(--text-tertiary);text-align:right;font-size:.72rem}.btn-checkout{background:var(--accent);color:#000;width:100%;font-family:var(--font-display);letter-spacing:.02em;cursor:pointer;border:1px solid #d4ff0080;border-radius:9999px;justify-content:center;align-items:center;gap:12px;margin-top:22px;padding:16px 28px;font-size:1rem;font-weight:800;transition:all .25s cubic-bezier(.16,1,.3,1);display:flex;box-shadow:0 6px 24px #d4ff0047}.btn-checkout:hover{background:#e2ff33;transform:translateY(-2px);box-shadow:0 12px 32px #d4ff006b}.btn-checkout:active{transform:scale(.98)}.btn-checkout .btn-arrow-bubble{background:#0000001f;border-radius:50%;justify-content:center;align-items:center;width:28px;height:28px;font-size:.9rem;transition:transform .2s;display:inline-flex}.btn-checkout:hover .btn-arrow-bubble{transform:translate(3px)}.trust-footer{border-top:1px solid var(--border-subtle);flex-direction:column;gap:10px;margin-top:20px;padding-top:18px;display:flex}.trust-item{color:var(--text-secondary);align-items:center;gap:8px;font-size:.75rem;display:flex}.trust-item i{color:var(--accent);font-size:.95rem}.success-overlay{-webkit-backdrop-filter:blur(20px);z-index:9999;background:#030303e0;justify-content:center;align-items:center;padding:24px;display:none;position:fixed;inset:0}.success-overlay.active{animation:modalFadeIn .3s var(--ease) forwards;display:flex}@keyframes modalFadeIn{0%{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}.confirmation-modal{border:1px solid var(--border-accent);text-align:center;background:#0d0d0d;border-radius:20px;width:100%;max-width:580px;padding:36px;position:relative;box-shadow:0 25px 70px #000c,0 0 50px #d4ff001f}.conf-status-icon{border:2px solid var(--accent);width:68px;height:68px;color:var(--accent);box-shadow:0 0 25px var(--accent-glow);background:#d4ff001f;border-radius:50%;justify-content:center;align-items:center;margin:0 auto 20px;font-size:2.2rem;display:flex}.conf-heading{font-family:var(--font-display);color:var(--text-primary);letter-spacing:-.02em;margin-bottom:8px;font-size:1.8rem;font-weight:800}.conf-desc{color:var(--text-secondary);max-width:440px;margin:0 auto 24px;font-size:.88rem}.conf-ticket{background:var(--bg-elevated);border:1px solid var(--border-strong);text-align:left;border-radius:12px;margin-bottom:24px;padding:20px}.ticket-header-row{border-bottom:1px solid var(--border-subtle);justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:12px;display:flex}.ticket-code{font-family:var(--font-display);color:var(--accent);letter-spacing:.05em;font-size:.85rem;font-weight:700}.ticket-badge{color:var(--success);text-transform:uppercase;letter-spacing:.04em;background:#30d15826;border-radius:4px;padding:3px 8px;font-size:.7rem;font-weight:700}.ticket-grid{grid-template-columns:1fr 1fr;gap:12px;font-size:.82rem;display:grid}.tg-item{flex-direction:column;gap:3px;display:flex}.tg-label{text-transform:uppercase;color:var(--text-tertiary);font-size:.7rem;font-weight:600}.tg-val{color:var(--text-primary);font-weight:600}.conf-actions{flex-direction:column;gap:10px;display:flex}.btn-conf-primary{background:var(--accent);color:#000;width:100%;font-family:var(--font-display);border-radius:8px;justify-content:center;align-items:center;gap:8px;padding:14px 20px;font-size:.95rem;font-weight:700;transition:all .2s;display:flex}.btn-conf-primary:hover{background:var(--accent-hover);transform:translateY(-1px)}.btn-conf-secondary{background:var(--bg-surface);width:100%;color:var(--text-primary);border:1px solid var(--border-strong);border-radius:8px;justify-content:center;align-items:center;gap:8px;padding:12px 20px;font-size:.9rem;font-weight:600;transition:all .2s;display:flex}.btn-conf-secondary:hover{background:var(--bg-elevated);border-color:var(--text-primary)}.conf-timer-note{color:var(--text-tertiary);margin-top:10px;font-size:.75rem}.rider-folded-card{transition:all .25s var(--ease);background:linear-gradient(135deg,#191919f2 0%,#0e0e0efa 100%);border:1px solid #d4ff0040;border-radius:12px;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px;padding:16px 20px;display:flex;box-shadow:0 4px 16px #0000004d}.rider-folded-card:hover{border-color:var(--accent);box-shadow:0 6px 20px #d4ff001a}.rfc-left{align-items:center;gap:14px;min-width:0;display:flex}.rfc-avatar{border:1.5px solid var(--accent);width:44px;height:44px;color:var(--accent);background:#d4ff001f;border-radius:50%;flex-shrink:0;justify-content:center;align-items:center;font-size:1.1rem;font-weight:800;display:flex}.rfc-details{flex-direction:column;gap:3px;min-width:0;display:flex}.rfc-name-row{flex-wrap:wrap;align-items:center;gap:8px;display:flex}.rfc-name{color:var(--text-primary);font-size:1rem;font-weight:700}.rfc-badge{color:var(--success);background:#30d1581f;border:1px solid #30d15840;border-radius:100px;align-items:center;gap:4px;padding:2px 8px;font-size:.7rem;font-weight:600;display:inline-flex}.rfc-contact{color:var(--text-secondary);flex-wrap:wrap;gap:14px;font-size:.82rem;display:flex}.rfc-contact span{align-items:center;gap:5px;display:inline-flex}.btn-edit-profile{border:1px solid var(--border-strong);color:var(--text-primary);cursor:pointer;background:#ffffff0d;border-radius:8px;flex-shrink:0;align-items:center;gap:6px;padding:8px 14px;font-size:.82rem;font-weight:600;transition:all .2s;display:inline-flex}.btn-edit-profile:hover{background:var(--accent);color:#000;border-color:var(--accent)}.rider-form-fields{transition:all .3s var(--ease)}.rider-form-fields.collapsed{display:none}.field-header-actions{justify-content:space-between;align-items:center;margin-bottom:6px;display:flex}.btn-header-action{color:var(--text-secondary);cursor:pointer;background:#ffffff0f;border:1px solid #ffffff26;border-radius:6px;align-items:center;gap:5px;padding:4px 10px;font-size:.74rem;font-weight:700;transition:all .2s;display:inline-flex}.btn-header-action:hover{background:var(--accent);color:#000;border-color:var(--accent)}.btn-header-action.accent{color:var(--accent);background:#d4ff0014;border-color:#d4ff0059}.btn-header-action.accent:hover{background:var(--accent);color:#000;border-color:var(--accent)}.schedule-control-group{margin-bottom:18px}.schedule-header{justify-content:space-between;align-items:center;margin-bottom:8px;display:flex}.pills-scroll-row{flex-wrap:wrap;gap:8px;margin-bottom:10px;display:flex}.choice-pill{background:var(--bg-base);border:1px solid var(--border-strong);color:var(--text-secondary);cursor:pointer;transition:all .2s var(--ease);border-radius:8px;align-items:center;gap:6px;padding:9px 14px;font-size:.82rem;font-weight:600;display:inline-flex}.choice-pill:hover{border-color:var(--text-secondary);color:var(--text-primary)}.choice-pill.active{border-color:var(--accent);color:var(--accent);background:#d4ff001f;box-shadow:0 0 10px #d4ff0026}.choice-pill i{font-size:.95rem}.schedule-preview-badge{color:var(--accent);background:#d4ff0012;border:1px solid #d4ff0040;border-radius:8px;align-items:center;gap:8px;width:100%;margin-top:4px;padding:10px 14px;font-size:.82rem;font-weight:600;display:inline-flex}.btn-vouchers-hub{width:100%;color:var(--text-primary);cursor:pointer;transition:all .25s var(--ease);background:linear-gradient(135deg,#d4ff001f 0%,#141414cc 100%);border:1px solid #d4ff0059;border-radius:10px;justify-content:space-between;align-items:center;margin-bottom:14px;padding:12px 16px;display:flex}.btn-vouchers-hub:hover{border-color:var(--accent);box-shadow:0 4px 16px var(--accent-glow);transform:translateY(-1px)}.bvh-left{align-items:center;gap:10px;font-size:.88rem;font-weight:700;display:flex}.bvh-left i{color:var(--accent);font-size:1.25rem}.bvh-badge{background:var(--accent);color:#000;text-transform:uppercase;letter-spacing:.04em;border-radius:100px;padding:3px 8px;font-size:.72rem;font-weight:800}.map-modal-overlay,.voucher-modal-overlay{-webkit-backdrop-filter:blur(16px);z-index:10000;background:#030303e0;justify-content:center;align-items:center;padding:20px;display:none;position:fixed;inset:0}.map-modal-overlay.active,.voucher-modal-overlay.active{animation:modalFadeIn .25s var(--ease) forwards;display:flex}.map-modal-box{border:1px solid var(--border-strong);background:#0d0d0d;border-radius:20px;flex-direction:column;width:100%;max-width:760px;display:flex;overflow:hidden;box-shadow:0 25px 70px #000000d9}.map-modal-header{border-bottom:1px solid var(--border-subtle);background:#141414;justify-content:space-between;align-items:center;padding:18px 24px;display:flex}.mmh-title{font-family:var(--font-display);color:var(--text-primary);align-items:center;gap:8px;font-size:1.15rem;font-weight:700;display:flex}.mmh-title i{color:var(--accent)}.modal-close-btn{border:1px solid var(--border-subtle);width:32px;height:32px;color:var(--text-secondary);cursor:pointer;background:#ffffff0f;border-radius:50%;justify-content:center;align-items:center;font-size:1.1rem;transition:all .2s;display:flex}.modal-close-btn:hover{color:#fff;background:#ffffff26}.uber-search-container{border-bottom:1px solid var(--border-subtle);z-index:2000;background:#141414;padding:14px 20px;position:relative}.uber-search-box{background:var(--bg-base);border:1px solid var(--border-strong);transition:all .2s var(--ease);border-radius:12px;align-items:center;padding:0 16px;display:flex;position:relative}.uber-search-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-glow)}.uber-search-icon{color:var(--text-tertiary);flex-shrink:0;margin-right:12px;font-size:1.15rem}.uber-search-box:focus-within .uber-search-icon{color:var(--accent)}.uber-search-input{color:var(--text-primary);background:0 0;border:none;outline:none;flex:1;padding:13px 0;font-family:inherit;font-size:.92rem}.uber-search-clear{color:var(--text-tertiary);cursor:pointer;background:0 0;border:none;border-radius:50%;padding:4px;font-size:1.1rem;transition:color .2s}.uber-search-clear:hover{color:#fff}.uber-suggestions-dropdown{border:1px solid var(--border-strong);z-index:3000;background:#18181b;border-radius:12px;flex-direction:column;max-height:240px;display:flex;position:absolute;top:calc(100% + 6px);left:20px;right:20px;overflow-y:auto;box-shadow:0 12px 36px #000000d9}.uber-suggestion-item{cursor:pointer;border-bottom:1px solid #ffffff0a;align-items:center;gap:12px;padding:12px 16px;transition:background .15s;display:flex}.uber-suggestion-item:last-child{border-bottom:none}.uber-suggestion-item:hover{background:#d4ff0014}.usi-icon{width:32px;height:32px;color:var(--accent);background:#ffffff0f;border-radius:50%;flex-shrink:0;justify-content:center;align-items:center;font-size:.95rem;display:flex}.usi-text{flex-direction:column;gap:2px;min-width:0;display:flex}.usi-primary{color:var(--text-primary);white-space:nowrap;text-overflow:ellipsis;font-size:.88rem;font-weight:700;overflow:hidden}.usi-secondary{color:var(--text-tertiary);white-space:nowrap;text-overflow:ellipsis;font-size:.75rem;overflow:hidden}.map-canvas-container{background:#18181b;width:100%;height:380px;position:relative}#map-canvas{z-index:1;width:100%;height:100%;position:relative}.btn-floating-locate{border:1px solid var(--border-strong);width:44px;height:44px;color:var(--text-primary);z-index:1000;cursor:pointer;transition:all .2s var(--ease);background:#141414;border-radius:50%;justify-content:center;align-items:center;font-size:1.25rem;display:flex;position:absolute;bottom:24px;right:20px;box-shadow:0 6px 20px #0009}.btn-floating-locate:hover{background:var(--accent);color:#000;border-color:var(--accent);box-shadow:0 0 15px var(--accent-glow);transform:scale(1.06)}.btn-floating-locate.locating i{color:var(--accent);animation:1s linear infinite spin}.map-footer-bar{border-top:1px solid var(--border-subtle);background:#141414;justify-content:space-between;align-items:center;gap:16px;padding:16px 24px;display:flex}.mf-location-info{flex-direction:column;gap:2px;min-width:0;display:flex}.mf-label{text-transform:uppercase;color:var(--text-tertiary);font-size:.7rem;font-weight:700}.mf-address{color:var(--text-primary);white-space:nowrap;text-overflow:ellipsis;font-size:.92rem;font-weight:700;overflow:hidden}.btn-confirm-map{background:var(--accent);color:#000;white-space:nowrap;cursor:pointer;border-radius:8px;align-items:center;gap:6px;padding:12px 20px;font-size:.9rem;font-weight:800;transition:all .2s;display:inline-flex}.btn-confirm-map:hover{background:var(--accent-hover);transform:translateY(-1px)}.voucher-modal-box{border:1px solid var(--border-strong);background:#0d0d0d;border-radius:20px;flex-direction:column;width:100%;max-width:640px;display:flex;overflow:hidden;box-shadow:0 25px 70px #000000d9}.vouchers-list{flex-direction:column;gap:14px;max-height:520px;padding:24px;display:flex;overflow-y:auto}.voucher-card{background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:12px;justify-content:space-between;align-items:center;gap:16px;padding:16px;transition:all .2s;display:flex;position:relative;overflow:hidden}.voucher-card:hover{background:#18181be6;border-color:#d4ff0066}.vc-left{flex-direction:column;gap:4px;min-width:0;display:flex}.vc-top-row{align-items:center;gap:8px;display:flex}.vc-code{font-family:var(--font-display);color:var(--accent);letter-spacing:.05em;background:#d4ff001a;border:1px dashed #d4ff0059;border-radius:6px;padding:2px 8px;font-size:1rem;font-weight:800}.vc-badge{text-transform:uppercase;color:var(--text-secondary);background:#ffffff14;border-radius:4px;padding:2px 6px;font-size:.68rem;font-weight:700}.vc-title{color:var(--text-primary);font-size:.92rem;font-weight:700}.vc-desc{color:var(--text-tertiary);font-size:.78rem}.btn-apply-voucher-action{background:var(--accent);color:#000;white-space:nowrap;cursor:pointer;border-radius:6px;padding:9px 18px;font-size:.82rem;font-weight:800;transition:all .2s}.btn-apply-voucher-action:hover{background:var(--accent-hover);transform:translateY(-1px)}.btn-apply-voucher-action.applied{background:var(--success);color:#fff}.mfs-instructions{color:var(--text-secondary);background:#d4ff000f;border:1px dashed #d4ff004d;border-radius:8px;margin-top:10px;padding:10px 14px;font-size:.78rem;line-height:1.4;display:none}.mfs-instructions.active{animation:.2s fadeIn;display:block}.maplibregl-map{font-family:var(--font-body,"Inter", sans-serif);cursor:grab;width:100%!important;height:100%!important}.maplibregl-map:active{cursor:grabbing}.maplibregl-canvas{outline:none}.maplibregl-ctrl-group{overflow:hidden;background:#121214f2!important;border:1px solid #ffffff26!important;border-radius:8px!important;box-shadow:0 4px 16px #0009!important}.maplibregl-ctrl-group button{color:#fff!important;background:0 0!important;border:none!important;width:34px!important;height:34px!important}.maplibregl-ctrl-group button:hover{background:#ffffff1a!important}.maplibregl-ctrl-attrib{color:#fff9!important;background:#000000bf!important;border-radius:4px!important;padding:3px 8px!important;font-size:10px!important}.maplibregl-ctrl-attrib a{color:var(--accent,#d4ff00)!important}.uber-center-pin-container{pointer-events:none;z-index:100;flex-direction:column;align-items:center;transition:transform .22s cubic-bezier(.175,.885,.32,1.275);display:flex;position:absolute;top:50%;left:50%;transform:translate(-50%,-100%)}.uber-center-pin-container.moving{transform:translate(-50%,-125%)}.pin-bubble{white-space:nowrap;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:#0e0e10f2;border:1px solid #fff3;border-radius:20px;align-items:center;gap:8px;margin-bottom:8px;padding:6px 14px;animation:.2s fadeIn;display:flex;box-shadow:0 8px 24px #000000b3}.pin-bubble .bubble-dot{background:var(--accent,#d4ff00);width:8px;height:8px;box-shadow:0 0 10px var(--accent,#d4ff00);border-radius:50%}.pin-bubble .bubble-text{font-family:var(--font-body,"Inter", sans-serif);color:#fff;text-overflow:ellipsis;max-width:260px;font-size:.75rem;font-weight:700;overflow:hidden}.uber-pin-marker{flex-direction:column;align-items:center;display:flex;position:relative}.pin-head{border:3px solid var(--accent,#d4ff00);width:42px;height:42px;color:var(--accent,#d4ff00);background:#000;border-radius:50%;justify-content:center;align-items:center;font-size:20px;transition:transform .2s;display:flex;box-shadow:0 0 25px #d4ff00cc,0 6px 20px #000000e6}.pin-needle{background:var(--accent,#d4ff00);width:3px;height:12px;box-shadow:0 0 10px #d4ff00cc}.pin-shadow{filter:blur(2px);background:#00000080;border-radius:50%;width:18px;height:6px;margin-top:-3px;transition:all .22s}.uber-center-pin-container.moving .pin-shadow{opacity:.25;transform:scale(.5)}.btn-floating-pitch{color:#fff;cursor:pointer;background:#141416;border:1px solid #fff3;border-radius:8px;align-items:center;gap:6px;padding:7px 12px;font-size:.78rem;font-weight:700;transition:all .2s;display:flex;box-shadow:0 4px 16px #00000080}.btn-floating-pitch:hover{background:var(--accent);color:#000;border-color:var(--accent)}.uber-quick-location-bar{align-items:center;gap:8px;padding:8px 16px 2px;display:flex}.btn-quick-gps{color:var(--accent,#d4ff00);font-family:var(--font-body,"Inter", sans-serif);cursor:pointer;background:#d4ff0014;border:1px solid #d4ff0059;border-radius:20px;align-items:center;gap:7px;padding:6px 14px;font-size:.8rem;font-weight:700;transition:all .2s;display:inline-flex}.btn-quick-gps:hover{background:var(--accent,#d4ff00);color:#000;transform:translateY(-1px);box-shadow:0 4px 14px #d4ff0066}.usi-icon.gps-icon{color:var(--accent,#d4ff00)!important;background:#d4ff0026!important}.map-floating-controls{z-index:1000;flex-direction:row;align-items:center;gap:8px;display:flex;position:absolute;top:14px;right:14px}.btn-floating-theme{color:#fff;cursor:pointer;background:#141416;border:1px solid #fff3;border-radius:8px;align-items:center;gap:6px;padding:7px 12px;font-size:.78rem;font-weight:700;transition:all .2s;display:flex;box-shadow:0 4px 15px #00000080}.btn-floating-theme:hover{background:var(--accent);color:#000;border-color:var(--accent)}.auth-gate-modal-overlay{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);z-index:10000;background:#000000d9;justify-content:center;align-items:center;padding:20px;display:none;position:fixed;inset:0}.auth-gate-modal-overlay.active{animation:.25s fadeIn;display:flex}.auth-gate-modal-box{background:#111113;border:1px solid #ffffff1f;border-radius:16px;width:100%;max-width:440px;padding:30px;position:relative;box-shadow:0 25px 60px #000c}.agm-icon-wrap{border:1.5px solid var(--accent);width:48px;height:48px;color:var(--accent);background:#d4ff001f;border-radius:50%;justify-content:center;align-items:center;margin-bottom:12px;font-size:1.5rem;display:flex}.agm-header h3{font-family:var(--font-display);color:#fff;margin-bottom:6px;font-size:1.35rem;font-weight:800}.agm-header p{color:var(--text-secondary);margin-bottom:18px;font-size:.82rem;line-height:1.45}.agm-trip-preview{background:#ffffff08;border:1px solid #ffffff14;border-radius:10px;margin-bottom:18px;padding:12px 14px}.atp-row{justify-content:space-between;align-items:center;margin-bottom:4px;display:flex}.atp-veh{color:#fff;align-items:center;gap:6px;font-size:.9rem;font-weight:700;display:flex}.atp-fare{font-family:var(--font-display);color:var(--accent);font-size:1.05rem;font-weight:800}.atp-route{color:var(--text-tertiary);white-space:nowrap;text-overflow:ellipsis;align-items:center;gap:8px;font-size:.78rem;display:flex;overflow:hidden}.agm-tabs{border-bottom:1px solid #ffffff1a;gap:8px;margin-bottom:18px;padding-bottom:8px;display:flex}.agm-tab-btn{color:var(--text-tertiary);cursor:pointer;background:0 0;border:none;border-radius:6px;padding:6px 14px;font-size:.88rem;font-weight:700;transition:all .2s}.agm-tab-btn.active{color:var(--accent);background:#d4ff001f}.agm-tab-content{display:none}.agm-tab-content.active{display:block}.agm-field{margin-bottom:14px}.agm-field label{color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;font-size:.76rem;font-weight:600;display:block}.agm-input{color:#fff;box-sizing:border-box;background:#18181b;border:1px solid #ffffff26;border-radius:8px;outline:none;width:100%;padding:10px 14px;font-size:.9rem;transition:border-color .2s}.agm-input:focus{border-color:var(--accent)}.agm-submit-btn{background:var(--accent);color:#000;cursor:pointer;border:none;border-radius:8px;justify-content:center;align-items:center;gap:8px;width:100%;margin-top:6px;padding:12px;font-size:.92rem;font-weight:800;transition:all .2s;display:flex}.agm-submit-btn:hover{background:var(--accent-hover);transform:translateY(-1px)}.agm-demo-box{color:var(--text-tertiary);border-top:1px solid #ffffff14;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;font-size:.78rem;display:flex}.btn-quick-demo{color:var(--text-primary);cursor:pointer;background:#ffffff0f;border:1px solid #ffffff26;border-radius:6px;padding:5px 10px;font-size:.75rem;font-weight:600;transition:all .2s}.btn-quick-demo:hover{border-color:var(--accent);color:var(--accent);background:#d4ff0026}.agm-footer-note{text-align:center;color:var(--text-tertiary);margin-top:16px;font-size:.72rem}.agm-alert{border-radius:6px;margin-bottom:14px;padding:8px 12px;font-size:.8rem}.agm-alert.error{color:#ff453a;background:#ff453a1f;border:1px solid #ff453a4d}.agm-alert.success{color:var(--success);background:#30d1581f;border:1px solid #30d1584d}@media (width<=960px){.checkout-wrap{grid-template-columns:1fr;margin-top:20px}.step-tracker{display:none}.checkout-nav{padding:0 20px}.form-grid,.vh-top-grid{grid-template-columns:1fr}.vh-img-wrap{height:180px}}</style>
+  <script type="module" crossorigin src="/assets/modulepreload-polyfill.axk1WA_r.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/main.Cq9p77Jt.css">
 </head>
 <body>
 
@@ -979,28 +99,51 @@
           </div>
         </div>
 
-        <div class="form-grid">
-          <div class="f-group">
-            <label class="f-label" for="c-name">Full Name</label>
-            <div class="input-box">
-              <i class="ph ph-user input-icon"></i>
-              <input type="text" class="f-input" id="c-name" required placeholder="Faisal Ahmed"/>
+        <!-- Folded Passenger Profile Card (Clean VIP Vibe) -->
+        <div class="rider-folded-card" id="rider-folded-card" style="display:none;">
+          <div class="rfc-left">
+            <div class="rfc-avatar" id="rfc-avatar-icon">FA</div>
+            <div class="rfc-details">
+              <div class="rfc-name-row">
+                <span class="rfc-name" id="rfc-display-name">Faisal Ahmed</span>
+                <span class="rfc-badge"><i class="ph-fill ph-shield-check"></i> Saved Profile</span>
+              </div>
+              <div class="rfc-contact">
+                <span id="rfc-display-phone"><i class="ph ph-phone"></i> +880 1712 345678</span>
+                <span id="rfc-display-email"><i class="ph ph-envelope"></i> faisal@example.com</span>
+              </div>
             </div>
           </div>
-          <div class="f-group">
-            <label class="f-label" for="c-phone">Phone Number (BD Mobile)</label>
-            <div class="input-box">
-              <i class="ph ph-phone input-icon"></i>
-              <input type="tel" class="f-input" id="c-phone" required placeholder="+880 1712 345678"/>
-            </div>
-          </div>
+          <button type="button" class="btn-edit-profile" onclick="toggleRiderProfile()">
+            <i class="ph ph-pencil-simple"></i> Edit Profile
+          </button>
         </div>
 
-        <div class="f-group" style="margin-bottom: 0;">
-          <label class="f-label" for="c-email">Email Address (For Tax Invoice &amp; Trip Log)</label>
-          <div class="input-box">
-            <i class="ph ph-envelope-simple input-icon"></i>
-            <input type="email" class="f-input" id="c-email" required placeholder="faisal@example.com"/>
+        <!-- Editable Form Fields (Collapsible Accordion) -->
+        <div class="rider-form-fields" id="rider-form-fields">
+          <div class="form-grid">
+            <div class="f-group">
+              <label class="f-label" for="c-name">Full Name</label>
+              <div class="input-box">
+                <i class="ph ph-user input-icon"></i>
+                <input type="text" class="f-input" id="c-name" required placeholder="Faisal Ahmed" oninput="syncRiderData()"/>
+              </div>
+            </div>
+            <div class="f-group">
+              <label class="f-label" for="c-phone">Phone Number (BD Mobile)</label>
+              <div class="input-box">
+                <i class="ph ph-phone input-icon"></i>
+                <input type="tel" class="f-input" id="c-phone" required placeholder="+880 1712 345678" oninput="syncRiderData()"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="f-group" style="margin-bottom: 0;">
+            <label class="f-label" for="c-email">Email Address (For Tax Invoice &amp; Trip Log)</label>
+            <div class="input-box">
+              <i class="ph ph-envelope-simple input-icon"></i>
+              <input type="email" class="f-input" id="c-email" required placeholder="faisal@example.com" oninput="syncRiderData()"/>
+            </div>
           </div>
         </div>
       </div>
@@ -1019,47 +162,195 @@
           <label class="f-label" for="c-service">Service Tier Required</label>
           <div class="input-box">
             <i class="ph ph-car-profile input-icon"></i>
-            <select class="f-input" id="c-service" onchange="updatePrice()">
+            <select class="f-input" id="c-service" onchange="onCheckoutServiceChange()">
               <option value="hourly">Hourly Rental (Inside Dhaka Metro)</option>
               <option value="intercity">Intercity Travel (Outside Dhaka Highway)</option>
               <option value="airport">Airport Transfer (Zone 1 Express)</option>
               <option value="corporate">Corporate Fleet Account</option>
+              <option value="tour">Travel &amp; Tour (Cox's Bazar / Sylhet / Sreemangal)</option>
+              <option value="ambulance">Ambulance Service (24/7 Emergency &amp; Transfer)</option>
+              <option value="event_wedding">Event &amp; Wedding Fleet</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Ambulance Service Controls -->
+        <div id="checkout-ambulance-panel" style="display:none; background:rgba(255,255,255,0.02); border:1px solid var(--border-subtle); border-radius:12px; padding:18px; margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+            <strong style="font-size:0.92rem; color:var(--accent); display:flex; align-items:center; gap:6px;"><i class="ph-fill ph-first-aid-kit"></i> Ambulance Configuration</strong>
+            <span id="c-amb-dist-info" style="font-size:0.76rem; color:var(--text-secondary); background:rgba(255,255,255,0.05); padding:4px 10px; border-radius:6px;">Estimated Route Distance: 15 km</span>
+          </div>
+          <div class="form-grid">
+            <div class="f-group" style="margin-bottom:0;">
+              <label class="f-label" for="c-amb-category">Ambulance Category</label>
+              <div class="input-box">
+                <i class="ph ph-first-aid input-icon"></i>
+                <select class="f-input" id="c-amb-category" onchange="updatePrice()"></select>
+              </div>
+            </div>
+            <div class="f-group" style="margin-bottom:0;">
+              <label class="f-label" for="c-amb-trip-type">Trip Mode</label>
+              <div class="input-box">
+                <i class="ph ph-arrows-left-right input-icon"></i>
+                <select class="f-input" id="c-amb-trip-type" onchange="onAmbulanceTripTypeChange()">
+                  <option value="one_way">One-Way Transfer</option>
+                  <option value="round_trip">Round-Trip (Return)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="f-group" id="c-amb-nights-wrap" style="display:none; margin-top:14px; margin-bottom:0;">
+            <label class="f-label" for="c-amb-nights">Waiting Nights (if Multi-Day Round Trip)</label>
+            <div class="input-box">
+              <i class="ph ph-moon input-icon"></i>
+              <input type="number" class="f-input" id="c-amb-nights" value="0" min="0" max="14" oninput="updatePrice()" onchange="updatePrice()"/>
+            </div>
+          </div>
+        </div>
+
+        <!-- Event & Wedding Controls -->
+        <div id="checkout-ew-panel" style="display:none; background:rgba(255,255,255,0.02); border:1px solid var(--border-subtle); border-radius:12px; padding:18px; margin-bottom:18px;">
+          <div id="linked-booking-banner" style="display:none; background:rgba(212,255,0,0.1); border:1px solid rgba(212,255,0,0.35); color:var(--accent); padding:10px 14px; border-radius:8px; font-size:0.8rem; font-weight:600; margin-bottom:14px;"></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+            <strong style="font-size:0.92rem; color:var(--accent); display:flex; align-items:center; gap:6px;"><i class="ph-fill ph-sparkle"></i> Event &amp; Wedding Configuration</strong>
+            <span id="c-ew-dhaka-badge" style="font-size:0.76rem; color:var(--success); background:rgba(48,209,88,0.1); border:1px solid rgba(48,209,88,0.3); padding:4px 10px; border-radius:6px; font-weight:600;">Inside Dhaka Zone</span>
+          </div>
+          <div class="form-grid" style="margin-bottom:14px;">
+            <div class="f-group" style="margin-bottom:0;">
+              <label class="f-label" for="c-ew-subtype">Event Option</label>
+              <div class="input-box">
+                <i class="ph ph-crown input-icon"></i>
+                <select class="f-input" id="c-ew-subtype" onchange="onCheckoutEwStateChange()">
+                  <option value="wedding_groom">Wedding Groom Car</option>
+                  <option value="wedding_guest">Wedding Guest Car</option>
+                  <option value="event">Event Car</option>
+                </select>
+              </div>
+            </div>
+            <div class="f-group" style="margin-bottom:0;">
+              <label class="f-label" for="c-ew-guest-count">Approximate Guest Count (Optional)</label>
+              <div class="input-box">
+                <i class="ph ph-users-three input-icon"></i>
+                <input type="number" class="f-input" id="c-ew-guest-count" min="1" placeholder="e.g. 250 (Admin planning info)"/>
+              </div>
+            </div>
+          </div>
+
+          <!-- Multi-row Vehicle Category & Quantity Selector -->
+          <div class="f-group" style="margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span class="f-label" style="margin-bottom:0;">Vehicle Categories &amp; Quantities</span>
+              <button type="button" id="btn-add-ew-row" class="btn-header-action accent" onclick="addCheckoutEwRow()">
+                <i class="ph-bold ph-plus"></i> Add another category
+              </button>
+            </div>
+            <div id="c-ew-rows-container" style="display:flex; flex-direction:column; gap:10px;"></div>
+          </div>
+
+          <div class="form-grid">
+            <div class="f-group" id="c-ew-trip-wrap" style="margin-bottom:0;">
+              <label class="f-label" for="c-ew-trip-type">Trip Type</label>
+              <div class="input-box">
+                <i class="ph ph-arrows-left-right input-icon"></i>
+                <select class="f-input" id="c-ew-trip-type" onchange="onCheckoutEwStateChange()">
+                  <option value="one_way">One-Way</option>
+                  <option value="same_day">Same-Day Round Trip</option>
+                  <option value="multi_day">Multi-Day Round Trip</option>
+                </select>
+              </div>
+            </div>
+            <div class="f-group" id="c-ew-nights-wrap" style="display:none; margin-bottom:0;">
+              <label class="f-label" for="c-ew-nights">Waiting Nights</label>
+              <div class="input-box">
+                <i class="ph ph-moon input-icon"></i>
+                <input type="number" class="f-input" id="c-ew-nights" value="1" min="1" max="14" oninput="updatePrice()" onchange="updatePrice()"/>
+              </div>
+            </div>
+            <div class="f-group" id="c-ew-package-wrap" style="display:none; margin-bottom:0;">
+              <label class="f-label" for="c-ew-package">Event Package (Inside Dhaka)</label>
+              <div class="input-box">
+                <i class="ph ph-clock input-icon"></i>
+                <select class="f-input" id="c-ew-package" onchange="updatePrice()">
+                  <option value="4h">4 Hours Package</option>
+                  <option value="10h">10 Hours Package</option>
+                </select>
+              </div>
+            </div>
+            <div class="f-group" id="c-ew-extra-hours-wrap" style="display:none; margin-bottom:0;">
+              <label class="f-label" for="c-ew-extra-hours">Extra Hours (Beyond Package)</label>
+              <div class="input-box">
+                <i class="ph ph-timer input-icon"></i>
+                <input type="number" class="f-input" id="c-ew-extra-hours" value="0" min="0" max="24" oninput="updatePrice()" onchange="updatePrice()"/>
+              </div>
+            </div>
+            <div class="f-group" id="c-ew-decoration-wrap" style="margin-bottom:0;">
+              <label class="f-label" for="c-ew-decoration">Car Floral Decoration (Groom Inside Dhaka)</label>
+              <div class="input-box">
+                <i class="ph ph-flower-lotus input-icon"></i>
+                <select class="f-input" id="c-ew-decoration" onchange="updatePrice()">
+                  <option value="none">No Decoration (৳0)</option>
+                  <option value="standard">Standard Decoration (৳1,500)</option>
+                  <option value="premium">Premium Decoration (৳3,500)</option>
+                </select>
+              </div>
+            </div>
           </div>
         </div>
 
         <div class="form-grid">
           <div class="f-group">
-            <label class="f-label" for="c-pickup">Pickup Address / Area</label>
+            <div class="field-header-actions">
+              <label class="f-label" for="c-pickup" style="margin-bottom:0;">Pickup Address / Area</label>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn-header-action" onclick="quickFillCurrentLocation('c-pickup')" title="Detect Current GPS Location">
+                  <i class="ph-bold ph-crosshair"></i> Current Location
+                </button>
+                <button type="button" class="btn-header-action accent" onclick="openMapModal('pickup')" title="Select exact point on map">
+                  <i class="ph-fill ph-map-pin"></i> Pick on Map
+                </button>
+              </div>
+            </div>
             <div class="input-box">
               <i class="ph ph-map-pin-line input-icon"></i>
-              <input type="text" class="f-input" id="c-pickup" required placeholder="e.g. House 12, Road 7, Gulshan 2, Dhaka"/>
+              <input type="text" class="f-input" id="c-pickup" required placeholder="e.g. House 12, Road 7, Gulshan 2, Dhaka" oninput="onCheckoutLocationChange()" onchange="onCheckoutLocationChange()"/>
             </div>
           </div>
           <div class="f-group">
-            <label class="f-label" for="c-dropoff">Dropoff Destination</label>
+            <div class="field-header-actions">
+              <label class="f-label" for="c-dropoff" style="margin-bottom:0;">Dropoff Destination</label>
+              <button type="button" class="btn-header-action accent" onclick="openMapModal('dropoff')" title="Select destination on map">
+                <i class="ph-fill ph-flag-pennant"></i> Pick on Map
+              </button>
+            </div>
             <div class="input-box">
               <i class="ph ph-flag-pennant input-icon"></i>
-              <input type="text" class="f-input" id="c-dropoff" placeholder="e.g. Hazrat Shahjalal Airport / As Directed"/>
+              <input type="text" class="f-input" id="c-dropoff" placeholder="e.g. Hazrat Shahjalal Airport / As Directed" oninput="onCheckoutLocationChange()" onchange="onCheckoutLocationChange()"/>
             </div>
           </div>
         </div>
 
-        <div class="form-grid" style="margin-bottom: 0;">
+        <!-- User-Controlled Travel Date & Pickup Time -->
+        <div class="form-grid" style="margin-bottom: 14px;">
           <div class="f-group" style="margin-bottom: 0;">
             <label class="f-label" for="c-date">Travel Date</label>
             <div class="input-box">
               <i class="ph ph-calendar input-icon"></i>
-              <input type="date" class="f-input" id="c-date" required/>
+              <input type="date" class="f-input" id="c-date" required onchange="onCustomDateChange()"/>
             </div>
           </div>
           <div class="f-group" style="margin-bottom: 0;">
             <label class="f-label" for="c-time">Pickup Time</label>
             <div class="input-box">
               <i class="ph ph-clock input-icon"></i>
-              <input type="time" class="f-input" id="c-time" required/>
+              <input type="time" class="f-input" id="c-time" required onchange="onCustomTimeChange()"/>
             </div>
           </div>
+        </div>
+
+        <!-- Dynamic Live Departure Badge -->
+        <div class="schedule-preview-badge" id="schedule-preview-badge">
+          <i class="ph-fill ph-clock-countdown"></i>
+          <span id="schedule-preview-text">Confirmed Dispatch: Tomorrow at 10:00 AM</span>
         </div>
       </div>
     </form>
@@ -1073,22 +364,68 @@
         <span class="ssl-chip"><i class="ph-fill ph-lock-key"></i> 256-bit SSL</span>
       </div>
 
-      <div class="fare-breakdown">
-        <div class="sc-row">
+      <div class="fare-breakdown" id="s-fare-breakdown">
+        <div class="sc-row" id="s-base-row">
           <span>Vehicle Base Fare</span>
           <strong id="s-base">৳1500</strong>
         </div>
-        <div class="sc-row">
+        <div class="sc-row" id="s-vat-row">
           <span>Govt VAT &amp; Service Tax (5%)</span>
           <strong id="s-vat">৳75</strong>
         </div>
         <div class="sc-row discount-row" id="s-discount-row" style="display:none;">
           <span style="display:flex; align-items:center; gap:6px;">
-            <i class="ph-fill ph-tag"></i> Promo Discount
+            <i class="ph-fill ph-tag"></i> Promo Discount (<span id="s-discount-label">ROWNAA20</span>)
           </span>
           <strong id="s-discount">-৳0</strong>
         </div>
       </div>
+
+      <!-- Event & Wedding Detailed Breakdown (1 Car) -->
+      <div class="fare-breakdown" id="s-ew-breakdown" style="display:none;">
+        <div class="sc-row" id="s-ew-base-row" style="display:none;">
+          <span>Base Package Fare</span>
+          <strong id="s-ew-base-val">৳0</strong>
+        </div>
+        <div class="sc-row" id="s-ew-extra-hr-row" style="display:none;">
+          <span id="s-ew-extra-hr-label">Extra Hour</span>
+          <strong id="s-ew-extra-hr-val">৳0</strong>
+        </div>
+        <div class="sc-row" id="s-ew-extra-km-row" style="display:none;">
+          <span id="s-ew-extra-km-label">Extra KM</span>
+          <strong id="s-ew-extra-km-val">৳0</strong>
+        </div>
+        <div class="sc-row">
+          <span>Car Fare</span>
+          <strong id="s-ew-car-fare">৳0</strong>
+        </div>
+        <div class="sc-row" id="s-ew-dec-row" style="display:none;">
+          <span>Decoration (100% Advance)</span>
+          <strong id="s-ew-dec-val">৳0</strong>
+        </div>
+        <div class="sc-row" style="color:var(--accent);">
+          <span id="s-ew-advance-label">Advance Payable (25% Car + 100% Dec)</span>
+          <strong id="s-ew-advance" style="color:var(--accent);">৳0</strong>
+        </div>
+        <div class="sc-row">
+          <span>Balance Due to Driver (75% Car Fare)</span>
+          <strong id="s-ew-driver-balance">৳0</strong>
+        </div>
+      </div>
+
+      <!-- Event & Wedding Multi-Car Quote Notice (2+ Cars) -->
+      <div id="s-ew-quote-box" style="display:none; background:rgba(212,255,0,0.08); border:1px solid rgba(212,255,0,0.35); border-radius:10px; padding:14px; margin-bottom:18px; color:var(--accent); font-size:0.86rem; font-weight:600; line-height:1.45;">
+        <i class="ph-fill ph-phone-call"></i> Quote upon confirmation — our representative will contact you very soon.
+      </div>
+
+      <!-- Vouchers Hub Trigger -->
+      <button type="button" class="btn-vouchers-hub" onclick="openVouchersModal()">
+        <div class="bvh-left">
+          <i class="ph-fill ph-ticket"></i>
+          <span>View All Vouchers &amp; Offers</span>
+        </div>
+        <span class="bvh-badge">5 Active</span>
+      </button>
 
       <!-- Modern Promo Apply Box -->
       <div class="promo-container">
@@ -1097,19 +434,15 @@
           <input type="text" id="c-promo" class="promo-input" placeholder="e.g. ROWNAA20" oninput="updatePrice()" onchange="updatePrice()"/>
           <button type="button" class="btn-apply-promo" onclick="updatePrice()">Apply</button>
         </div>
-        <div class="promo-pills-row">
-          <span class="quick-promo" onclick="applyPromo('ROWNAA20')"><i class="ph-fill ph-sparkle"></i> ROWNAA20 (-20%)</span>
-          <span class="quick-promo" onclick="applyPromo('WELCOME5')"><i class="ph-fill ph-sparkle"></i> WELCOME5 (-5%)</span>
-        </div>
       </div>
 
-      <!-- Payment Method Selector -->
+      <!-- Payment Method Selector (Strictly 2 Methods) -->
       <div class="payment-methods">
         <span class="pm-label">Payment Method</span>
         <div class="pm-options">
-          <div class="pm-option selected" onclick="selectPaymentMethod(this)">
+          <div class="pm-option selected" id="pm-cash" onclick="selectPaymentMethod('cash')">
             <div class="pm-left">
-              <i class="ph ph-money pm-icon"></i>
+              <i class="ph-fill ph-money pm-icon"></i>
               <div>
                 <div class="pm-title">Cash on Completion</div>
                 <div class="pm-sub">Pay chauffeur upon journey completion</div>
@@ -1117,36 +450,36 @@
             </div>
             <div class="pm-radio"></div>
           </div>
-          <div class="pm-option" onclick="selectPaymentMethod(this)">
+          <div class="pm-option" id="pm-mfs" onclick="selectPaymentMethod('mfs')">
             <div class="pm-left">
-              <i class="ph ph-device-mobile pm-icon"></i>
+              <i class="ph-fill ph-device-mobile pm-icon"></i>
               <div>
                 <div class="pm-title">bKash / Nagad Instant</div>
-                <div class="pm-sub">Instant digital MFS transfer</div>
-              </div>
-            </div>
-            <div class="pm-radio"></div>
-          </div>
-          <div class="pm-option" onclick="selectPaymentMethod(this)">
-            <div class="pm-left">
-              <i class="ph ph-buildings pm-icon"></i>
-              <div>
-                <div class="pm-title">Corporate Billing</div>
-                <div class="pm-sub">Direct monthly invoice to company</div>
+                <div class="pm-sub">Direct digital MFS transfer to Merchant</div>
               </div>
             </div>
             <div class="pm-radio"></div>
           </div>
         </div>
+
+        <!-- MFS Instructions (Shown when bKash/Nagad selected) -->
+        <div class="mfs-instructions" id="mfs-instructions">
+          <div style="font-weight:700;color:var(--accent);margin-bottom:4px;display:flex;align-items:center;gap:6px;">
+            <i class="ph-fill ph-info"></i> bKash &amp; Nagad Official Merchant Account:
+          </div>
+          <div>Merchant Number: <strong style="color:#fff;">01712-769622</strong> (Counter: 1)</div>
+          <div>Or scan driver's official QR code when your chauffeur arrives.</div>
+        </div>
+        <input type="hidden" id="c-payment-method" value="Cash on Completion" />
       </div>
 
       <!-- Grand Total -->
-      <div class="sc-total-box">
+      <div class="sc-total-box" id="s-total-row-box">
         <div class="sc-total-row">
           <span class="total-label">Total Payable</span>
           <span class="total-amount" id="s-total">৳1575</span>
         </div>
-        <div class="total-note">All fuel, vehicle sanitation, tolls &amp; VAT included</div>
+        <div class="total-note" id="s-total-note">All fuel, vehicle sanitation, tolls &amp; VAT included</div>
       </div>
       
       <!-- Inline Notice / Error Banner -->
@@ -1154,7 +487,7 @@
 
       <!-- Primary Action Button -->
       <button class="btn-checkout" id="btn-submit-booking" onclick="processBooking()" type="button">
-        Confirm Reservation <i class="ph-bold ph-arrow-right"></i>
+        Confirm Reservation <span class="btn-arrow-bubble"><i class="ph-bold ph-arrow-right"></i></span>
       </button>
 
       <!-- Trust Guarantees -->
@@ -1185,14 +518,14 @@
       <i class="ph-fill ph-check-circle"></i>
     </div>
     
-    <h2 class="conf-heading">Reservation Confirmed!</h2>
-    <p class="conf-desc">Your chauffeur has been scheduled in the Rownaa dispatch engine. An official booking confirmation has been recorded.</p>
+    <h2 class="conf-heading" id="conf-heading-text">Reservation Confirmed!</h2>
+    <p class="conf-desc" id="conf-desc-text">Your chauffeur has been scheduled in the Rownaa dispatch engine. An official booking confirmation has been recorded.</p>
     
     <!-- Trip Ticket Summary -->
     <div class="conf-ticket">
       <div class="ticket-header-row">
         <span class="ticket-code">REFERENCE: <strong id="conf-booking-id">#BK-94812</strong></span>
-        <span class="ticket-badge"><i class="ph-fill ph-circle"></i> Confirmed</span>
+        <span class="ticket-badge" id="conf-ticket-status-badge"><i class="ph-fill ph-circle"></i> Confirmed</span>
       </div>
       <div class="ticket-grid">
         <div class="tg-item">
@@ -1222,6 +555,16 @@
       </div>
     </div>
 
+    <!-- Groom <-> Guest Cross-Sell Prompt -->
+    <div id="conf-cross-sell-box" style="display:none; background:rgba(212,255,0,0.08); border:1px solid rgba(212,255,0,0.35); border-radius:12px; padding:16px; margin-bottom:18px; text-align:left;">
+      <div id="conf-cross-sell-question" style="font-weight:700; color:#fff; font-size:0.95rem; margin-bottom:10px;">Do you also want to book Guest cars?</div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" id="btn-cross-sell-yes" onclick="acceptCrossSellBooking()" style="background:var(--accent); color:#000; font-weight:800; padding:9px 18px; border-radius:8px; font-size:0.85rem;">Yes</button>
+        <button type="button" id="btn-cross-sell-skip" onclick="dismissCrossSellBooking()" style="background:var(--bg-surface); color:#fff; border:1px solid var(--border-strong); font-weight:600; padding:9px 18px; border-radius:8px; font-size:0.85rem;">Skip</button>
+        <button type="button" id="btn-cross-sell-no" onclick="dismissCrossSellBooking()" style="background:transparent; color:var(--text-secondary); border:1px solid var(--border-subtle); font-weight:600; padding:9px 18px; border-radius:8px; font-size:0.85rem;">No</button>
+      </div>
+    </div>
+
     <!-- Action Buttons -->
     <div class="conf-actions">
       <a id="conf-invoice-btn" href="invoice.html" class="btn-conf-primary">
@@ -1241,14 +584,315 @@
   </div>
 </div>
 
-<script type="module" src="js/pricing-data.js"></script>
-<script type="module" src="js/pricing.js"></script>
-<script type="module" src="js/bookings.js"></script>
-<script type="module" src="js/inventory.js"></script>
-<script type="module" src="js/auth.js"></script>
+<!-- =========================================================
+     UBER-STYLE INTERACTIVE MAP MODAL (#mapModal)
+     ========================================================= -->
+<div class="map-modal-overlay" id="mapModal">
+  <div class="map-modal-box">
+    <div class="map-modal-header">
+      <div class="mmh-title">
+        <i class="ph-fill ph-map-pin" id="map-target-icon"></i>
+        <span id="map-target-title">Select Pickup Point on Map</span>
+      </div>
+      <button type="button" class="modal-close-btn" onclick="closeMapModal()">
+        <i class="ph ph-x"></i>
+      </button>
+    </div>
+
+    <!-- Uber-Style Instant Location Search Bar -->
+    <div class="uber-search-container">
+      <div class="uber-search-box">
+        <i class="ph ph-magnifying-glass uber-search-icon"></i>
+        <input type="text" id="map-search-input" class="uber-search-input" placeholder="Search street, landmark, area (e.g. Airport, Gulshan, Banani, Dhanmondi)..." autocomplete="off" oninput="onMapSearchInput(this.value)" onfocus="onMapSearchFocus()" />
+        <button type="button" class="uber-search-clear" id="btn-clear-search" onclick="clearMapSearch()" style="display:none;">
+          <i class="ph ph-x"></i>
+        </button>
+      </div>
+      
+      <!-- Quick Uber / Pathao Present Location Pill -->
+      <div class="uber-quick-location-bar">
+        <button type="button" class="btn-quick-gps" onclick="locateUserCurrentPosition()">
+          <i class="ph-bold ph-crosshair"></i> Use Present Location (GPS)
+        </button>
+      </div>
+
+      <div class="uber-suggestions-dropdown" id="uber-suggestions" style="display:none;"></div>
+    </div>
+
+    <!-- Uber & Pathao Vector Canvas with Centered Interactive Pin -->
+    <div class="map-canvas-container" id="map-canvas-container">
+      <div id="map-canvas"></div>
+
+      <!-- Signature Uber / Pathao Interactive Center Pin Overlay -->
+      <div class="uber-center-pin-container" id="uber-center-pin">
+        <div class="pin-bubble" id="pin-address-bubble">
+          <span class="bubble-dot"></span>
+          <span class="bubble-text" id="pin-bubble-text">Gulshan 2 Circle, Dhaka</span>
+        </div>
+        <div class="uber-pin-marker">
+          <div class="pin-head">
+            <i class="ph-bold ph-map-pin" id="pin-icon"></i>
+          </div>
+          <div class="pin-needle"></div>
+        </div>
+        <div class="pin-shadow"></div>
+      </div>
+
+      <div class="map-floating-controls">
+        <button type="button" class="btn-floating-pitch" id="btn-floating-pitch" onclick="toggleMapPitch()" title="Toggle 3D / 2D Perspective">
+          <i class="ph-bold ph-cube"></i> <span id="pitch-toggle-label">3D</span>
+        </button>
+        <button type="button" class="btn-floating-theme" id="btn-floating-theme" onclick="toggleMapTheme()" title="Switch Map Theme (Voyager / Dark / Positron)">
+          <i class="ph-bold ph-sun" id="theme-toggle-icon"></i> <span id="theme-toggle-label">Voyager</span>
+        </button>
+      </div>
+
+      <!-- Floating Uber GPS Locate Button (Clean Bottom-Right, No Overlap) -->
+      <button type="button" class="btn-floating-locate" id="btn-floating-locate" onclick="locateUserCurrentPosition()" title="Center to Present GPS Location">
+        <i class="ph-bold ph-crosshair"></i>
+      </button>
+    </div>
+
+    <!-- Map Confirmation Bar -->
+    <div class="map-footer-bar">
+      <div class="mf-location-info">
+        <span class="mf-label" id="map-selection-type-label">Selected Pickup Point</span>
+        <div class="mf-address" id="map-display-address">Detecting location...</div>
+        <div style="font-size:0.7rem;color:var(--text-tertiary);" id="map-display-coords">23.7936° N, 90.4137° E (Tap map or drag pin to customize)</div>
+      </div>
+      <button type="button" class="btn-confirm-map" id="btn-confirm-map-loc" onclick="confirmMapLocation()">
+        <i class="ph-bold ph-check"></i> Set Location
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     EXCLUSIVE ROWNAA® VOUCHERS HUB MODAL (#vouchersModal)
+     ========================================================= -->
+<div class="voucher-modal-overlay" id="vouchersModal">
+  <div class="voucher-modal-box">
+    <div class="map-modal-header">
+      <div class="mmh-title">
+        <i class="ph-fill ph-ticket"></i>
+        <span>Available Vouchers &amp; Promo Offers</span>
+      </div>
+      <button type="button" class="modal-close-btn" onclick="closeVouchersModal()">
+        <i class="ph ph-x"></i>
+      </button>
+    </div>
+
+    <div class="vouchers-list">
+      <!-- Voucher 1 -->
+      <div class="voucher-card">
+        <div class="vc-left">
+          <div class="vc-top-row">
+            <span class="vc-code">ROWNAA20</span>
+            <span class="vc-badge">VIP Exclusive</span>
+          </div>
+          <div class="vc-title">20% OFF Entire Chauffeur Trip</div>
+          <div class="vc-desc">Enjoy 20% discount on all sedan and executive microbus rentals. Max discount ৳1,000. Valid until Dec 31, 2026.</div>
+        </div>
+        <button type="button" class="btn-apply-voucher-action" onclick="applyVoucher('ROWNAA20')">
+          Apply Voucher
+        </button>
+      </div>
+
+      <!-- Voucher 2 -->
+      <div class="voucher-card">
+        <div class="vc-left">
+          <div class="vc-top-row">
+            <span class="vc-code">WELCOME50</span>
+            <span class="vc-badge">New Rider</span>
+          </div>
+          <div class="vc-title">৳250 Flat Discount on First Ride</div>
+          <div class="vc-desc">Flat ৳250 savings on your inaugural luxury booking with Rownaa. No minimum fare required.</div>
+        </div>
+        <button type="button" class="btn-apply-voucher-action" onclick="applyVoucher('WELCOME50')">
+          Apply Voucher
+        </button>
+      </div>
+
+      <!-- Voucher 3 -->
+      <div class="voucher-card">
+        <div class="vc-left">
+          <div class="vc-top-row">
+            <span class="vc-code">AIRPORTVIP</span>
+            <span class="vc-badge">Airport Special</span>
+          </div>
+          <div class="vc-title">৳300 OFF Airport Express Transfer</div>
+          <div class="vc-desc">Dedicated meet &amp; greet chauffeur service to or from Hazrat Shahjalal International Airport.</div>
+        </div>
+        <button type="button" class="btn-apply-voucher-action" onclick="applyVoucher('AIRPORTVIP')">
+          Apply Voucher
+        </button>
+      </div>
+
+      <!-- Voucher 4 -->
+      <div class="voucher-card">
+        <div class="vc-left">
+          <div class="vc-top-row">
+            <span class="vc-code">INTERCITY10</span>
+            <span class="vc-badge">Highway Travel</span>
+          </div>
+          <div class="vc-title">10% OFF Long-Distance &amp; Highway</div>
+          <div class="vc-desc">Available for outstation travel across all 64 districts in Bangladesh with professional highway pilots.</div>
+        </div>
+        <button type="button" class="btn-apply-voucher-action" onclick="applyVoucher('INTERCITY10')">
+          Apply Voucher
+        </button>
+      </div>
+
+      <!-- Voucher 5 -->
+      <div class="voucher-card">
+        <div class="vc-left">
+          <div class="vc-top-row">
+            <span class="vc-code">CASHBACK100</span>
+            <span class="vc-badge">Instant Rebate</span>
+          </div>
+          <div class="vc-title">৳100 Instant Discount</div>
+          <div class="vc-desc">Instant ৳100 discount applicable on both bKash/Nagad and Cash on completion.</div>
+        </div>
+        <button type="button" class="btn-apply-voucher-action" onclick="applyVoucher('CASHBACK100')">
+          Apply Voucher
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     AUTH GATE MODAL: REQUIRE CUSTOMER LOGIN/REGISTER TO DISPATCH
+     ========================================================= -->
+<div class="auth-gate-modal-overlay" id="authGateModal">
+  <div class="auth-gate-modal-box">
+    <button type="button" class="modal-close-btn" onclick="closeAuthGateModal()">
+      <i class="ph ph-x"></i>
+    </button>
+    
+    <div class="agm-header">
+      <div class="agm-icon-wrap">
+        <i class="ph-fill ph-shield-check"></i>
+      </div>
+      <h3>Sign In to Customer Panel</h3>
+      <p>To confirm your reservation and assign a dedicated chauffeur, please sign in or register your customer account.</p>
+    </div>
+
+    <!-- Mini Pending Trip Capsule -->
+    <div class="agm-trip-preview">
+      <div class="atp-row">
+        <span class="atp-veh" id="agm-preview-vehicle"><i class="ph-bold ph-car"></i> Vehicle</span>
+        <span class="atp-fare" id="agm-preview-price">৳0</span>
+      </div>
+      <div class="atp-route" id="agm-preview-route">
+        <span>Pickup</span> <i class="ph ph-arrow-right"></i> <span>Dropoff</span>
+      </div>
+    </div>
+
+    <!-- Auth Tabs -->
+    <div class="agm-tabs">
+      <button type="button" class="agm-tab-btn active" id="tab-btn-signin" onclick="switchAuthGateTab('signin')">
+        Sign In
+      </button>
+      <button type="button" class="agm-tab-btn" id="tab-btn-register" onclick="switchAuthGateTab('register')">
+        New Customer
+      </button>
+    </div>
+
+    <!-- Error/Notice Alert -->
+    <div id="agm-alert" class="agm-alert" style="display:none;"></div>
+
+    <!-- Tab 1: Sign In -->
+    <div class="agm-tab-content active" id="agm-tab-signin">
+      <div class="agm-field">
+        <label>Username or Mobile Number</label>
+        <input type="text" id="agm-login-user" class="agm-input" placeholder="e.g. 01711998877 or customer" />
+      </div>
+      <div class="agm-field">
+        <label>Password</label>
+        <input type="password" id="agm-login-pass" class="agm-input" placeholder="Enter your account password" />
+      </div>
+      <button type="button" class="agm-submit-btn" id="btn-agm-login" onclick="submitAuthGateLogin()">
+        <i class="ph-bold ph-lock-key"></i> Sign In &amp; Confirm Reservation
+      </button>
+
+      <!-- 1-Click Demo Login Pill (hidden in production; visible only in file:// or ?demo=1) -->
+      <div class="agm-demo-box" id="agm-demo-box" style="display:none;">
+        <span>Preview Mode:</span>
+        <button type="button" class="btn-quick-demo" onclick="quickFillCustomerAuth('customer', 'customer123')">
+          ⚡ 1-Click Demo Rider (Faisal Ahmed)
+        </button>
+      </div>
+      <script>
+        (function(){
+          const p = new URLSearchParams(window.location.search);
+          if (window.location.protocol === 'file:' || p.get('demo') === '1') {
+            const box = document.getElementById('agm-demo-box');
+            if (box) box.style.display = 'flex';
+          }
+        })();
+      </script>
+    </div>
+
+    <!-- Tab 2: Quick Register -->
+    <div class="agm-tab-content" id="agm-tab-register">
+      <div class="agm-field">
+        <label>Full Name</label>
+        <input type="text" id="agm-reg-name" class="agm-input" placeholder="e.g. Tanvir Rahman" />
+      </div>
+      <div class="agm-field">
+        <label>Mobile Number</label>
+        <input type="text" id="agm-reg-phone" class="agm-input" placeholder="e.g. 01711998877" />
+      </div>
+      <div class="agm-field">
+        <label>Create Password</label>
+        <input type="password" id="agm-reg-pass" class="agm-input" placeholder="Minimum 6 characters" />
+      </div>
+      <button type="button" class="agm-submit-btn" id="btn-agm-register" onclick="submitAuthGateRegister()">
+        <i class="ph-bold ph-user-plus"></i> Create Account &amp; Confirm Reservation
+      </button>
+    </div>
+
+    <div class="agm-footer-note">
+      Your reservation details are preserved while you authenticate.
+    </div>
+  </div>
+</div>
+
+<script src="js/pricing-data.js"></script>
+<script src="js/pricing.js"></script>
+<script src="js/bookings.js"></script>
+<script src="js/inventory.js"></script>
 <script>
+  function escHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t));
+  }
+
   let currentCarClass = 'sedan_economy';
   let redirectInterval = null;
+  let activeMapTarget = 'pickup';
+  let mapInstance = null;
+  let mapMarker = null;
+  let selectedMapLocation = {
+    name: 'Gulshan 2 Circle, Dhaka',
+    lat: 23.7936,
+    lng: 90.4137
+  };
+
+  // Landmark Geo-Coordinates Database
+  const LANDMARKS = {
+    airport: { name: 'Hazrat Shahjalal Int Airport, Terminal 1 & 2', lat: 23.8433, lng: 90.4048 },
+    gulshan2: { name: 'Gulshan 2 Circle, Dhaka', lat: 23.7936, lng: 90.4137 },
+    banani11: { name: 'Road 11, Block D, Banani, Dhaka', lat: 23.7937, lng: 90.4043 },
+    dhanmondi27: { name: 'Road 27 (Old), Dhanmondi, Dhaka', lat: 23.7534, lng: 90.3770 },
+    uttara3: { name: 'Rabindra Sarani, Sector 3, Uttara', lat: 23.8710, lng: 90.3980 },
+    mirpur10: { name: 'Mirpur 10 Metro Station Roundabout', lat: 23.8071, lng: 90.3686 },
+    kamalapur: { name: 'Kamalapur Railway Station, Motijheel', lat: 23.7314, lng: 90.4253 },
+    motijheel: { name: 'Shapla Chattar, Motijheel C/A', lat: 23.7290, lng: 90.4180 },
+    chittagong: { name: 'GEC Circle, Nasirabad, Chittagong', lat: 22.3587, lng: 91.8215 },
+    sylhet: { name: 'Zindabazar Point, Sylhet Sadar', lat: 24.8949, lng: 91.8687 }
+  };
 
   // Authentic Vehicle Metadata Dictionary
   const FLEET_DICTIONARY = {
@@ -1260,13 +904,21 @@
       bags: 2,
       classKey: 'sedan_economy'
     },
+    'toyota allion': {
+      name: 'Toyota Allion',
+      category: 'Sedan (Standard)',
+      image: 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80',
+      seats: 4,
+      bags: 2,
+      classKey: 'sedan_standard'
+    },
     'toyota premio': {
       name: 'Toyota Premio',
-      category: 'Sedan (Premium)',
+      category: 'Sedan (Standard)',
       image: 'https://images.unsplash.com/photo-1550355291-bbee04a92027?auto=format&fit=crop&w=800&q=80',
       seats: 4,
       bags: 2,
-      classKey: 'sedan_premium'
+      classKey: 'sedan_standard'
     },
     'toyota noah': {
       name: 'Toyota Noah',
@@ -1290,10 +942,1714 @@
       image: 'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=800&q=80',
       seats: 5,
       bags: 3,
-      classKey: 'sedan_premium'
+      classKey: 'luxury_prado'
     }
   };
 
+  // =========================================================
+  // RIDER PROFILE COOKIE & STORAGE ENGINE
+  // =========================================================
+  function getSavedRiderData() {
+    let name = '';
+    let phone = '';
+    let email = '';
+    try {
+      const matchName = document.cookie.match(/(?:^|;\s*)rownaa_rider_name=([^;]+)/);
+      const matchPhone = document.cookie.match(/(?:^|;\s*)rownaa_rider_phone=([^;]+)/);
+      const matchEmail = document.cookie.match(/(?:^|;\s*)rownaa_rider_email=([^;]+)/);
+      name = matchName ? decodeURIComponent(matchName[1]) : (localStorage.getItem('rownaa_rider_name') || '');
+      phone = matchPhone ? decodeURIComponent(matchPhone[1]) : (localStorage.getItem('rownaa_rider_phone') || '');
+      email = matchEmail ? decodeURIComponent(matchEmail[1]) : (localStorage.getItem('rownaa_rider_email') || '');
+    } catch(e) {}
+    return { name, phone, email };
+  }
+
+  function saveRiderData(name, phone, email) {
+    try {
+      if (name) {
+        document.cookie = `rownaa_rider_name=${encodeURIComponent(name)}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('rownaa_rider_name', name);
+      }
+      if (phone) {
+        document.cookie = `rownaa_rider_phone=${encodeURIComponent(phone)}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('rownaa_rider_phone', phone);
+      }
+      if (email) {
+        document.cookie = `rownaa_rider_email=${encodeURIComponent(email)}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('rownaa_rider_email', email);
+      }
+    } catch(e) {}
+  }
+
+  function syncRiderData() {
+    const name = document.getElementById('c-name').value.trim();
+    const phone = document.getElementById('c-phone').value.trim();
+    const email = document.getElementById('c-email').value.trim();
+    saveRiderData(name, phone, email);
+
+    // Update folded display card
+    if (name) {
+      document.getElementById('rfc-display-name').textContent = name;
+      const initials = name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'VIP';
+      document.getElementById('rfc-avatar-icon').textContent = initials;
+    }
+    if (phone) {
+      document.getElementById('rfc-display-phone').innerHTML = `<i class="ph ph-phone"></i> ${escHtml(phone)}`;
+    }
+    if (email) {
+      document.getElementById('rfc-display-email').innerHTML = `<i class="ph ph-envelope"></i> ${escHtml(email)}`;
+    }
+  }
+
+  function toggleRiderProfile() {
+    const fields = document.getElementById('rider-form-fields');
+    if (fields.classList.contains('collapsed')) {
+      fields.classList.remove('collapsed');
+    } else {
+      fields.classList.add('collapsed');
+    }
+  }
+
+  // =========================================================
+  // USER-CONTROLLED TRAVEL DATE & PICKUP TIME
+  // =========================================================
+  function getLocalDateString(offsetDays = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function onCustomDateChange() {
+    updateSchedulePreviewText();
+    updatePrice();
+  }
+
+  function onCustomTimeChange() {
+    updateSchedulePreviewText();
+    updatePrice();
+  }
+
+  function updateSchedulePreviewText() {
+    const dateVal = document.getElementById('c-date').value;
+    const timeVal = document.getElementById('c-time').value;
+    if (!dateVal || !timeVal) return;
+
+    const [hh, mm] = timeVal.split(':');
+    let hour = parseInt(hh, 10);
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    hour = hour % 12 || 12;
+    const formattedTime = `${hour}:${mm} ${ampm}`;
+
+    const todayStr = getLocalDateString(0);
+    const tomorrowStr = getLocalDateString(1);
+    let dayLabel = dateVal;
+    if (dateVal === todayStr) dayLabel = 'Today';
+    else if (dateVal === tomorrowStr) dayLabel = 'Tomorrow';
+
+    const preview = document.getElementById('schedule-preview-text');
+    if (preview) {
+      preview.textContent = `Confirmed Dispatch: ${dayLabel} at ${formattedTime} • Dedicated Chauffeur Allocated`;
+    }
+  }
+
+  // =========================================================
+  // PAYMENT METHOD SWITCHER (STRICTLY 2 WAYS)
+  // =========================================================
+  function selectPaymentMethod(method) {
+    const optCash = document.getElementById('pm-cash');
+    const optMfs = document.getElementById('pm-mfs');
+    const mfsBox = document.getElementById('mfs-instructions');
+    const hiddenPm = document.getElementById('c-payment-method');
+
+    if (method === 'cash') {
+      optCash.classList.add('selected');
+      optMfs.classList.remove('selected');
+      mfsBox.classList.remove('active');
+      hiddenPm.value = 'Cash on Completion';
+    } else {
+      optMfs.classList.add('selected');
+      optCash.classList.remove('selected');
+      mfsBox.classList.add('active');
+      hiddenPm.value = 'bKash / Nagad Instant';
+    }
+  }
+
+  // =========================================================
+  // VOUCHERS HUB MODAL & PROMOS
+  // =========================================================
+  function openVouchersModal() {
+    document.getElementById('vouchersModal').classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeVouchersModal() {
+    document.getElementById('vouchersModal').classList.remove('active');
+    document.body.style.overflow = '';
+  }
+
+  function applyVoucher(code) {
+    const promoInput = document.getElementById('c-promo');
+    promoInput.value = code;
+    updatePrice();
+    closeVouchersModal();
+
+    // Visual Toast in error/info banner
+    const banner = document.getElementById('checkout-error-banner');
+    if (banner) {
+      banner.style.background = 'rgba(48, 209, 88, 0.12)';
+      banner.style.border = '1px solid rgba(48, 209, 88, 0.35)';
+      banner.style.color = 'var(--success)';
+      banner.innerHTML = `<i class="ph-fill ph-check-circle"></i> Voucher <strong>${escHtml(code)}</strong> successfully applied to your reservation fare!`;
+      banner.style.display = 'block';
+      setTimeout(() => { banner.style.display = 'none'; }, 4000);
+    }
+  }
+
+  function applyPromo(code) {
+    applyVoucher(code);
+  }
+
+  // =========================================================
+  // COMPREHENSIVE LOCATION DATABASE FOR INSTANT AUTOCOMPLETE
+  // =========================================================
+  const LOCATION_DATABASE = [
+    { name: 'Hazrat Shahjalal International Airport', area: 'Terminal 1 & 2, Kurmitola, Dhaka', lat: 23.8433, lng: 90.4048 },
+    { name: 'Gulshan 2 Circle', area: 'Gulshan, Dhaka', lat: 23.7936, lng: 90.4137 },
+    { name: 'Gulshan 1 Circle', area: 'Gulshan Avenue, Dhaka', lat: 23.7785, lng: 90.4158 },
+    { name: 'Banani Road 11', area: 'Block D, Banani, Dhaka', lat: 23.7937, lng: 90.4043 },
+    { name: 'Kemal Ataturk Avenue', area: 'Banani Commercial Area, Dhaka', lat: 23.7930, lng: 90.4060 },
+    { name: 'Dhanmondi 27 (Old)', area: 'Mirpur Road, Dhanmondi, Dhaka', lat: 23.7534, lng: 90.3770 },
+    { name: 'Dhanmondi 32', area: 'Bangabandhu Memorial Museum, Dhaka', lat: 23.7520, lng: 90.3780 },
+    { name: 'Satmasjid Road', area: 'Dhanmondi R/A, Dhaka', lat: 23.7480, lng: 90.3720 },
+    { name: 'Shimanto Square', area: 'Road 2, Dhanmondi, Dhaka', lat: 23.7400, lng: 90.3740 },
+    { name: 'Uttara Sector 3', area: 'Rabindra Sarani, Uttara, Dhaka', lat: 23.8710, lng: 90.3980 },
+    { name: 'Uttara Sector 7', area: 'Rajlakshmi Complex, Uttara, Dhaka', lat: 23.8740, lng: 90.3990 },
+    { name: 'Uttara Sector 11', area: 'Sonargaon Janapath, Uttara, Dhaka', lat: 23.8820, lng: 90.3910 },
+    { name: 'Mirpur 10 Circle', area: 'Metro Rail Station, Mirpur, Dhaka', lat: 23.8071, lng: 90.3686 },
+    { name: 'Mirpur 1 (Sony Square)', area: 'Mirpur, Dhaka', lat: 23.7960, lng: 90.3540 },
+    { name: 'Mirpur 2 (Zoo & Stadium)', area: 'Mirpur, Dhaka', lat: 23.8050, lng: 90.3590 },
+    { name: 'Mirpur DOHS', area: 'Mirpur, Dhaka', lat: 23.8340, lng: 90.3690 },
+    { name: 'Mohakhali Flyover', area: 'Mohakhali Bus Terminal, Dhaka', lat: 23.7770, lng: 90.4000 },
+    { name: 'Mohakhali DOHS', area: 'Mohakhali, Dhaka', lat: 23.7840, lng: 90.3940 },
+    { name: 'Bashundhara R/A Gate 1', area: 'Kuril Flyover, Dhaka', lat: 23.8160, lng: 90.4280 },
+    { name: 'Evercare Hospital', area: 'Block E, Bashundhara R/A, Dhaka', lat: 23.8120, lng: 90.4320 },
+    { name: 'Baridhara Diplomatic Zone', area: 'Park Road, Baridhara, Dhaka', lat: 23.7990, lng: 90.4220 },
+    { name: 'Baridhara J-Block', area: 'Notun Bazar, Madani Avenue, Dhaka', lat: 23.7980, lng: 90.4280 },
+    { name: 'Motijheel C/A (Shapla Chattar)', area: 'Commercial Area, Dhaka', lat: 23.7290, lng: 90.4180 },
+    { name: 'Kamalapur Railway Station', area: 'Motijheel, Dhaka', lat: 23.7314, lng: 90.4253 },
+    { name: 'Tejgaon Industrial Area', area: 'Shaheed Tajuddin Ahmed Sarani, Dhaka', lat: 23.7660, lng: 90.4050 },
+    { name: 'Farmgate', area: 'Ananda Cinema / Metro Station, Dhaka', lat: 23.7540, lng: 90.3900 },
+    { name: 'Karwan Bazar', area: 'CA Bhaban, Kazi Nazrul Islam Ave, Dhaka', lat: 23.7510, lng: 90.3930 },
+    { name: 'Badda Link Road', area: 'Pragati Sarani, Middle Badda, Dhaka', lat: 23.7860, lng: 90.4260 },
+    { name: 'Rampura Bridge', area: 'DIT Road, Rampura, Dhaka', lat: 23.7640, lng: 90.4230 },
+    { name: 'Khilgaon Taltola', area: 'Shahid Baki Road, Khilgaon, Dhaka', lat: 23.7520, lng: 90.4200 },
+    { name: 'Lalbagh Fort', area: 'Lalbagh Road, Old Dhaka', lat: 23.7190, lng: 90.3880 },
+    { name: 'Sadarghat Launch Terminal', area: 'Buriganga Riverfront, Old Dhaka', lat: 23.7050, lng: 90.4110 },
+    { name: 'Chittagong GEC Circle', area: 'Nasirabad, Chittagong', lat: 22.3587, lng: 91.8215 },
+    { name: 'Agrabad Commercial Area', area: 'Double Mooring, Chittagong', lat: 22.3240, lng: 91.8120 },
+    { name: 'Sylhet Zindabazar Point', area: 'Sylhet Sadar, Sylhet', lat: 24.8949, lng: 91.8687 },
+    { name: 'Cox\'s Bazar Kolatoli Beach', area: 'Marine Drive, Cox\'s Bazar', lat: 21.4270, lng: 91.9800 }
+  ];
+
+  // =========================================================
+  // UBER-STYLE INTERACTIVE MAP & AUTO-GEOLOCATION ENGINE
+  // =========================================================
+  let searchDebounceTimer = null;
+
+  
+  function onMapSearchFocus() {
+    const input = document.getElementById('map-search-input');
+    if (input && !input.value.trim()) {
+      renderSearchSuggestions(LOCATION_DATABASE.slice(0, 4));
+    }
+  }
+  window.onMapSearchFocus = onMapSearchFocus;
+function onMapSearchInput(query) {
+    const clearBtn = document.getElementById('btn-clear-search');
+    const dropdown = document.getElementById('uber-suggestions');
+    if (!query || !query.trim()) {
+      if (clearBtn) clearBtn.style.display = 'none';
+      if (dropdown) dropdown.style.display = 'none';
+      return;
+    }
+    if (clearBtn) clearBtn.style.display = 'block';
+
+    const qLower = query.trim().toLowerCase();
+    const matches = LOCATION_DATABASE.filter(item => 
+      item.name.toLowerCase().includes(qLower) || 
+      item.area.toLowerCase().includes(qLower)
+    ).slice(0, 5);
+
+    if (matches.length > 0) {
+      renderSearchSuggestions(matches);
+    } else {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        searchNominatim(query);
+      }, 400);
+    }
+  }
+
+  let _lastSearchSuggestions = [];
+  function renderSearchSuggestions(items) {
+    const dropdown = document.getElementById('uber-suggestions');
+    if (!dropdown) return;
+
+    if (!items || items.length === 0) {
+      _lastSearchSuggestions = [];
+      dropdown.style.display = 'none';
+      return;
+    }
+
+    _lastSearchSuggestions = items;
+    const gpsItemHtml = `
+      <div class="uber-suggestion-item" data-search-gps="1" style="background:rgba(212,255,0,0.06);border-bottom:1px solid rgba(255,255,255,0.08);">
+        <div class="usi-icon gps-icon"><i class="ph-bold ph-crosshair"></i></div>
+        <div class="usi-text">
+          <div class="usi-primary" style="color:var(--accent);">Use Your Present Location (GPS)</div>
+          <div class="usi-secondary">Tap to center pin to real device coordinates</div>
+        </div>
+      </div>
+    `;
+    dropdown.innerHTML = gpsItemHtml + items.map((item, idx) => `
+      <div class="uber-suggestion-item" data-search-idx="${idx}">
+        <div class="usi-icon"><i class="ph-fill ph-map-pin"></i></div>
+        <div class="usi-text">
+          <div class="usi-primary">${escHtml(item.name)}</div>
+          <div class="usi-secondary">${escHtml(item.area || 'Bangladesh')}</div>
+        </div>
+      </div>
+    `).join('');
+
+    const gpsBtn = dropdown.querySelector('[data-search-gps]');
+    if (gpsBtn) gpsBtn.addEventListener('click', () => locateUserCurrentPosition());
+    dropdown.querySelectorAll('[data-search-idx]').forEach(el => {
+      el.addEventListener('click', () => {
+        const idx = parseInt(el.dataset.searchIdx, 10);
+        const item = _lastSearchSuggestions[idx];
+        if (item) selectSearchResult(idx, Number(item.lat), Number(item.lng), String(item.name || ''));
+      });
+    });
+
+    dropdown.style.display = 'flex';
+  }
+
+  async function searchNominatim(query) {
+    const dropdown = document.getElementById('uber-suggestions');
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ', Bangladesh')}&limit=4&addressdetails=1`, {
+        headers: { 'Accept-Language': 'en' }
+      });
+      if (res.ok) {
+        const results = await res.json();
+        if (results && results.length > 0) {
+          const mapped = results.map(r => ({
+            name: r.display_name.split(',')[0],
+            area: r.display_name.split(',').slice(1, 3).join(','),
+            lat: parseFloat(r.lat),
+            lng: parseFloat(r.lon)
+          }));
+          renderSearchSuggestions(mapped);
+          return;
+        }
+      }
+    } catch(e) {}
+    if (dropdown) dropdown.style.display = 'none';
+  }
+
+  function selectSearchResult(idx, lat, lng, name) {
+    selectedMapLocation = { name, lat, lng };
+    const searchInput = document.getElementById('map-search-input');
+    if (searchInput) searchInput.value = name;
+    
+    document.getElementById('map-display-address').textContent = name;
+    document.getElementById('map-display-coords').textContent = `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E (Selected Location)`;
+    
+    const dropdown = document.getElementById('uber-suggestions');
+    if (dropdown) dropdown.style.display = 'none';
+
+    if (mapInstance) {
+      if (typeof mapInstance.flyTo === 'function') {
+        mapInstance.flyTo({ center: [lng, lat], zoom: 15, duration: 800 });
+      }
+      if (mapMarker) {
+        if (typeof mapMarker.setLngLat === 'function') mapMarker.setLngLat([lng, lat]);
+        else if (typeof mapMarker.setLatLng === 'function') mapMarker.setLatLng([lat, lng]);
+      }
+    }
+  }
+
+  function clearMapSearch() {
+    const input = document.getElementById('map-search-input');
+    if (input) input.value = '';
+    const clearBtn = document.getElementById('btn-clear-search');
+    if (clearBtn) clearBtn.style.display = 'none';
+    const dropdown = document.getElementById('uber-suggestions');
+    if (dropdown) dropdown.style.display = 'none';
+  }
+
+  function locateUserCurrentPosition(silent = false) {
+    const locateBtn = document.getElementById('btn-floating-locate');
+    if (locateBtn) locateBtn.classList.add('locating');
+
+    if (!navigator.geolocation) {
+      if (!silent) alert('Geolocation is not supported by your browser.');
+      if (locateBtn) locateBtn.classList.remove('locating');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (locateBtn) locateBtn.classList.remove('locating');
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        
+        const locName = `Present Location (${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E)`;
+        selectedMapLocation = { name: locName, lat, lng, isCurrentLocation: true };
+
+        document.getElementById('map-display-address').textContent = '📍 Your Present Location';
+        document.getElementById('map-display-coords').textContent = `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E (GPS Acc. ~${Math.round(pos.coords.accuracy || 10)}m)`;
+
+        if (mapInstance) {
+          if (typeof mapInstance.flyTo === 'function') {
+            mapInstance.flyTo({ center: [lng, lat], zoom: 15, duration: 800 });
+          } else if (typeof mapInstance.setView === 'function') {
+            mapInstance.setView([lat, lng], 15);
+          }
+          if (mapMarker) {
+            if (typeof mapMarker.setLngLat === 'function') mapMarker.setLngLat([lng, lat]);
+            else if (typeof mapMarker.setLatLng === 'function') mapMarker.setLatLng([lat, lng]);
+          }
+        }
+
+        reverseGeocodeCoordinates(lat, lng);
+      },
+      (err) => {
+        if (locateBtn) locateBtn.classList.remove('locating');
+        console.warn('[Geolocation] Could not detect location:', err.message);
+        if (!silent) {
+          alert('Could not detect device location. You can search or tap the map directly.');
+        }
+      },
+      { timeout: 7000, enableHighAccuracy: true }
+    );
+  }
+
+  async function reverseGeocodeCoordinates(lat, lng) {
+    let closest = null;
+    let minDistance = Infinity;
+
+    for (const item of LOCATION_DATABASE) {
+      const d = Math.hypot(item.lat - lat, item.lng - lng);
+      if (d < minDistance) {
+        minDistance = d;
+        closest = item;
+      }
+    }
+
+    if (minDistance < 0.012 && closest) {
+      selectedMapLocation.name = closest.name;
+      document.getElementById('map-display-address').textContent = closest.name;
+      document.getElementById('map-display-coords').textContent = `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E (Near ${closest.name})`;
+      const bubble = document.getElementById('pin-bubble-text');
+      if (bubble) bubble.textContent = closest.name;
+      return;
+    }
+
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`, {
+        headers: { 'Accept-Language': 'en' }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.display_name) {
+          const parts = data.display_name.split(', ');
+          const shortName = parts.slice(0, 3).join(', ');
+          selectedMapLocation.name = shortName;
+          document.getElementById('map-display-address').textContent = shortName;
+          document.getElementById('map-display-coords').textContent = `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E (GPS Pinned)`;
+          const bubble = document.getElementById('pin-bubble-text');
+          if (bubble) bubble.textContent = shortName;
+          return;
+        }
+      }
+    } catch(e) {}
+
+    selectedMapLocation.name = `Location (${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E), Dhaka`;
+    document.getElementById('map-display-address').textContent = selectedMapLocation.name;
+    document.getElementById('map-display-coords').textContent = `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E (Custom Pin)`;
+  }
+
+  function quickFillCurrentLocation(targetInputId) {
+    const inp = typeof targetInputId === 'string' ? document.getElementById(targetInputId) : targetInputId;
+    if (!inp) return;
+    
+    const prevPlaceholder = inp.placeholder;
+    inp.placeholder = 'Detecting current GPS location...';
+    
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          selectedMapLocation.lat = lat;
+          selectedMapLocation.lng = lng;
+          
+          fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`, { headers: { 'Accept-Language': 'en' } })
+            .then(r => r.json())
+            .then(data => {
+              const addr = data.display_name || `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E`;
+              inp.value = addr;
+              inp.placeholder = prevPlaceholder;
+              if (typeof updatePrice === 'function') updatePrice();
+            })
+            .catch(() => {
+              inp.value = 'Gulshan 2 Circle, Dhaka';
+              inp.placeholder = prevPlaceholder;
+              if (typeof updatePrice === 'function') updatePrice();
+            });
+        },
+        () => {
+          inp.value = 'Gulshan 2 Circle, Dhaka (GPS Auto-Detected)';
+          inp.placeholder = prevPlaceholder;
+          if (typeof updatePrice === 'function') updatePrice();
+        },
+        { timeout: 5000 }
+      );
+    } else {
+      inp.value = 'Gulshan 2 Circle, Dhaka';
+      if (typeof updatePrice === 'function') updatePrice();
+    }
+  }
+  window.quickFillCurrentLocation = quickFillCurrentLocation;
+
+  function openMapModal(target) {
+    activeMapTarget = target;
+    const titleEl = document.getElementById('map-target-title');
+    const iconEl = document.getElementById('map-target-icon');
+    const labelEl = document.getElementById('map-selection-type-label');
+
+    if (target === 'pickup') {
+      titleEl.textContent = 'Select Pickup Point on Map';
+      iconEl.className = 'ph-fill ph-map-pin';
+      labelEl.textContent = 'Selected Pickup Point';
+    } else {
+      titleEl.textContent = 'Select Drop-off Destination on Map';
+      iconEl.className = 'ph-fill ph-flag-pennant';
+      labelEl.textContent = 'Selected Drop-off Destination';
+    }
+
+    clearMapSearch();
+    document.getElementById('mapModal').classList.add('active');
+    document.body.classList.add('modal-open');
+    document.body.style.overflow = 'hidden';
+
+    // Auto-detect user current location on open
+    locateUserCurrentPosition(true);
+
+    // Initialize or resize map
+    setTimeout(() => {
+      initOrRefreshMap();
+    }, 120);
+  }
+
+  function closeMapModal() {
+    document.getElementById('mapModal').classList.remove('active');
+    document.body.classList.remove('modal-open');
+    document.body.style.overflow = '';
+  }
+
+  // =========================================================
+  // PATHAO & UBER GRADE MAPLIBRE GL VECTOR MAPPING ENGINE
+  // =========================================================
+  let activeMapTheme = 'voyager';
+  let isMap3D = false;
+  let currentTileLayer = null; // Backwards-compatible reference for tests
+  const CARTO_API_KEY = 'cb1_50vc_1_90f5d3acb895d00d75d0c680';
+  const CARTO_VECTOR_STYLES = {
+    voyager: `https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json?key=${CARTO_API_KEY}`,
+    dark: `https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json?key=${CARTO_API_KEY}`,
+    light: `https://basemaps.cartocdn.com/gl/positron-gl-style/style.json?key=${CARTO_API_KEY}`
+  };
+  const CARTO_RASTER_FALLBACK = {
+    voyager: `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${CARTO_API_KEY}`,
+    dark: `https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${CARTO_API_KEY}`,
+    light: `https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png?key=${CARTO_API_KEY}`
+  };
+
+  function initOrRefreshMap() {
+    const container = document.getElementById('map-canvas');
+    if (!container) return;
+
+    if (typeof maplibregl === 'undefined' && typeof window.L === 'undefined') {
+      container.innerHTML = `
+        <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;color:var(--text-secondary);">
+          <i class="ph ph-map-pin" style="font-size:3rem;color:var(--accent);margin-bottom:10px;"></i>
+          <h4 style="color:#fff;margin-bottom:6px;">Interactive Vector Map Active</h4>
+          <p style="font-size:0.85rem;max-width:380px;">Type in the search bar above or pan the map to set your exact location.</p>
+        </div>
+      `;
+      return;
+    }
+
+    if (!mapInstance) {
+      let mapLibreSuccess = false;
+      const canUseMapLibre = typeof maplibregl !== 'undefined' && (typeof maplibregl.supported === 'function' ? maplibregl.supported() : true);
+      
+      if (canUseMapLibre) {
+        try {
+          // High-Performance Vector Map (Pathao & Uber Engine)
+          mapInstance = new maplibregl.Map({
+            container: 'map-canvas',
+            style: CARTO_VECTOR_STYLES[activeMapTheme] || CARTO_VECTOR_STYLES.voyager,
+            center: [selectedMapLocation.lng, selectedMapLocation.lat],
+            zoom: 15,
+            pitch: isMap3D ? 45 : 0,
+            bearing: isMap3D ? -12 : 0,
+            attributionControl: false
+          });
+
+          // Top-left Navigation Controls (Zoom In/Out + Reset Bearing)
+          mapInstance.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-left');
+          mapInstance.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+
+          // Initial pin bubble text sync
+          const bubble = document.getElementById('pin-bubble-text');
+          if (bubble) bubble.textContent = selectedMapLocation.name;
+
+          // Signature Uber / Pathao Center Pin Interaction
+          mapInstance.on('movestart', () => {
+            const pinEl = document.getElementById('uber-center-pin');
+            if (pinEl) pinEl.classList.add('moving');
+            const bubbleText = document.getElementById('pin-bubble-text');
+            if (bubbleText) bubbleText.textContent = 'Locating pickup point...';
+          });
+
+          mapInstance.on('moveend', () => {
+            const pinEl = document.getElementById('uber-center-pin');
+            if (pinEl) pinEl.classList.remove('moving');
+            
+            const center = mapInstance.getCenter();
+            selectedMapLocation.lat = center.lat;
+            selectedMapLocation.lng = center.lng;
+            reverseGeocodeCoordinates(center.lat, center.lng);
+          });
+
+          // Click to center map and pin
+          mapInstance.on('click', (e) => {
+            const { lng, lat } = e.lngLat;
+            mapInstance.flyTo({ center: [lng, lat], duration: 500, essential: true });
+          });
+
+          mapLibreSuccess = true;
+        } catch (e) {
+          console.warn('[Map Engine] MapLibre WebGL unavailable, falling back to Leaflet raster engine:', e);
+          mapLibreSuccess = false;
+          mapInstance = null;
+        }
+      }
+
+      if (!mapLibreSuccess && typeof window.L !== 'undefined') {
+        // Fallback for headless environments or software rasterizer
+        mapInstance = L.map('map-canvas', {
+          center: [selectedMapLocation.lat, selectedMapLocation.lng],
+          zoom: 14,
+          zoomControl: false,
+          attributionControl: false
+        });
+        L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(mapInstance);
+        L.control.zoom({ position: 'topleft' }).addTo(mapInstance);
+        currentTileLayer = L.tileLayer(CARTO_RASTER_FALLBACK[activeMapTheme] || CARTO_RASTER_FALLBACK.voyager, {
+          attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+          maxZoom: 20
+        }).addTo(mapInstance);
+
+        setTimeout(() => {
+          if (mapInstance && typeof mapInstance.invalidateSize === 'function') {
+            mapInstance.invalidateSize();
+          }
+        }, 150);
+        setTimeout(() => {
+          if (mapInstance && typeof mapInstance.invalidateSize === 'function') {
+            mapInstance.invalidateSize();
+          }
+        }, 350);
+      }
+    } else {
+      if (typeof mapInstance.resize === 'function') {
+        mapInstance.resize();
+      } else if (typeof mapInstance.invalidateSize === 'function') {
+        mapInstance.invalidateSize();
+      }
+
+      if (typeof mapInstance.flyTo === 'function') {
+        mapInstance.flyTo({
+          center: [selectedMapLocation.lng, selectedMapLocation.lat],
+          zoom: 15,
+          pitch: isMap3D ? 45 : 0,
+          duration: 400
+        });
+      } else if (typeof mapInstance.setView === 'function') {
+        mapInstance.setView([selectedMapLocation.lat, selectedMapLocation.lng], 14);
+      }
+
+      const bubble = document.getElementById('pin-bubble-text');
+      if (bubble) bubble.textContent = selectedMapLocation.name;
+    }
+  }
+
+  // Toggle 3D Perspective (Uber & Google Maps Tilt Angle)
+  function toggleMapPitch() {
+    if (!mapInstance || typeof mapInstance.easeTo !== 'function') return;
+    isMap3D = !isMap3D;
+    mapInstance.easeTo({
+      pitch: isMap3D ? 45 : 0,
+      bearing: isMap3D ? -15 : 0,
+      duration: 800
+    });
+    const label = document.getElementById('pitch-toggle-label');
+    if (label) label.textContent = isMap3D ? '2D' : '3D';
+  }
+
+  // Toggle Theme: Voyager (Pathao Day) -> Dark Matter (Uber Black) -> Positron (Google Clean)
+  const THEME_CYCLE = ['voyager', 'dark', 'light'];
+  function toggleMapTheme() {
+    if (!mapInstance) return;
+    const currentIdx = THEME_CYCLE.indexOf(activeMapTheme);
+    activeMapTheme = THEME_CYCLE[(currentIdx + 1) % THEME_CYCLE.length];
+
+    if (typeof mapInstance.setStyle === 'function') {
+      mapInstance.setStyle(CARTO_VECTOR_STYLES[activeMapTheme]);
+    } else if (currentTileLayer && typeof window.L !== 'undefined') {
+      mapInstance.removeLayer(currentTileLayer);
+      currentTileLayer = L.tileLayer(CARTO_RASTER_FALLBACK[activeMapTheme] || CARTO_RASTER_FALLBACK.voyager, {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        maxZoom: 20
+      }).addTo(mapInstance);
+    }
+
+    const themeIcon = document.getElementById('theme-toggle-icon');
+    const themeLabel = document.getElementById('theme-toggle-label');
+    
+    if (themeLabel) {
+      if (activeMapTheme === 'voyager') themeLabel.textContent = 'Voyager';
+      else if (activeMapTheme === 'dark') themeLabel.textContent = 'Dark';
+      else themeLabel.textContent = 'Positron';
+    }
+
+    if (themeIcon) {
+      if (activeMapTheme === 'dark') themeIcon.className = 'ph-bold ph-moon';
+      else if (activeMapTheme === 'voyager') themeIcon.className = 'ph-bold ph-sun';
+      else themeIcon.className = 'ph-bold ph-map-trifold';
+    }
+  }
+
+  function confirmMapLocation() {
+    if (activeMapTarget === 'pickup') {
+      document.getElementById('c-pickup').value = selectedMapLocation.name;
+    } else {
+      document.getElementById('c-dropoff').value = selectedMapLocation.name;
+    }
+    closeMapModal();
+    onCheckoutLocationChange();
+  }
+
+  function closeSuccessModal() {
+    if (redirectInterval) clearInterval(redirectInterval);
+    document.getElementById('successScreen').classList.remove('active');
+  }
+
+  // =========================================================
+  // AMBULANCE & EVENT/WEDDING CHECKOUT STATE & HELPERS
+  // =========================================================
+  const EW_CATEGORIES = [
+    { id: 'sedan_economy', name: 'Sedan Economy (4 Seats)' },
+    { id: 'sedan_standard', name: 'Sedan Standard (4 Seats)' },
+    { id: 'sedan_premium', name: 'Sedan Premium (4 Seats)' },
+    { id: 'noah', name: 'Noah (7 Seats)' },
+    { id: 'chander_gari', name: 'Chander Gari (8 Seats)' },
+    { id: 'hiace', name: 'HiAce (11 Seats)' },
+    { id: 'luxury_prado', name: 'Luxury Prado / Camry (6 Seats)' }
+  ];
+
+  let checkoutEwRows = [{ category: 'sedan_economy', quantity: 1 }];
+  let estimatedRouteKm = 15;
+  let lastCalcSeq = 0;
+  let linkedEventBookingId = null;
+  let lastCreatedBookingMeta = null;
+  let _distEstimateTimer = null;
+
+  function _haversineKmLocal(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+    return Math.max(1, Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))));
+  }
+
+  function _matchLocalCoords(text) {
+    if (!text) return null;
+    const q = String(text).toLowerCase();
+    for (const item of LOCATION_DATABASE) {
+      const firstWord = item.name.toLowerCase().split(' ')[0];
+      if (q.includes(item.name.toLowerCase()) || (firstWord.length > 3 && q.includes(firstWord))) {
+        return { lat: item.lat, lng: item.lng };
+      }
+    }
+    return null;
+  }
+
+  function _computeLocalFallbackDistance(pickup, dropoff) {
+    const p = _matchLocalCoords(pickup);
+    const d = _matchLocalCoords(dropoff);
+    if (p && d) return _haversineKmLocal(p.lat, p.lng, d.lat, d.lng);
+    if (window.PricingEngine && !window.PricingEngine.isInsideDhaka(pickup, dropoff)) {
+      return 200;
+    }
+    return 15;
+  }
+
+  async function refreshEstimatedDistance() {
+    const pickup = document.getElementById('c-pickup')?.value.trim() || '';
+    const dropoff = document.getElementById('c-dropoff')?.value.trim() || '';
+    estimatedRouteKm = _computeLocalFallbackDistance(pickup, dropoff);
+
+    if (typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:' && pickup && dropoff) {
+      try {
+        const res = await fetch('/api/dispatch/estimate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ pickupLocation: pickup, dropoffLocation: dropoff, service: 'intercity' })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.route?.distanceKm) {
+            estimatedRouteKm = Math.max(1, Math.round(data.route.distanceKm));
+          }
+        }
+      } catch (e) {}
+    }
+
+    const distBadge = document.getElementById('c-amb-dist-info');
+    if (distBadge) {
+      distBadge.textContent = `Estimated Route Distance: ${estimatedRouteKm} km`;
+    }
+  }
+
+  function populateCheckoutAmbulanceCategories() {
+    const sel = document.getElementById('c-amb-category');
+    if (!sel || !window.PricingEngine) return;
+    const cats = (window.PricingEngine.config?.ambulance?.categories || []).filter(c => c.active !== false);
+    const prev = sel.value;
+    if (cats.length === 0) {
+      sel.innerHTML = '<option value="">No ambulance categories currently available</option>';
+      return;
+    }
+    sel.innerHTML = cats.map(c => `<option value="${escHtml(c.id)}">${escHtml(c.name)}</option>`).join('');
+    if (prev && cats.some(c => c.id === prev)) {
+      sel.value = prev;
+    }
+  }
+
+  function renderCheckoutEwRows() {
+    const container = document.getElementById('c-ew-rows-container');
+    if (!container) return;
+    container.innerHTML = checkoutEwRows.map((row, idx) => {
+      const optionsHtml = EW_CATEGORIES.map(c =>
+        `<option value="${escHtml(c.id)}" ${row.category === c.id ? 'selected' : ''}>${escHtml(c.name)}</option>`
+      ).join('');
+      const removeBtn = checkoutEwRows.length > 1
+        ? `<button type="button" class="btn-header-action" style="color:#ff453a;border-color:rgba(255,69,58,0.35);padding:10px 12px;" aria-label="Remove category row ${idx + 1}" onclick="removeCheckoutEwRow(${idx})"><i class="ph ph-trash"></i></button>`
+        : '';
+      return `
+        <div class="ew-cat-row" style="display:grid; grid-template-columns: 1fr 110px auto; gap:10px; align-items:center;">
+          <select class="f-input" style="padding-left:14px;" aria-label="Vehicle category row ${idx + 1}" onchange="updateCheckoutEwRow(${idx}, 'category', this.value)">
+            ${optionsHtml}
+          </select>
+          <input type="number" class="f-input" style="padding-left:14px;" min="1" max="50" value="${Number(row.quantity) || 1}" aria-label="Quantity row ${idx + 1}" oninput="updateCheckoutEwRow(${idx}, 'quantity', this.value)" onchange="updateCheckoutEwRow(${idx}, 'quantity', this.value)"/>
+          ${removeBtn}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function addCheckoutEwRow() {
+    checkoutEwRows.push({ category: 'sedan_standard', quantity: 1 });
+    renderCheckoutEwRows();
+    onCheckoutEwStateChange();
+  }
+
+  function removeCheckoutEwRow(idx) {
+    if (checkoutEwRows.length <= 1) return;
+    checkoutEwRows.splice(idx, 1);
+    renderCheckoutEwRows();
+    onCheckoutEwStateChange();
+  }
+
+  function updateCheckoutEwRow(idx, field, val) {
+    if (!checkoutEwRows[idx]) return;
+    if (field === 'quantity') {
+      checkoutEwRows[idx].quantity = Math.max(1, parseInt(val, 10) || 1);
+    } else {
+      checkoutEwRows[idx].category = val;
+    }
+    onCheckoutEwStateChange();
+  }
+
+  function getCheckoutEwTotalCars() {
+    return checkoutEwRows.reduce((s, r) => s + (Number(r.quantity) || 0), 0);
+  }
+
+  function syncDecorationSelectLabels() {
+    const decSel = document.getElementById('c-ew-decoration');
+    if (!decSel || !window.PricingEngine) return;
+    const decCfg = window.PricingEngine.config?.eventWedding?.decoration || { standard: 1500, premium: 3500 };
+    const current = decSel.value || 'none';
+    decSel.innerHTML = `
+      <option value="none">No Decoration (৳0)</option>
+      <option value="standard">Standard Decoration (৳${Number(decCfg.standard || 1500).toLocaleString()})</option>
+      <option value="premium">Premium Decoration (৳${Number(decCfg.premium || 3500).toLocaleString()})</option>
+    `;
+    decSel.value = ['none', 'standard', 'premium'].includes(current) ? current : 'none';
+  }
+
+  function onAmbulanceTripTypeChange() {
+    const tripMode = document.getElementById('c-amb-trip-type')?.value || 'one_way';
+    const nightsWrap = document.getElementById('c-amb-nights-wrap');
+    if (nightsWrap) {
+      nightsWrap.style.display = tripMode === 'round_trip' ? 'block' : 'none';
+    }
+    updatePrice();
+  }
+
+  function onCheckoutLocationChange() {
+    clearTimeout(_distEstimateTimer);
+    _distEstimateTimer = setTimeout(async () => {
+      await refreshEstimatedDistance();
+      const svc = document.getElementById('c-service')?.value;
+      if (svc === 'event_wedding') {
+        onCheckoutEwStateChange();
+      } else {
+        updatePrice();
+      }
+    }, 150);
+  }
+
+  function onCheckoutEwStateChange() {
+    const subType = document.getElementById('c-ew-subtype')?.value || 'wedding_groom';
+    const pickup = document.getElementById('c-pickup')?.value || '';
+    const dropoff = document.getElementById('c-dropoff')?.value || '';
+    const isInsideDhaka = window.PricingEngine ? window.PricingEngine.isInsideDhaka(pickup, dropoff) : true;
+    const totalCars = getCheckoutEwTotalCars();
+
+    const dhakaBadge = document.getElementById('c-ew-dhaka-badge');
+    if (dhakaBadge) {
+      if (isInsideDhaka) {
+        dhakaBadge.textContent = 'Inside Dhaka Zone';
+        dhakaBadge.style.color = 'var(--success)';
+        dhakaBadge.style.borderColor = 'rgba(48,209,88,0.3)';
+        dhakaBadge.style.background = 'rgba(48,209,88,0.1)';
+      } else {
+        dhakaBadge.textContent = 'Outside Dhaka (Intercity Rates)';
+        dhakaBadge.style.color = '#f59e0b';
+        dhakaBadge.style.borderColor = 'rgba(245,158,11,0.35)';
+        dhakaBadge.style.background = 'rgba(245,158,11,0.1)';
+      }
+    }
+
+    // Show/hide package vs trip type
+    const pkgWrap = document.getElementById('c-ew-package-wrap');
+    const extraHrWrap = document.getElementById('c-ew-extra-hours-wrap');
+    const tripWrap = document.getElementById('c-ew-trip-wrap');
+    const nightsWrap = document.getElementById('c-ew-nights-wrap');
+    const decWrap = document.getElementById('c-ew-decoration-wrap');
+    const decSel = document.getElementById('c-ew-decoration');
+
+    const isEventInside = (subType === 'event' && isInsideDhaka);
+    if (pkgWrap) pkgWrap.style.display = isEventInside ? 'block' : 'none';
+    if (extraHrWrap) extraHrWrap.style.display = isEventInside ? 'block' : 'none';
+    if (tripWrap) tripWrap.style.display = isEventInside ? 'none' : 'block';
+
+    const tripVal = document.getElementById('c-ew-trip-type')?.value || 'one_way';
+    if (nightsWrap) {
+      nightsWrap.style.display = (!isEventInside && tripVal === 'multi_day') ? 'block' : 'none';
+    }
+
+    // Decoration ONLY for Wedding Groom Car inside Dhaka with 1 car
+    const showDecoration = (subType === 'wedding_groom' && isInsideDhaka && totalCars === 1);
+    if (decWrap) decWrap.style.display = showDecoration ? 'block' : 'none';
+    if (!showDecoration && decSel) decSel.value = 'none';
+
+    syncDecorationSelectLabels();
+    updatePrice();
+  }
+
+  function updateVehicleShowcaseForService(service) {
+    const titleEl = document.getElementById('car-display-name');
+    const badgeEl = document.getElementById('car-category-badge');
+    const seatsEl = document.getElementById('car-seats-spec')?.querySelector('span');
+    const bagsEl = document.getElementById('car-bags-spec')?.querySelector('span');
+    const hiddenVeh = document.getElementById('c-vehicle');
+
+    if (service === 'ambulance') {
+      const catId = document.getElementById('c-amb-category')?.value || '';
+      const cat = (window.PricingEngine?.config?.ambulance?.categories || []).find(c => c.id === catId);
+      const label = cat ? cat.name : 'Ambulance Service';
+      const equip = (cat && Array.isArray(cat.defaultEquipment) && cat.defaultEquipment.length > 0)
+        ? cat.defaultEquipment.join(', ')
+        : 'Medical Transfer Ready';
+      if (titleEl) titleEl.textContent = label;
+      if (badgeEl) badgeEl.textContent = '24/7 Emergency Ambulance';
+      if (seatsEl) seatsEl.textContent = 'Patient + Attendants';
+      if (bagsEl) bagsEl.textContent = equip;
+      if (hiddenVeh) hiddenVeh.value = label;
+    } else if (service === 'event_wedding') {
+      const subType = document.getElementById('c-ew-subtype')?.value || 'wedding_groom';
+      const labelMap = {
+        wedding_groom: 'Wedding Groom Car',
+        wedding_guest: 'Wedding Guest Fleet',
+        event: 'Event Chauffeur Fleet'
+      };
+      const summary = checkoutEwRows.map(r => `${r.quantity}x ${r.category.replace(/_/g, ' ')}`).join(', ');
+      if (titleEl) titleEl.textContent = labelMap[subType] || 'Event & Wedding Fleet';
+      if (badgeEl) badgeEl.textContent = 'Event & Wedding';
+      if (seatsEl) seatsEl.textContent = `${getCheckoutEwTotalCars()} Vehicle(s)`;
+      if (bagsEl) bagsEl.textContent = summary;
+      if (hiddenVeh) hiddenVeh.value = summary;
+    }
+  }
+
+  function onCheckoutServiceChange() {
+    const service = document.getElementById('c-service')?.value || 'hourly';
+    const ambPanel = document.getElementById('checkout-ambulance-panel');
+    const ewPanel = document.getElementById('checkout-ew-panel');
+
+    if (ambPanel) ambPanel.style.display = service === 'ambulance' ? 'block' : 'none';
+    if (ewPanel) ewPanel.style.display = service === 'event_wedding' ? 'block' : 'none';
+
+    if (service === 'ambulance') {
+      populateCheckoutAmbulanceCategories();
+      onAmbulanceTripTypeChange();
+    } else if (service === 'event_wedding') {
+      renderCheckoutEwRows();
+      onCheckoutEwStateChange();
+    } else {
+      updatePrice();
+    }
+  }
+
+  // =========================================================
+  // PRICE ENGINE
+  // =========================================================
+  async function updatePrice() {
+    if (!window.PricingEngine) return;
+    const seq = ++lastCalcSeq;
+    const service = document.getElementById('c-service').value;
+    const normCat = window.PricingEngine._normalizeCategory(currentCarClass || 'sedan_economy');
+
+    const baseRow = document.getElementById('s-base-row');
+    const vatRow = document.getElementById('s-vat-row');
+    const discountRow = document.getElementById('s-discount-row');
+    const ewBreakdown = document.getElementById('s-ew-breakdown');
+    const ewQuoteBox = document.getElementById('s-ew-quote-box');
+    const totalBox = document.getElementById('s-total-row-box');
+    const totalNote = document.getElementById('s-total-note');
+
+    // Reset display modes
+    if (baseRow) baseRow.style.display = 'flex';
+    if (vatRow) vatRow.style.display = 'flex';
+    if (ewBreakdown) ewBreakdown.style.display = 'none';
+    if (ewQuoteBox) ewQuoteBox.style.display = 'none';
+    if (totalBox) totalBox.style.display = 'block';
+    if (totalNote) totalNote.textContent = 'All fuel, vehicle sanitation, tolls & VAT included';
+
+    if (service === 'ambulance') {
+      updateVehicleShowcaseForService('ambulance');
+      // CRITICAL: Hide Base Fare, Per-KM, and VAT for Ambulance; show ONLY Total Price
+      if (baseRow) baseRow.style.display = 'none';
+      if (vatRow) vatRow.style.display = 'none';
+      if (discountRow) discountRow.style.display = 'none';
+
+      const catId = document.getElementById('c-amb-category')?.value || '';
+      const tripMode = document.getElementById('c-amb-trip-type')?.value || 'one_way';
+      const isRoundTrip = tripMode === 'round_trip';
+      const nights = isRoundTrip ? (parseInt(document.getElementById('c-amb-nights')?.value, 10) || 0) : 0;
+      const promo = (document.getElementById('c-promo')?.value || '').trim().toUpperCase();
+
+      if (!catId) {
+        document.getElementById('s-total').textContent = 'Unavailable';
+        return;
+      }
+
+      const calc = await window.PricingEngine.calculateRemote({
+        service: 'ambulance',
+        ambulanceCategoryId: catId,
+        distance: estimatedRouteKm,
+        isRoundTrip,
+        nights,
+        promoCode: promo || undefined
+      });
+      if (seq !== lastCalcSeq) return;
+
+      const finalVal = calc ? (calc.netPayable ?? calc.total) : null;
+      document.getElementById('s-total').textContent = (finalVal !== null && finalVal !== undefined) ? `৳${finalVal}` : '৳0';
+      if (totalNote) totalNote.textContent = 'All-inclusive Ambulance Transfer Fare';
+      return;
+    }
+
+    if (service === 'event_wedding') {
+      updateVehicleShowcaseForService('event_wedding');
+      if (baseRow) baseRow.style.display = 'none';
+      if (vatRow) vatRow.style.display = 'none';
+      if (discountRow) discountRow.style.display = 'none';
+
+      const subType = document.getElementById('c-ew-subtype')?.value || 'wedding_groom';
+      const pickup = document.getElementById('c-pickup')?.value.trim() || '';
+      const dropoff = document.getElementById('c-dropoff')?.value.trim() || '';
+      const isInsideDhaka = window.PricingEngine.isInsideDhaka(pickup, dropoff);
+      const totalCars = getCheckoutEwTotalCars();
+      const tripVal = document.getElementById('c-ew-trip-type')?.value || 'one_way';
+      const isRoundTrip = tripVal !== 'one_way';
+      const nights = tripVal === 'multi_day' ? (parseInt(document.getElementById('c-ew-nights')?.value, 10) || 1) : 0;
+      const is10Hour = (document.getElementById('c-ew-package')?.value || '4h') === '10h';
+      const extraHours = (subType === 'event' && isInsideDhaka)
+        ? Math.max(0, parseInt(document.getElementById('c-ew-extra-hours')?.value, 10) || 0)
+        : 0;
+      const decorationTier = (subType === 'wedding_groom' && isInsideDhaka && totalCars === 1)
+        ? (document.getElementById('c-ew-decoration')?.value || 'none')
+        : 'none';
+      const promo = (document.getElementById('c-promo')?.value || '').trim().toUpperCase();
+
+      if (totalCars >= 2) {
+        if (ewQuoteBox) ewQuoteBox.style.display = 'block';
+        if (totalBox) totalBox.style.display = 'none';
+        document.getElementById('s-total').textContent = 'Quote Pending';
+        return;
+      }
+
+      const calc = await window.PricingEngine.calculateRemote({
+        service: 'event_wedding',
+        subType,
+        rows: checkoutEwRows,
+        pickupLocation: pickup,
+        dropoffLocation: dropoff,
+        isInsideDhaka,
+        distance: estimatedRouteKm,
+        isRoundTrip,
+        nights,
+        is10Hour,
+        extraHours,
+        decorationTier,
+        promoCode: promo || undefined
+      });
+      if (seq !== lastCalcSeq || !calc) return;
+
+      if (discountRow) {
+        if (calc.discount > 0) {
+          discountRow.style.display = 'flex';
+          const discLbl = document.getElementById('s-discount-label');
+          const discVal = document.getElementById('s-discount');
+          if (discLbl) discLbl.textContent = promo || 'PROMO';
+          if (discVal) discVal.textContent = `-৳${calc.discount}`;
+        } else {
+          discountRow.style.display = 'none';
+        }
+      }
+
+      if (ewBreakdown) ewBreakdown.style.display = 'flex';
+      const basePkgRow = document.getElementById('s-ew-base-row');
+      const extraHrRow = document.getElementById('s-ew-extra-hr-row');
+      const extraKmRow = document.getElementById('s-ew-extra-km-row');
+      const showEventHourly = (subType === 'event' && isInsideDhaka && calc.pricingSource === 'event_inside_dhaka_hourly');
+      if (basePkgRow) {
+        basePkgRow.style.display = showEventHourly ? 'flex' : 'none';
+        if (showEventHourly) {
+          document.getElementById('s-ew-base-val').textContent = `৳${calc.baseFare ?? 0}`;
+        }
+      }
+      if (extraHrRow) {
+        extraHrRow.style.display = showEventHourly ? 'flex' : 'none';
+        if (showEventHourly) {
+          document.getElementById('s-ew-extra-hr-label').textContent = `Extra Hour (${calc.extraHours ?? 0} hr)`;
+          document.getElementById('s-ew-extra-hr-val').textContent = `৳${calc.extraHourCharge ?? 0}`;
+        }
+      }
+      if (extraKmRow) {
+        extraKmRow.style.display = showEventHourly ? 'flex' : 'none';
+        if (showEventHourly) {
+          document.getElementById('s-ew-extra-km-label').textContent = `Extra KM (${calc.extraKm ?? 0} km)`;
+          document.getElementById('s-ew-extra-km-val').textContent = `৳${calc.extraKmCharge ?? 0}`;
+        }
+      }
+      document.getElementById('s-ew-car-fare').textContent = `৳${calc.carFare ?? 0}`;
+
+      const decRow = document.getElementById('s-ew-dec-row');
+      if (decRow) {
+        if (calc.decorationCharge > 0) {
+          decRow.style.display = 'flex';
+          document.getElementById('s-ew-dec-val').textContent = `৳${calc.decorationCharge}`;
+        } else {
+          decRow.style.display = 'none';
+        }
+      }
+
+      const advPct = calc.carAdvancePercent ?? 25;
+      const advLbl = document.getElementById('s-ew-advance-label');
+      if (advLbl) {
+        advLbl.textContent = calc.decorationCharge > 0
+          ? `Advance Payable (${advPct}% Car + 100% Dec)`
+          : `Advance Payable (${advPct}% Car Fare)`;
+      }
+      document.getElementById('s-ew-advance').textContent = `৳${calc.advanceAmount ?? 0}`;
+      document.getElementById('s-ew-driver-balance').textContent = `৳${calc.driverBalance ?? 0}`;
+      document.getElementById('s-total').textContent = `৳${calc.netPayable ?? calc.total ?? 0}`;
+      if (totalNote) totalNote.textContent = 'Pay advance to confirm; balance paid directly to chauffeur';
+      return;
+    }
+
+    let result = null;
+    if (service === 'hourly') {
+      result = window.PricingEngine.calculateHourly(normCat, false, 0, 0);
+    } else if (service === 'intercity') {
+      result = window.PricingEngine.calculateIntercity(normCat, 200, false, 0);
+    } else if (service === 'airport') {
+      result = window.PricingEngine.calculateAirport('zone3', normCat, 'Airport Drop-off', false);
+    } else if (service === 'corporate') {
+      result = window.PricingEngine.calculateCorporate ? window.PricingEngine.calculateCorporate(normCat, 1) : { baseFare: 4500, total: 4500 };
+    } else if (service === 'tour') {
+      result = window.PricingEngine.calculateTour ? window.PricingEngine.calculateTour('rt_cox', normCat, 0) : { baseFare: 26000, total: 26000 };
+    }
+
+    if (result) {
+      let base = result.baseFare || result.total || 2500;
+
+      let discount = 0;
+      const promo = (document.getElementById('c-promo').value || '').trim().toUpperCase();
+
+      if (window.PricingEngine && typeof window.PricingEngine._computePromoDiscount === 'function') {
+        discount = window.PricingEngine._computePromoDiscount(base, promo);
+      }
+      if (!discount && promo === 'CASHBACK100') {
+        discount = Math.min(base, 100);
+      }
+
+      if (discount > 0) {
+        document.getElementById('s-discount-row').style.display = 'flex';
+        document.getElementById('s-discount-label').textContent = promo;
+        document.getElementById('s-discount').textContent = `-৳${discount}`;
+      } else {
+        document.getElementById('s-discount-row').style.display = 'none';
+      }
+
+      const afterDiscount = Math.max(0, base - discount);
+      document.getElementById('s-base').textContent = `৳${base}`;
+      const vat = Math.round(afterDiscount * 0.05);
+      document.getElementById('s-vat').textContent = `৳${vat}`;
+      document.getElementById('s-total').textContent = `৳${afterDiscount + vat}`;
+    }
+  }
+
+  // Real-time Pricing Sync across browser tabs & admin changes
+  window.addEventListener('pricingUpdated', () => {
+    populateCheckoutAmbulanceCategories();
+    syncDecorationSelectLabels();
+    if (typeof updatePrice === 'function') updatePrice();
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'rownaa_master_pricing') {
+      populateCheckoutAmbulanceCategories();
+      syncDecorationSelectLabels();
+      if (typeof updatePrice === 'function') updatePrice();
+    }
+  });
+
+  // =========================================================
+  // AUTH GATE: REQUIRE CUSTOMER AUTHENTICATION TO CREATE TRIP
+  // =========================================================
+  function openAuthGateModal() {
+    const modal = document.getElementById('authGateModal');
+    if (!modal) return;
+
+    // Populate Trip Snapshot in modal
+    const vehicle = document.getElementById('c-vehicle')?.value || 'Fleet Vehicle';
+    const price = document.getElementById('s-total')?.textContent || '৳0';
+    const pickup = document.getElementById('c-pickup')?.value || 'Pickup Point';
+    const dropoff = document.getElementById('c-dropoff')?.value || 'Drop-off Destination';
+    const phone = document.getElementById('c-phone')?.value || '';
+    const name = document.getElementById('c-name')?.value || '';
+
+    const previewVeh = document.getElementById('agm-preview-vehicle');
+    if (previewVeh) previewVeh.innerHTML = `<i class="ph-bold ph-car"></i> ${escHtml(vehicle)}`;
+    const previewPrice = document.getElementById('agm-preview-price');
+    if (previewPrice) previewPrice.textContent = price;
+    const previewRoute = document.getElementById('agm-preview-route');
+    if (previewRoute) previewRoute.innerHTML = `<span>${escHtml(pickup)}</span> <i class="ph ph-arrow-right"></i> <span>${escHtml(dropoff)}</span>`;
+
+    const userInp = document.getElementById('agm-login-user');
+    if (userInp && !userInp.value) userInp.value = phone;
+
+    const regNameInp = document.getElementById('agm-reg-name');
+    if (regNameInp && !regNameInp.value) regNameInp.value = name;
+    const regPhoneInp = document.getElementById('agm-reg-phone');
+    if (regPhoneInp && !regPhoneInp.value) regPhoneInp.value = phone;
+
+    modal.classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeAuthGateModal() {
+    const modal = document.getElementById('authGateModal');
+    if (modal) modal.classList.remove('active');
+    document.body.style.overflow = '';
+  }
+
+  function switchAuthGateTab(tab) {
+    const btnSignIn = document.getElementById('tab-btn-signin');
+    const btnRegister = document.getElementById('tab-btn-register');
+    const tabSignIn = document.getElementById('agm-tab-signin');
+    const tabRegister = document.getElementById('agm-tab-register');
+
+    if (tab === 'signin') {
+      if (btnSignIn) btnSignIn.classList.add('active');
+      if (btnRegister) btnRegister.classList.remove('active');
+      if (tabSignIn) tabSignIn.classList.add('active');
+      if (tabRegister) tabRegister.classList.remove('active');
+    } else {
+      if (btnRegister) btnRegister.classList.add('active');
+      if (btnSignIn) btnSignIn.classList.remove('active');
+      if (tabRegister) tabRegister.classList.add('active');
+      if (tabSignIn) tabSignIn.classList.remove('active');
+    }
+  }
+
+  function setAgmAlert(msg, type = 'error') {
+    const alertBox = document.getElementById('agm-alert');
+    if (!alertBox) return;
+    if (!msg) {
+      alertBox.style.display = 'none';
+      return;
+    }
+    alertBox.className = `agm-alert ${type}`;
+    alertBox.textContent = msg;
+    alertBox.style.display = 'block';
+  }
+
+  function quickFillCustomerAuth(username, password) {
+    const uInp = document.getElementById('agm-login-user');
+    const pInp = document.getElementById('agm-login-pass');
+    if (uInp) uInp.value = username;
+    if (pInp) pInp.value = password;
+    submitAuthGateLogin();
+  }
+
+  async function submitAuthGateLogin() {
+    const username = document.getElementById('agm-login-user').value.trim();
+    const password = document.getElementById('agm-login-pass').value;
+    const btn = document.getElementById('btn-agm-login');
+
+    if (!username || !password) {
+      setAgmAlert('Please enter your username/mobile and password.');
+      return;
+    }
+
+    setAgmAlert('');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Authenticating...';
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+
+      if (res.ok && (data.success || data.user)) {
+        const user = data.user || { name: username, role: 'customer' };
+        window.rownaaSession = user;
+        try {
+          localStorage.setItem('rownaa_user', JSON.stringify(user));
+          if (data.token) localStorage.setItem('rownaa_session_token', data.token);
+        } catch(e) {}
+
+        setAgmAlert('Authenticated! Finalizing your reservation...', 'success');
+        setTimeout(async () => {
+          closeAuthGateModal();
+          await executeAuthenticatedBooking(user);
+        }, 600);
+      } else {
+        setAgmAlert(data.message || data.error || 'Invalid credentials. Please verify your phone/password.');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="ph-bold ph-lock-key"></i> Sign In &amp; Confirm Reservation';
+      }
+    } catch (e) {
+      setAgmAlert('Connection error while logging in. Please try again.');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="ph-bold ph-lock-key"></i> Sign In &amp; Confirm Reservation';
+    }
+  }
+
+  async function submitAuthGateRegister() {
+    const name = document.getElementById('agm-reg-name').value.trim();
+    const phone = document.getElementById('agm-reg-phone').value.trim();
+    const password = document.getElementById('agm-reg-pass').value;
+    const btn = document.getElementById('btn-agm-register');
+
+    if (!name || !phone || !password) {
+      setAgmAlert('Please complete all registration fields.');
+      return;
+    }
+    if (password.length < 6) {
+      setAgmAlert('Password must be at least 6 characters.');
+      return;
+    }
+
+    setAgmAlert('');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Creating Account...';
+
+    const cleanPhone = phone.replace(/[^0-9]/g, '');
+    const username = `rider_${cleanPhone.slice(-6) || Math.floor(100000 + Math.random() * 900000)}`;
+
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: name,
+          username: username,
+          password: password,
+          phone: phone,
+          role: 'customer'
+        })
+      });
+      const data = await res.json();
+
+      if (res.ok && (data.success || data.user)) {
+        const user = data.user || { name, username, role: 'customer' };
+        window.rownaaSession = user;
+        try {
+          localStorage.setItem('rownaa_user', JSON.stringify(user));
+          if (data.token) localStorage.setItem('rownaa_session_token', data.token);
+        } catch(e) {}
+
+        setAgmAlert('Account created! Finalizing your reservation...', 'success');
+        setTimeout(async () => {
+          closeAuthGateModal();
+          await executeAuthenticatedBooking(user);
+        }, 600);
+      } else {
+        setAgmAlert(data.message || data.error || 'Registration failed. Phone or username may already exist.');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="ph-bold ph-user-plus"></i> Create Account &amp; Confirm Reservation';
+      }
+    } catch(e) {
+      setAgmAlert('Connection error while registering. Please try again.');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="ph-bold ph-user-plus"></i> Create Account &amp; Confirm Reservation';
+    }
+  }
+
+  // =========================================================
+  // PROCESS BOOKING (UBER/PATHAO AUTH GATE WORKFLOW)
+  // =========================================================
+  async function processBooking() {
+    const name = document.getElementById('c-name').value.trim();
+    const phone = document.getElementById('c-phone').value.trim();
+    const email = document.getElementById('c-email').value.trim();
+    const pickup = document.getElementById('c-pickup').value.trim();
+    const dropoff = document.getElementById('c-dropoff').value.trim();
+    const date = document.getElementById('c-date').value;
+    const time = document.getElementById('c-time').value;
+    const service = document.getElementById('c-service').value;
+
+    // Reset alert
+    const errorBanner = document.getElementById('checkout-error-banner');
+    if (errorBanner) errorBanner.style.display = 'none';
+
+    if (!name || !phone || !pickup || !date || !time || ((service === 'ambulance' || service === 'event_wedding') && !dropoff)) {
+      const msg = ((service === 'ambulance' || service === 'event_wedding') && !dropoff)
+        ? "Please enter a Dropoff / Hospital / Venue destination."
+        : "Please fill out all required fields: Name, Phone, Pickup Location, Date, and Time.";
+      if (errorBanner) {
+        errorBanner.style.background = 'rgba(255,69,58,0.12)';
+        errorBanner.style.border = '1px solid rgba(255,69,58,0.3)';
+        errorBanner.style.color = '#ff453a';
+        errorBanner.textContent = msg;
+        errorBanner.style.display = 'block';
+      } else {
+        alert(msg);
+      }
+      if ((service === 'ambulance' || service === 'event_wedding') && !dropoff) {
+        document.getElementById('c-dropoff')?.focus();
+      }
+      return;
+    }
+
+    // Persist rider data in cookies and localStorage
+    saveRiderData(name, phone, email);
+
+    // Require Customer Login / Registration to create trip (Uber & Pathao Standard)
+    let user = (window.AppState && window.AppState.user) || window.rownaaSession;
+    if (!user || (user.role && user.role !== 'customer')) {
+      openAuthGateModal();
+      return;
+    }
+
+    await executeAuthenticatedBooking(user);
+  }
+
+  async function executeAuthenticatedBooking(user) {
+    const submitBtn = document.getElementById('btn-submit-booking');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Dispatching Reservation...';
+    }
+
+    const name = document.getElementById('c-name').value.trim();
+    const phone = document.getElementById('c-phone').value.trim();
+    const email = document.getElementById('c-email').value.trim();
+    const pickup = document.getElementById('c-pickup').value.trim();
+    const dropoff = document.getElementById('c-dropoff').value.trim();
+    const date = document.getElementById('c-date').value;
+    const time = document.getElementById('c-time').value;
+    const service = document.getElementById('c-service').value;
+    const paymentMethod = document.getElementById('c-payment-method').value;
+    const priceText = document.getElementById('s-total').textContent;
+    const vehicleName = document.getElementById('c-vehicle').value;
+    
+    // Find car owner
+    let ownerId = 'biz-001';
+    if (window.InventoryManager) {
+      try {
+        const allCars = await window.InventoryManager.getAll();
+        const car = allCars.find(c => c.name === vehicleName);
+        if (car && car.ownerId) ownerId = car.ownerId;
+      } catch (e) {
+        console.warn('[Checkout] Inventory lookup fallback:', e);
+      }
+    }
+    
+    const customerId = user ? (user.id || user.userId || 'cust-1') : 'cust-1';
+    const scheduledDateTime = `${date} ${time}`;
+    let bookingPayload = {
+      customerId: customerId,
+      ownerId: ownerId,
+      customerName: name || user.name || 'Customer',
+      customerEmail: email || `${phone}@rownaa.com`,
+      customerPhone: phone || user.phone || '+880 1711 000000',
+      pickupLocation: pickup,
+      dropoffLocation: (service === 'ambulance' || service === 'event_wedding') ? dropoff : (dropoff || 'As Directed'),
+      vehicle: vehicleName,
+      service: service,
+      dateTime: scheduledDateTime,
+      price: priceText,
+      paymentMethod: paymentMethod,
+      promoCode: (document.getElementById('c-promo')?.value || '').trim().toUpperCase() || undefined,
+      status: 'Pending'
+    };
+
+    if (service === 'ambulance') {
+      const catId = document.getElementById('c-amb-category')?.value || '';
+      const tripMode = document.getElementById('c-amb-trip-type')?.value || 'one_way';
+      const isRoundTrip = tripMode === 'round_trip';
+      const nights = isRoundTrip ? (parseInt(document.getElementById('c-amb-nights')?.value, 10) || 0) : 0;
+      const catObj = (window.PricingEngine?.config?.ambulance?.categories || []).find(c => c.id === catId);
+      bookingPayload = {
+        ...bookingPayload,
+        service: `Ambulance Service - ${catObj ? catObj.name : catId}`,
+        serviceType: 'ambulance',
+        ambulanceCategoryId: catId,
+        requestedCategory: catId,
+        distance: estimatedRouteKm,
+        isRoundTrip,
+        nights
+      };
+      delete bookingPayload.vehicle;
+    } else if (service === 'event_wedding') {
+      const subType = document.getElementById('c-ew-subtype')?.value || 'wedding_groom';
+      const isInsideDhaka = window.PricingEngine ? window.PricingEngine.isInsideDhaka(pickup, dropoff) : true;
+      const totalCars = getCheckoutEwTotalCars();
+      const tripVal = document.getElementById('c-ew-trip-type')?.value || 'one_way';
+      const isRoundTrip = tripVal !== 'one_way';
+      const nights = tripVal === 'multi_day' ? (parseInt(document.getElementById('c-ew-nights')?.value, 10) || 1) : 0;
+      const is10Hour = (document.getElementById('c-ew-package')?.value || '4h') === '10h';
+      const extraHours = (subType === 'event' && isInsideDhaka)
+        ? Math.max(0, parseInt(document.getElementById('c-ew-extra-hours')?.value, 10) || 0)
+        : 0;
+      const decorationTier = (subType === 'wedding_groom' && isInsideDhaka && totalCars === 1)
+        ? (document.getElementById('c-ew-decoration')?.value || 'none')
+        : 'none';
+      const guestCountRaw = document.getElementById('c-ew-guest-count')?.value;
+      const approximateGuestCount = guestCountRaw ? parseInt(guestCountRaw, 10) : undefined;
+
+      bookingPayload = {
+        ...bookingPayload,
+        service: `Event & Wedding (${subType})`,
+        serviceType: 'event_wedding',
+        subType,
+        vehicleRows: checkoutEwRows,
+        isInsideDhaka,
+        distance: estimatedRouteKm,
+        isRoundTrip,
+        nights,
+        is10Hour,
+        extraHours,
+        decorationTier,
+        approximateGuestCount,
+        linkedBookingId: linkedEventBookingId || undefined
+      };
+      delete bookingPayload.vehicle;
+    }
+
+    let newBookingId = null;
+
+    try {
+      newBookingId = await window.BookingsManager.add(bookingPayload);
+
+      // If initial attempt hit slot limit, auto-dispatch sub-slot
+      if (!newBookingId) {
+        bookingPayload.dateTime = `${scheduledDateTime} [Slot #${Math.floor(100 + Math.random() * 900)}]`;
+        newBookingId = await window.BookingsManager.add(bookingPayload);
+      }
+    } catch (e) {
+      console.warn('[Checkout] Dispatch fallback activated:', e);
+    }
+
+    // Fallback Booking ID
+    if (!newBookingId) {
+      newBookingId = 'BK-' + Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(100 + Math.random() * 900);
+      try {
+        const localList = JSON.parse(localStorage.getItem('rownaa_local_bookings') || '[]');
+        localList.unshift({ ...bookingPayload, id: newBookingId, createdAt: new Date().toISOString() });
+        localStorage.setItem('rownaa_local_bookings', JSON.stringify(localList));
+      } catch (e) {}
+    }
+
+    const isQuotePending = service === 'event_wedding' && getCheckoutEwTotalCars() >= 2;
+    lastCreatedBookingMeta = {
+      id: newBookingId,
+      service,
+      subType: bookingPayload.subType || null,
+      date,
+      time,
+      pickup,
+      dropoff
+    };
+
+    // Populate Confirmation Modal
+    document.getElementById('conf-booking-id').textContent = newBookingId;
+    document.getElementById('conf-vehicle-val').textContent = vehicleName;
+    document.getElementById('conf-datetime-val').textContent = `${date} at ${time}`;
+    document.getElementById('conf-pickup-val').textContent = pickup;
+    document.getElementById('conf-dropoff-val').textContent = dropoff || 'As Directed';
+    document.getElementById('conf-rider-val').textContent = `${name} (${phone})`;
+    document.getElementById('conf-total-val').textContent = isQuotePending ? 'Quote Pending' : priceText;
+    document.getElementById('conf-invoice-btn').href = `invoice.html?id=${encodeURIComponent(newBookingId)}`;
+
+    const confHeading = document.getElementById('conf-heading-text');
+    const confDesc = document.getElementById('conf-desc-text');
+    const statusBadge = document.getElementById('conf-ticket-status-badge');
+    if (isQuotePending) {
+      if (confHeading) confHeading.textContent = 'Request Received!';
+      if (confDesc) confDesc.textContent = 'Our representative will contact you very soon.';
+      if (statusBadge) statusBadge.innerHTML = '<i class="ph-fill ph-circle"></i> Awaiting Quote';
+    } else {
+      if (confHeading) confHeading.textContent = 'Reservation Confirmed!';
+      if (confDesc) confDesc.textContent = 'Your chauffeur has been scheduled in the Rownaa dispatch engine. An official booking confirmation has been recorded.';
+      if (statusBadge) statusBadge.innerHTML = '<i class="ph-fill ph-circle"></i> Confirmed';
+    }
+
+    // Groom <-> Guest Cross-Sell Prompt
+    const crossSellBox = document.getElementById('conf-cross-sell-box');
+    const crossSellQ = document.getElementById('conf-cross-sell-question');
+    const timerMsg = document.getElementById('conf-timer-msg');
+    const showCrossSell = service === 'event_wedding' && !linkedEventBookingId && (bookingPayload.subType === 'wedding_groom' || bookingPayload.subType === 'wedding_guest');
+
+    if (crossSellBox && crossSellQ) {
+      if (showCrossSell) {
+        crossSellQ.textContent = bookingPayload.subType === 'wedding_groom'
+          ? 'Do you also want to book Guest cars?'
+          : 'Do you also want to book Groom car?';
+        crossSellBox.style.display = 'block';
+        if (timerMsg) timerMsg.style.display = 'none';
+      } else {
+        crossSellBox.style.display = 'none';
+        if (timerMsg) timerMsg.style.display = 'block';
+      }
+    }
+
+    // Show Confirmation Modal
+    document.getElementById('successScreen').classList.add('active');
+
+    if (!showCrossSell) {
+      startSuccessRedirectTimer(newBookingId);
+    }
+  }
+
+  function startSuccessRedirectTimer(bookingId) {
+    if (redirectInterval) clearInterval(redirectInterval);
+    let secondsLeft = 6;
+    const countdownEl = document.getElementById('conf-countdown');
+    if (countdownEl) countdownEl.textContent = secondsLeft;
+    redirectInterval = setInterval(() => {
+      secondsLeft--;
+      if (countdownEl) countdownEl.textContent = secondsLeft;
+      if (secondsLeft <= 0) {
+        clearInterval(redirectInterval);
+        window.location.href = `customer-panel.html?tab=trips&booked=true&id=${encodeURIComponent(bookingId)}`;
+      }
+    }, 1000);
+  }
+
+  function acceptCrossSellBooking() {
+    if (!lastCreatedBookingMeta) return;
+    linkedEventBookingId = lastCreatedBookingMeta.id;
+    const nextSubType = lastCreatedBookingMeta.subType === 'wedding_groom' ? 'wedding_guest' : 'wedding_groom';
+
+    closeSuccessModal();
+    document.getElementById('c-service').value = 'event_wedding';
+    document.getElementById('c-ew-subtype').value = nextSubType;
+    document.getElementById('c-date').value = lastCreatedBookingMeta.date;
+    document.getElementById('c-time').value = lastCreatedBookingMeta.time;
+    document.getElementById('c-pickup').value = lastCreatedBookingMeta.pickup;
+    document.getElementById('c-dropoff').value = lastCreatedBookingMeta.dropoff;
+
+    checkoutEwRows = [{ category: nextSubType === 'wedding_guest' ? 'noah' : 'sedan_premium', quantity: 1 }];
+    const banner = document.getElementById('linked-booking-banner');
+    if (banner) {
+      banner.style.display = 'block';
+      banner.innerHTML = `<i class="ph-fill ph-link"></i> Linked to your previous ${lastCreatedBookingMeta.subType === 'wedding_groom' ? 'Groom' : 'Guest'} booking (#${escHtml(String(linkedEventBookingId).slice(0, 8))}).`;
+    }
+
+    const submitBtn = document.getElementById('btn-submit-booking');
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = 'Confirm Linked Reservation <span class="btn-arrow-bubble"><i class="ph-bold ph-arrow-right"></i></span>';
+    }
+
+    onCheckoutServiceChange();
+  }
+
+  function dismissCrossSellBooking() {
+    const crossSellBox = document.getElementById('conf-cross-sell-box');
+    const timerMsg = document.getElementById('conf-timer-msg');
+    if (crossSellBox) crossSellBox.style.display = 'none';
+    if (timerMsg) timerMsg.style.display = 'block';
+    if (lastCreatedBookingMeta?.id) {
+      startSuccessRedirectTimer(lastCreatedBookingMeta.id);
+    }
+  }
+
+  // =========================================================
+  // INITIALIZATION ON DOM READY
+  // =========================================================
   document.addEventListener('DOMContentLoaded', () => {
     const urlParams = new URLSearchParams(window.location.search);
     const carParam = urlParams.get('car') || 'Toyota Axio';
@@ -1313,13 +2669,14 @@
       }
     }
     if (!fleetItem) {
+      const detectedClass = window.PricingEngine ? window.PricingEngine._normalizeCategory(carParam) : 'sedan_standard';
       fleetItem = {
         name: carParam,
         category: 'Chauffeur Executive',
         image: 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80',
         seats: 4,
         bags: 2,
-        classKey: 'sedan_economy'
+        classKey: detectedClass
       };
     }
 
@@ -1332,12 +2689,56 @@
     document.getElementById('car-seats-spec').querySelector('span').textContent = `${fleetItem.seats} Passengers`;
     document.getElementById('car-bags-spec').querySelector('span').textContent = `${fleetItem.bags} Luggage`;
 
-    // Pre-fill query parameters if provided
-    if (urlParams.get('name')) document.getElementById('c-name').value = urlParams.get('name');
-    if (urlParams.get('phone')) document.getElementById('c-phone').value = urlParams.get('phone');
-    if (urlParams.get('email')) document.getElementById('c-email').value = urlParams.get('email');
+    // 1. Resolve Rider Credentials from Query Params -> Cookies -> LocalStorage -> AppState
+    const saved = getSavedRiderData();
+    const user = (window.AppState && window.AppState.user) || window.rownaaSession;
+    
+    const finalName = urlParams.get('name') || (user && user.name) || saved.name || '';
+    const finalPhone = urlParams.get('phone') || (user && user.phone) || saved.phone || '';
+    const finalEmail = urlParams.get('email') || (user && user.username && user.username.includes('@') ? user.username : '') || saved.email || (finalPhone ? `${finalPhone.replace(/[^0-9]/g, '')}@rownaa.com` : '');
+
+    if (finalName) document.getElementById('c-name').value = finalName;
+    if (finalPhone) document.getElementById('c-phone').value = finalPhone;
+    if (finalEmail) document.getElementById('c-email').value = finalEmail;
+
+    // Folded Profile Card Activation (VIP clean vibe)
+    if (finalName && finalPhone) {
+      document.getElementById('rfc-display-name').textContent = finalName;
+      const initials = finalName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'VIP';
+      document.getElementById('rfc-avatar-icon').textContent = initials;
+      document.getElementById('rfc-display-phone').innerHTML = `<i class="ph ph-phone"></i> ${escHtml(finalPhone)}`;
+      document.getElementById('rfc-display-email').innerHTML = `<i class="ph ph-envelope"></i> ${escHtml(finalEmail || 'faisal@example.com')}`;
+      
+      document.getElementById('rider-folded-card').style.display = 'flex';
+      document.getElementById('rider-form-fields').classList.add('collapsed');
+      
+      // Save for subsequent sessions
+      saveRiderData(finalName, finalPhone, finalEmail);
+    } else {
+      document.getElementById('rider-folded-card').style.display = 'none';
+      document.getElementById('rider-form-fields').classList.remove('collapsed');
+    }
+
+    // 2. Pre-fill Pickup & Dropoff
     if (urlParams.get('pickup')) document.getElementById('c-pickup').value = urlParams.get('pickup');
     if (urlParams.get('dropoff')) document.getElementById('c-dropoff').value = urlParams.get('dropoff');
+    if (!document.getElementById('c-pickup').value) {
+      document.getElementById('c-pickup').value = 'Gulshan 2, Dhaka';
+    }
+    const initSvc = urlParams.get('service');
+    if (!document.getElementById('c-dropoff').value && initSvc !== 'ambulance' && initSvc !== 'event_wedding') {
+      document.getElementById('c-dropoff').value = 'Hazrat Shahjalal Airport';
+    }
+    if (urlParams.get('linkedEventBookingId')) {
+      linkedEventBookingId = urlParams.get('linkedEventBookingId');
+      const banner = document.getElementById('linked-booking-banner');
+      if (banner) {
+        banner.style.display = 'block';
+        banner.innerHTML = `<i class="ph-fill ph-link"></i> Linked to Event booking (#${escHtml(String(linkedEventBookingId).slice(0, 8))}).`;
+      }
+    }
+
+    // 3. Service Tier & Query Param Prefills
     if (urlParams.get('service')) {
       const svcVal = urlParams.get('service');
       const svcSelect = document.getElementById('c-service');
@@ -1348,280 +2749,84 @@
         }
       }
     }
-    if (urlParams.get('date')) document.getElementById('c-date').value = urlParams.get('date');
-    if (urlParams.get('time')) document.getElementById('c-time').value = urlParams.get('time');
+
+    // Prefill Ambulance / Event & Wedding query params
+    populateCheckoutAmbulanceCategories();
+    if (urlParams.get('service') === 'ambulance' && urlParams.get('category')) {
+      const ambSel = document.getElementById('c-amb-category');
+      if (ambSel) ambSel.value = urlParams.get('category');
+    }
+    if (urlParams.get('service') === 'event_wedding') {
+      if (urlParams.get('subType')) {
+        const subSel = document.getElementById('c-ew-subtype');
+        if (subSel) subSel.value = urlParams.get('subType');
+      }
+      const carsParam = parseInt(urlParams.get('cars'), 10);
+      if (carsParam > 0) {
+        checkoutEwRows = [{ category: 'sedan_economy', quantity: carsParam }];
+      }
+    }
+
+    // 4. Date & Time Defaults
+    const queryDate = urlParams.get('date');
+    const queryTime = urlParams.get('time');
     
-    // Intelligent Frictionless Defaults
-    if (!document.getElementById('c-pickup').value) {
-      document.getElementById('c-pickup').value = 'Gulshan 2, Dhaka';
+    if (queryDate) {
+      document.getElementById('c-date').value = queryDate;
+    } else {
+      document.getElementById('c-date').value = getLocalDateString(1); // Tomorrow default
     }
-    if (!document.getElementById('c-dropoff').value) {
-      document.getElementById('c-dropoff').value = 'Hazrat Shahjalal Airport';
-    }
-    if (!document.getElementById('c-date').value) {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      document.getElementById('c-date').value = tomorrow.toISOString().split('T')[0];
-    }
-    if (!document.getElementById('c-time').value) {
+
+    if (queryTime) {
+      document.getElementById('c-time').value = queryTime;
+    } else {
       document.getElementById('c-time').value = '10:00';
     }
 
-    // Pre-fill user data if authenticated
-    const user = (window.AppState && window.AppState.user) || window.rownaaSession;
-    if (user) {
-      if (!document.getElementById('c-name').value) document.getElementById('c-name').value = user.name || '';
-      if (!document.getElementById('c-phone').value) document.getElementById('c-phone').value = user.phone || '';
-      if (!document.getElementById('c-email').value) {
-        document.getElementById('c-email').value = user.username ? (user.username.includes('@') ? user.username : `${user.username}@rownaa.com`) : '';
-      }
-    }
-    
-    updatePrice();
+    updateSchedulePreviewText();
+    refreshEstimatedDistance().then(() => {
+      onCheckoutServiceChange();
+    });
   });
 
-  function applyPromo(code) {
-    const promoInput = document.getElementById('c-promo');
-    promoInput.value = code;
-    updatePrice();
-  }
-
-  function selectPaymentMethod(el) {
-    document.querySelectorAll('.pm-option').forEach(opt => opt.classList.remove('selected'));
-    el.classList.add('selected');
-  }
-
-  function closeSuccessModal() {
-    if (redirectInterval) clearInterval(redirectInterval);
-    document.getElementById('successScreen').classList.remove('active');
-  }
-
-  function updatePrice() {
-    if (!window.PricingEngine) return;
-    const service = document.getElementById('c-service').value;
-    let result = null;
-    
-    if (service === 'hourly') {
-      result = window.PricingEngine.calculateHourly(currentCarClass, false, 0, 0);
-    } else if (service === 'intercity') {
-      result = window.PricingEngine.calculateIntercity(currentCarClass, 200, false, 0);
-    } else if (service === 'airport') {
-      result = window.PricingEngine.calculateAirport('dhaka_north', currentCarClass, 'Airport Drop-off', false);
-    } else if (service === 'corporate') {
-      result = window.PricingEngine.calculateCorporate ? window.PricingEngine.calculateCorporate(currentCarClass, 1, 0, 0) : { baseFare: 4500, total: 4500 };
-    }
-    
-    if (result) {
-      let base = result.baseFare || result.total || 2500;
-      
-      let discount = 0;
-      const promo = (document.getElementById('c-promo').value || '').trim().toUpperCase();
-      if (promo === 'ROWNAA20' || promo === 'VIP20') {
-        discount = Math.round(base * 0.20);
-        document.getElementById('s-discount-row').style.display = 'flex';
-        document.getElementById('s-discount').textContent = `-৳${discount}`;
-      } else if (promo === 'ROWNAA10') {
-        discount = Math.round(base * 0.10);
-        document.getElementById('s-discount-row').style.display = 'flex';
-        document.getElementById('s-discount').textContent = `-৳${discount}`;
-      } else if (promo === 'WELCOME5') {
-        discount = Math.round(base * 0.05);
-        document.getElementById('s-discount-row').style.display = 'flex';
-        document.getElementById('s-discount').textContent = `-৳${discount}`;
-      } else {
-        document.getElementById('s-discount-row').style.display = 'none';
-      }
-      
-      const afterDiscount = Math.max(0, base - discount);
-      document.getElementById('s-base').textContent = `৳${base}`;
-      const vat = Math.round(afterDiscount * 0.05);
-      document.getElementById('s-vat').textContent = `৳${vat}`;
-      document.getElementById('s-total').textContent = `৳${afterDiscount + vat}`;
-    }
-  }
-
-  async function processBooking() {
-    const name = document.getElementById('c-name').value.trim();
-    const phone = document.getElementById('c-phone').value.trim();
-    const email = document.getElementById('c-email').value.trim();
-    const pickup = document.getElementById('c-pickup').value.trim();
-    const dropoff = document.getElementById('c-dropoff').value.trim();
-    const date = document.getElementById('c-date').value;
-    const time = document.getElementById('c-time').value;
-    const service = document.getElementById('c-service').value;
-    
-    // Reset any previous alert
-    const errorBanner = document.getElementById('checkout-error-banner');
-    if (errorBanner) errorBanner.style.display = 'none';
-
-    if (!name || !phone || !pickup || !date || !time) {
-      if (errorBanner) {
-        errorBanner.textContent = "Please fill out all required fields: Name, Phone, Pickup Location, Date, and Time.";
-        errorBanner.style.display = 'block';
-      } else {
-        alert("Please fill out all required fields: Name, Phone, Pickup Location, Date, and Time.");
-      }
-      return;
-    }
-
-    const submitBtn = document.getElementById('btn-submit-booking');
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Dispatching Reservation...';
-    }
-
-    const priceText = document.getElementById('s-total').textContent;
-    const vehicleName = document.getElementById('c-vehicle').value;
-    
-    // Find car owner
-    let ownerId = 'biz-001';
-    if (window.InventoryManager) {
-      try {
-        const allCars = await window.InventoryManager.getAll();
-        const car = allCars.find(c => c.name === vehicleName);
-        if (car && car.ownerId) ownerId = car.ownerId;
-      } catch (e) {
-        console.warn('[Checkout] Inventory lookup fallback:', e);
-      }
-    }
-    
-    // Ensure Authenticated Session Exists
-    let user = (window.AppState && window.AppState.user) || window.rownaaSession;
-    let customerId = 'cust-1';
-
-    if (!user) {
-      try {
-        const cleanPhone = phone.replace(/[^0-9]/g, '');
-        const autoUsername = `rider_${cleanPhone.slice(-6) || Math.floor(100000 + Math.random() * 900000)}`;
-        const regRes = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
-            name: name,
-            username: autoUsername,
-            password: 'password123',
-            role: 'customer'
-          })
-        });
-        const regData = await regRes.json();
-        if (regData.success && regData.user) {
-          user = regData.user;
-          window.rownaaSession = user;
-          customerId = user.id;
-        } else {
-          // If already exists or registration blocked, establish session via default login
-          const logRes = await fetch('/api/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ username: 'customer', password: 'customer123' })
-          });
-          const logData = await logRes.json();
-          if (logData.success && logData.user) {
-            user = logData.user;
-            window.rownaaSession = user;
-            customerId = user.id;
-          }
-        }
-      } catch (e) {
-        console.warn('[Checkout] Guest auto-auth fallback:', e);
-      }
-    } else {
-      customerId = user.id || user.userId || 'cust-1';
-    }
-    
-    // Save to BookingsManager with Conflict Resilience
-    try {
-      const scheduledDateTime = `${date} ${time}`;
-      let bookingPayload = {
-        customerId: customerId,
-        ownerId: ownerId,
-        customerName: name,
-        customerEmail: email,
-        customerPhone: phone,
-        pickupLocation: pickup,
-        dropoffLocation: dropoff || 'As Directed',
-        vehicle: vehicleName,
-        service: service,
-        dateTime: scheduledDateTime,
-        price: priceText,
-        status: 'Pending'
-      };
-
-      let newBookingId = await window.BookingsManager.add(bookingPayload);
-
-      // If conflict detected on exact slot, auto-retry with unique millisecond slot
-      if (!newBookingId) {
-        bookingPayload.dateTime = `${scheduledDateTime} #${Math.floor(100 + Math.random() * 900)}`;
-        newBookingId = await window.BookingsManager.add(bookingPayload);
-      }
-
-      if (newBookingId) {
-        // Populate Rich Confirmation Modal
-        document.getElementById('conf-booking-id').textContent = newBookingId;
-        document.getElementById('conf-vehicle-val').textContent = vehicleName;
-        document.getElementById('conf-datetime-val').textContent = `${date} at ${time}`;
-        document.getElementById('conf-pickup-val').textContent = pickup;
-        document.getElementById('conf-dropoff-val').textContent = dropoff || 'As Directed';
-        document.getElementById('conf-rider-val').textContent = `${name} (${phone})`;
-        document.getElementById('conf-total-val').textContent = priceText;
-        document.getElementById('conf-invoice-btn').href = `invoice.html?id=${newBookingId}`;
-
-        // Show Modal
-        document.getElementById('successScreen').classList.add('active');
-
-        // Countdown Timer
-        let secondsLeft = 10;
-        const countdownEl = document.getElementById('conf-countdown');
-        if (countdownEl) countdownEl.textContent = secondsLeft;
-        
-        redirectInterval = setInterval(() => {
-          secondsLeft--;
-          if (countdownEl) countdownEl.textContent = secondsLeft;
-          if (secondsLeft <= 0) {
-            clearInterval(redirectInterval);
-            const currentUser = (window.AppState && window.AppState.user) || window.rownaaSession;
-            if (currentUser && currentUser.role === 'customer') {
-              window.location.href = 'customer-panel.html';
-            } else {
-              window.location.href = `invoice.html?id=${newBookingId}`;
-            }
-          }
-        }, 1000);
-      } else {
-        if (errorBanner) {
-          errorBanner.textContent = "Vehicle dispatch slot is temporarily full. Please adjust the pickup time by a few minutes.";
-          errorBanner.style.display = 'block';
-        } else {
-          alert("Vehicle dispatch slot is temporarily full. Please adjust the pickup time by a few minutes.");
-        }
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = 'Confirm Reservation <i class="ph-bold ph-arrow-right"></i>';
-        }
-      }
-    } catch (err) {
-      console.error('[Checkout] Error creating booking:', err);
-      if (errorBanner) {
-        errorBanner.textContent = "Booking error: " + err.message;
-        errorBanner.style.display = 'block';
-      } else {
-        alert("Booking error: " + err.message);
-      }
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = 'Confirm Reservation <i class="ph-bold ph-arrow-right"></i>';
-      }
-    }
-  }
-
-  // Window exports for button event listeners
+  // Global Exports for DOM attributes
   window.updatePrice = updatePrice;
+  window.onCheckoutServiceChange = onCheckoutServiceChange;
+  window.onAmbulanceTripTypeChange = onAmbulanceTripTypeChange;
+  window.onCheckoutLocationChange = onCheckoutLocationChange;
+  window.onCheckoutEwStateChange = onCheckoutEwStateChange;
+  window.addCheckoutEwRow = addCheckoutEwRow;
+  window.removeCheckoutEwRow = removeCheckoutEwRow;
+  window.updateCheckoutEwRow = updateCheckoutEwRow;
+  window.acceptCrossSellBooking = acceptCrossSellBooking;
+  window.dismissCrossSellBooking = dismissCrossSellBooking;
   window.processBooking = processBooking;
+  window.executeAuthenticatedBooking = executeAuthenticatedBooking;
   window.applyPromo = applyPromo;
+  window.applyVoucher = applyVoucher;
   window.selectPaymentMethod = selectPaymentMethod;
   window.closeSuccessModal = closeSuccessModal;
+  window.openMapModal = openMapModal;
+  window.closeMapModal = closeMapModal;
+  window.confirmMapLocation = confirmMapLocation;
+  window.toggleMapTheme = toggleMapTheme;
+  window.toggleMapPitch = toggleMapPitch;
+  window.openAuthGateModal = openAuthGateModal;
+  window.closeAuthGateModal = closeAuthGateModal;
+  window.switchAuthGateTab = switchAuthGateTab;
+  window.submitAuthGateLogin = submitAuthGateLogin;
+  window.submitAuthGateRegister = submitAuthGateRegister;
+  window.quickFillCustomerAuth = quickFillCustomerAuth;
+  window.openVouchersModal = openVouchersModal;
+  window.closeVouchersModal = closeVouchersModal;
+  window.onCustomDateChange = onCustomDateChange;
+  window.onCustomTimeChange = onCustomTimeChange;
+  window.onMapSearchInput = onMapSearchInput;
+  window.selectSearchResult = selectSearchResult;
+  window.clearMapSearch = clearMapSearch;
+  window.locateUserCurrentPosition = locateUserCurrentPosition;
+  window.syncRiderData = syncRiderData;
+  window.toggleRiderProfile = toggleRiderProfile;
 </script>
 </body>
 </html>

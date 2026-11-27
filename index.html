@@ -304,12 +304,13 @@
       </div>
       <div class="bs-console">
         <div class="bs-tabs" id="bs-tabs">
-          <button class="bs-tab active" data-svc="airport">✈ Airport</button>
-          <button class="bs-tab" data-svc="hourly">◷ Hourly</button>
-          <button class="bs-tab" data-svc="intercity">⇌ Intercity</button>
-          <button class="bs-tab" data-svc="tour">◎ Tour</button>
-          <button class="bs-tab" data-svc="event">◈ Event</button>
-          <button class="bs-tab" data-svc="corporate">⊞ Corporate</button>
+          <button type="button" class="bs-tab active" data-svc="airport">✈ Airport</button>
+          <button type="button" class="bs-tab" data-svc="hourly">◷ Hourly</button>
+          <button type="button" class="bs-tab" data-svc="intercity">⇌ Intercity</button>
+          <button type="button" class="bs-tab" data-svc="tour">◎ Tour</button>
+          <button type="button" class="bs-tab" data-svc="event">◈ Event</button>
+          <button type="button" class="bs-tab" data-svc="corporate">⊞ Corporate</button>
+          <button type="button" class="bs-tab" data-svc="ambulance">✚ Ambulance</button>
         </div>
         <div class="bs-forms">
 
@@ -476,38 +477,32 @@
           <div class="bs-form" id="bsf-event">
             <div class="bf-row">
               <div class="bf-field">
-                <label>Event Type</label>
+                <label for="ef-type">Event Option</label>
                 <select id="ef-type">
-                  <option>Wedding</option>
-                  <option>Corporate Event</option>
-                  <option>Function</option>
-                  <option>Other</option>
+                  <option value="wedding_groom">Wedding Groom Car</option>
+                  <option value="wedding_guest">Wedding Guest Car</option>
+                  <option value="event">Event Car</option>
                 </select>
               </div>
               <div class="bf-field">
-                <label>Event Date</label>
-                <input type="date" id="ef-date" />
+                <label for="ef-pickup">Pickup</label>
+                <input type="text" id="ef-pickup" placeholder="Pickup address or area" />
               </div>
               <div class="bf-field bf-wide">
-                <label>Venue Location</label>
+                <label for="ef-venue">Venue / Dropoff</label>
                 <input type="text" id="ef-venue" placeholder="Venue address or area" />
               </div>
               <div class="bf-field">
-                <label>Duration</label>
-                <select id="ef-duration">
-                  <option>2 Hours</option>
-                  <option>4 Hours</option>
-                  <option>6 Hours</option>
-                  <option>Full Day</option>
-                </select>
+                <label for="ef-date">Date</label>
+                <input type="date" id="ef-date" />
               </div>
               <div class="bf-field bf-counter">
                 <label>Cars Needed</label>
-                <div class="counter"><button onclick="cnt('ef-cars',-1)">−</button><span id="ef-cars">1</span><button
-                    onclick="cnt('ef-cars',1)">+</button></div>
+                <div class="counter"><button type="button" onclick="cnt('ef-cars',-1)" aria-label="Decrease cars">−</button><span id="ef-cars">1</span><button type="button"
+                    onclick="cnt('ef-cars',1)" aria-label="Increase cars">+</button></div>
               </div>
             </div>
-            <button class="bf-submit" onclick="goBook('event')">Find Available Cars <span>→</span></button>
+            <button type="button" class="bf-submit" onclick="goBook('event')">Continue to Event &amp; Wedding <span>→</span></button>
           </div>
 
           <div class="bs-form" id="bsf-corporate">
@@ -541,6 +536,34 @@
             </div>
             <div class="seat-msg" id="sm-corporate"></div>
             <button class="bf-submit" onclick="goBook('corporate')">Find Available Cars <span>→</span></button>
+          </div>
+
+          <div class="bs-form" id="bsf-ambulance">
+            <div class="bf-row">
+              <div class="bf-field">
+                <label for="amb-cat">Ambulance Category</label>
+                <select id="amb-cat">
+                  <option value="">Loading ambulance categories...</option>
+                </select>
+              </div>
+              <div class="bf-field bf-wide">
+                <label for="amb-pick">Pickup Location</label>
+                <input type="text" id="amb-pick" placeholder="Home, clinic, or hospital pickup" />
+              </div>
+              <div class="bf-field bf-wide">
+                <label for="amb-drop">Hospital / Dropoff</label>
+                <input type="text" id="amb-drop" placeholder="Destination hospital or address" />
+              </div>
+              <div class="bf-field">
+                <label for="amb-date">Date</label>
+                <input type="date" id="amb-date" />
+              </div>
+              <div class="bf-field">
+                <label for="amb-time">Time</label>
+                <input type="time" id="amb-time" />
+              </div>
+            </div>
+            <button type="button" class="bf-submit" onclick="goBook('ambulance')">Book Ambulance <span>→</span></button>
           </div>
 
         </div>
@@ -610,6 +633,14 @@
           <div class="se-desc">Handpick your exact vehicle model with real specs, passenger capacity, verified photos, and transparent pricing.</div>
         </div>
         <div class="se-arrow" style="color:var(--accent);">↗</div>
+      </div>
+      <div class="se-item" onclick="selectSvc('ambulance')">
+        <div class="se-num">08</div>
+        <div class="se-body">
+          <div class="se-name">Ambulance Service</div>
+          <div class="se-desc">24/7 rapid patient &amp; emergency transfer. General, AC, ICU/Oxygen, and Freezer Van options across Bangladesh.</div>
+        </div>
+        <div class="se-arrow">↗</div>
       </div>
     </div>
   </section>
@@ -937,6 +968,7 @@
           <a href="#booking-section" onclick="window.selectSvc('tour'); return false;">Travel & Tour</a>
           <a href="#booking-section" onclick="window.selectSvc('event'); return false;">Event & Wedding</a>
           <a href="#booking-section" onclick="window.selectSvc('corporate'); return false;">Corporate</a>
+          <a href="#booking-section" onclick="window.selectSvc('ambulance'); return false;">Ambulance Service</a>
         </div>
         <div class="sf-group">
           <h5>Platform</h5>
@@ -1032,6 +1064,8 @@
       </svg><span>Account</span></a>
   </nav>
 
+  <script src="js/pricing-data.js"></script>
+  <script src="js/pricing.js"></script>
   <script src="js/app.js"></script>
 
   <script>

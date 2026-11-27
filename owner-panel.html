@@ -45,9 +45,10 @@
         }
         let user = (window.AppState && window.AppState.user) || window.rownaaSession;
         if (!user) {
-            // Human test & demo fallback: auto-activate demo owner session so user is never locked out
-            if (typeof window.switchUserSession === 'function') {
-                window.switchUserSession('owner', false);
+            if (typeof window.isRownaaDemoAllowed === 'function' && window.isRownaaDemoAllowed()) {
+                if (typeof window.switchUserSession === 'function') window.switchUserSession('owner', false);
+            } else if (typeof window !== 'undefined' && window.location && typeof window.location.replace === 'function' && !window._IS_TEST_ENV) {
+                try { window.location.replace('login-sliding.html?redirect=owner-panel.html'); } catch(e) {}
             }
         } else if (user.role !== 'owner' && user.role !== 'admin' && user.role !== 'fleet_owner') {
             console.warn('[Security] Unauthorized Role. Redirecting to login.');
@@ -562,16 +563,16 @@ ul { list-style: none; }
         <p class="ph-subtitle">Your account is Active. Here are your live booking requests.</p>
       </div>
 
-      <!-- Expiry Alert -->
-      <div class="alert-banner animate-slide d-1" id="owner-doc-alert-banner">
+      <!-- Expiry Alert (Dynamically populated from vehicle documentsJson) -->
+      <div class="alert-banner animate-slide d-1" id="owner-doc-alert-banner" style="display:none;">
         <div class="ab-content">
           <i class="ph-fill ph-warning-circle"></i>
           <div>
             <div style="font-size:1rem; font-weight:700">Action Required: Document Expiring</div>
-            <div style="font-size:0.85rem; font-weight:400; margin-top:2px" id="owner-doc-alert-msg">The Fitness Certificate for Toyota Hiace (DM-GA-11-2233) expires in 12 days.</div>
+            <div style="font-size:0.85rem; font-weight:400; margin-top:2px" id="owner-doc-alert-msg">Check your vehicle compliance documents.</div>
           </div>
         </div>
-        <button class="btn btn-outline" style="border-color:var(--danger); color:var(--danger)" onclick="openDocRenewModal('Toyota Hiace (DM-GA-11-2233)', 'Fitness Certificate')">Renew Now</button>
+        <button class="btn btn-outline" id="owner-doc-alert-btn" style="border-color:var(--danger); color:var(--danger)" data-plate="" data-doc-type="Fitness Certificate" data-car-id="" onclick="openDocRenewModal(this.dataset.plate, this.dataset.docType, this.dataset.carId)">Renew Now</button>
       </div>
       
       <div class="kpi-grid animate-slide d-1">
@@ -642,13 +643,13 @@ ul { list-style: none; }
             <h1 class="ph-title">My Fleet.</h1>
             <p class="ph-subtitle">Manage your registered vehicles and documents.</p>
         </div>
-        <button class="btn btn-accent" onclick="document.getElementById('addVehicleModal').style.display='block'">+ Add Vehicle</button>
+        <button class="btn btn-accent" onclick="openAddVehicleModal()">+ Add Vehicle</button>
       </div>
 
       <!-- Real-Time Fleet Search & Status Filter -->
       <div style="display:flex; gap:12px; margin-bottom:20px; align-items:center; flex-wrap:wrap;">
         <div style="position:relative; flex:1; min-width:240px;">
-          <input type="text" id="owner-fleet-search" class="f-input" placeholder="Search fleet by model, plate, or category..." oninput="onOwnerFleetSearch(this.value)" style="width:100%; padding-left:36px; height:40px; font-size:0.85rem;" />
+          <input type="text" id="owner-fleet-search" aria-label="Search fleet by model, plate, or category" class="f-input" placeholder="Search fleet by model, plate, or category..." oninput="onOwnerFleetSearch(this.value)" style="width:100%; padding-left:36px; height:40px; font-size:0.85rem;" />
           <i class="ph ph-magnifying-glass" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-tertiary);"></i>
         </div>
         <select id="owner-fleet-status-filter" class="f-input" onchange="onOwnerFleetStatusFilter(this.value)" style="width:160px; height:40px; font-size:0.85rem;" aria-label="Filter Fleet by Status">
@@ -663,47 +664,241 @@ ul { list-style: none; }
       </div>
     </div>
 
-    <!-- Modal for Adding Vehicle -->
-    <div id="addVehicleModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); z-index:99999;">
-        <div style="background:linear-gradient(180deg, rgba(22, 22, 28, 0.98) 0%, rgba(14, 14, 18, 0.99) 100%); border:1px solid rgba(255, 255, 255, 0.14); border-radius:20px; padding:32px; width:460px; max-width:92vw; position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); box-shadow:0 24px 70px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255, 255, 255, 0.15);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:14px;">
-              <h3 style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;color:#fff;">Register New Fleet Vehicle</h3>
-              <button type="button" onclick="document.getElementById('addVehicleModal').style.display='none'" style="background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:1.2rem;"><i class="ph ph-x"></i></button>
+    <!-- Modal for Adding Vehicle (Car & Ambulance Full Registration) -->
+    <div id="addVehicleModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); z-index:99999; overflow-y:auto; padding:24px 12px;">
+        <div style="background:linear-gradient(180deg, rgba(22, 22, 28, 0.98) 0%, rgba(14, 14, 18, 0.99) 100%); border:1px solid rgba(255, 255, 255, 0.14); border-radius:20px; padding:28px; width:720px; max-width:94vw; margin:16px auto; box-shadow:0 24px 70px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255, 255, 255, 0.15);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:14px;">
+              <div>
+                <h3 style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;color:#fff;">Register Car or Ambulance</h3>
+                <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:2px;">Submitted as Pending Admin Approval. Only Admin-approved vehicles receive bookings.</p>
+              </div>
+              <button type="button" aria-label="Close Register Vehicle Modal" onclick="document.getElementById('addVehicleModal').style.display='none'" style="background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:1.25rem;"><i class="ph ph-x"></i></button>
             </div>
-            <div style="display:flex; flex-direction:column; gap:14px;">
+
+            <div style="display:flex; flex-direction:column; gap:16px;">
+              <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
                 <div>
-                  <label style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Vehicle Name & Model</label>
-                  <input type="text" id="newVehName" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" placeholder="e.g. Toyota Axio / HiAce Super GL">
-                </div>
-                <div>
-                  <label style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Vehicle Category (Admin Tariff Tier)</label>
-                  <select id="newVehCategory" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" onchange="onOwnerCategorySelect(this.value)">
-                    <option value="sedan_economy">Sedan Economy (Corolla/Allion/Premio older - 4 Seats)</option>
-                    <option value="sedan_standard" selected>Sedan Standard (Corolla/Axio - 4 Seats)</option>
-                    <option value="sedan_premium">Sedan Premium (Civic/Camry newer - 4 Seats)</option>
-                    <option value="noah">Noah / Voxy (7 Seats)</option>
-                    <option value="chander_gari">Chander Gari (8 Seats)</option>
-                    <option value="hiace">HiAce Microbus (11 Seats)</option>
-                    <option value="luxury_prado">Luxury (Prado / Crown - 6 Seats)</option>
+                  <label for="newVehDomain" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Domain *</label>
+                  <select id="newVehDomain" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" onchange="onOwnerVehDomainChange()">
+                    <option value="car">Car</option>
+                    <option value="ambulance">Ambulance</option>
                   </select>
                 </div>
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                <div>
+                  <label for="newVehCategory" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Category (Admin Tariff Tier) *</label>
+                  <select id="newVehCategory" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" onchange="onOwnerCategorySelect(this.value)"></select>
+                </div>
+                <div>
+                  <label for="newVehName" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Vehicle Name *</label>
+                  <input type="text" id="newVehName" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" placeholder="e.g. Toyota Axio / HiAce ICU">
+                </div>
+                <div>
+                  <label for="newVehModel" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Model / Trim</label>
+                  <input type="text" id="newVehModel" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" placeholder="e.g. X-Corolla / Noah Si">
+                </div>
+                <div>
+                  <label for="newVehReg" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Registration Number *</label>
+                  <input type="text" id="newVehReg" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" placeholder="DHAKA METRO-GA-12-3456">
+                </div>
+                <div>
+                  <label for="newVehYear" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Manufacturing Year</label>
+                  <input type="number" id="newVehYear" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" placeholder="2021" value="2021" min="1995" max="2027">
+                </div>
+                <div>
+                  <label for="newVehColor" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Color</label>
+                  <input type="text" id="newVehColor" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" placeholder="Pearl White" value="White">
+                </div>
+                <div>
+                  <label for="newVehSeats" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Seating Capacity</label>
+                  <input type="number" id="newVehSeats" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" placeholder="4" value="4" min="1" max="50">
+                </div>
+                <div>
+                  <label for="newVehBaseRate" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Base Rate (Tk)</label>
+                  <input type="number" id="newVehBaseRate" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" placeholder="2000" value="2000" oninput="updatePartnerPayoutNotice()">
+                </div>
+              </div>
+
+              <div id="owner-rate-payout-note" style="font-size:0.8rem; color:var(--accent); background:rgba(212,255,0,0.08); padding:10px 14px; border-radius:8px; border:1px solid rgba(212,255,0,0.25);">
+                Admin Recommended: ৳2,000 · Partner Net Payout: ৳1,800 (90%)
+              </div>
+
+              <!-- Ambulance Equipment Checklist -->
+              <div id="newVehEquipSection" style="display:none; background:rgba(212,255,0,0.05); border:1px solid rgba(212,255,0,0.25); border-radius:10px; padding:12px 14px;">
+                <div style="font-size:0.75rem; color:var(--accent); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; margin-bottom:8px;">Ambulance Equipment Checklist</div>
+                <div style="display:flex; flex-wrap:wrap; gap:14px;">
+                  <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; cursor:pointer;"><input type="checkbox" name="newVehEq" value="Oxygen Cylinder" /> Oxygen Cylinder</label>
+                  <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; cursor:pointer;"><input type="checkbox" name="newVehEq" value="Stretcher" /> Stretcher</label>
+                  <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; cursor:pointer;"><input type="checkbox" name="newVehEq" value="AC" /> AC</label>
+                  <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; cursor:pointer;"><input type="checkbox" name="newVehEq" value="Freezer" /> Freezer</label>
+                  <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; cursor:pointer;"><input type="checkbox" name="newVehEq" value="Ventilator" /> Ventilator</label>
+                </div>
+              </div>
+
+              <!-- 4 Vehicle Photos -->
+              <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px;">
+                <div style="font-size:0.78rem; color:var(--accent); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; margin-bottom:10px;">4 Vehicle Photos (Front, Side, Inside, Back)</div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:10px;">
                   <div>
-                    <label style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Base Rate (Tk)</label>
-                    <input type="number" id="newVehBaseRate" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" placeholder="2000" value="2000" oninput="updatePartnerPayoutNotice()">
+                    <label for="newVehPhotoFront" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Front Photo (URL or Upload)</label>
+                    <div style="display:flex; gap:6px;">
+                      <input type="text" id="newVehPhotoFront" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                      <input type="file" id="newVehPhotoFrontFile" accept="image/*" aria-label="Upload Front Photo" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehPhotoFront')">
+                    </div>
                   </div>
                   <div>
-                    <label style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Seating Capacity</label>
-                    <input type="number" id="newVehSeats" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" placeholder="4" value="4">
+                    <label for="newVehPhotoSide" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Side Photo (URL or Upload)</label>
+                    <div style="display:flex; gap:6px;">
+                      <input type="text" id="newVehPhotoSide" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                      <input type="file" id="newVehPhotoSideFile" accept="image/*" aria-label="Upload Side Photo" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehPhotoSide')">
+                    </div>
+                  </div>
+                  <div>
+                    <label for="newVehPhotoInside" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Inside Photo (URL or Upload)</label>
+                    <div style="display:flex; gap:6px;">
+                      <input type="text" id="newVehPhotoInside" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                      <input type="file" id="newVehPhotoInsideFile" accept="image/*" aria-label="Upload Inside Photo" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehPhotoInside')">
+                    </div>
+                  </div>
+                  <div>
+                    <label for="newVehPhotoBack" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Back Photo (URL or Upload)</label>
+                    <div style="display:flex; gap:6px;">
+                      <input type="text" id="newVehPhotoBack" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                      <input type="file" id="newVehPhotoBackFile" accept="image/*" aria-label="Upload Back Photo" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehPhotoBack')">
+                    </div>
                   </div>
                 </div>
-                <div id="owner-rate-payout-note" style="font-size:0.8rem; color:var(--accent); background:rgba(212,255,0,0.08); padding:10px 14px; border-radius:8px; border:1px solid rgba(212,255,0,0.25);">
-                  Admin Recommended: ৳2,000 · Partner Net Payout: ৳1,800 (90%)
+              </div>
+
+              <!-- 4 Documents + Expiry Dates -->
+              <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px;">
+                <div style="font-size:0.78rem; color:var(--accent); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; margin-bottom:10px;">4 Legal Documents &amp; Expiry Dates</div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:10px;">
+                  <div>
+                    <label for="newVehDocBlueBookPhoto" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Blue Book Photo</label>
+                    <div style="display:flex; gap:6px;">
+                      <input type="text" id="newVehDocBlueBookPhoto" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                      <input type="file" id="newVehDocBlueBookFile" accept="image/*,.pdf" aria-label="Upload Blue Book" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehDocBlueBookPhoto')">
+                    </div>
+                  </div>
+                  <div>
+                    <label for="newVehDocBlueBookExpiry" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Blue Book Expiry</label>
+                    <input type="date" id="newVehDocBlueBookExpiry" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;">
+                  </div>
+                  <div>
+                    <label for="newVehDocTaxTokenPhoto" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Tax Token Photo</label>
+                    <div style="display:flex; gap:6px;">
+                      <input type="text" id="newVehDocTaxTokenPhoto" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                      <input type="file" id="newVehDocTaxTokenFile" accept="image/*,.pdf" aria-label="Upload Tax Token" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehDocTaxTokenPhoto')">
+                    </div>
+                  </div>
+                  <div>
+                    <label for="newVehDocTaxTokenExpiry" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Tax Token Expiry</label>
+                    <input type="date" id="newVehDocTaxTokenExpiry" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;">
+                  </div>
+                  <div>
+                    <label for="newVehDocFitnessPhoto" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Fitness Certificate Photo</label>
+                    <div style="display:flex; gap:6px;">
+                      <input type="text" id="newVehDocFitnessPhoto" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                      <input type="file" id="newVehDocFitnessFile" accept="image/*,.pdf" aria-label="Upload Fitness Certificate" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehDocFitnessPhoto')">
+                    </div>
+                  </div>
+                  <div>
+                    <label for="newVehDocFitnessExpiry" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Fitness Expiry</label>
+                    <input type="date" id="newVehDocFitnessExpiry" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;">
+                  </div>
+                  <div>
+                    <label for="newVehDocInsurancePhoto" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Insurance Photo</label>
+                    <div style="display:flex; gap:6px;">
+                      <input type="text" id="newVehDocInsurancePhoto" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                      <input type="file" id="newVehDocInsuranceFile" accept="image/*,.pdf" aria-label="Upload Insurance" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehDocInsurancePhoto')">
+                    </div>
+                  </div>
+                  <div>
+                    <label for="newVehDocInsuranceExpiry" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Insurance Expiry</label>
+                    <input type="date" id="newVehDocInsuranceExpiry" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;">
+                  </div>
                 </div>
+              </div>
+
+              <!-- Regular Driver Selector / New Driver Inline -->
+              <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px;">
+                <label for="newVehPrimaryDriverId" style="font-size:0.78rem; color:var(--accent); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:8px;">Regular Driver Assignment</label>
+                <select id="newVehPrimaryDriverId" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" onchange="onOwnerNewVehDriverSelect(this.value)">
+                  <option value="">-- Select Existing Driver (Optional) --</option>
+                  <option value="__new__">+ Add New Driver Details</option>
+                </select>
+
+                <div id="newVehNewDriverBox" style="display:none; margin-top:12px; padding:14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.12); border-radius:10px;">
+                  <div style="font-size:0.75rem; color:var(--accent); font-weight:700; text-transform:uppercase; margin-bottom:10px;">New Driver Details</div>
+                  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+                    <div>
+                      <label for="newVehDriverName" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Driver Name *</label>
+                      <input type="text" id="newVehDriverName" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;" placeholder="Full Name">
+                    </div>
+                    <div>
+                      <label for="newVehDriverPhone" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Driver Mobile *</label>
+                      <input type="tel" id="newVehDriverPhone" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;" placeholder="017XXXXXXXX">
+                    </div>
+                    <div>
+                      <label for="newVehDriverLicense" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Driving License No *</label>
+                      <input type="text" id="newVehDriverLicense" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;" placeholder="DL-DH-XXXXXX">
+                    </div>
+                    <div>
+                      <label for="newVehDriverLicenseExpiry" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">License Expiry</label>
+                      <input type="date" id="newVehDriverLicenseExpiry" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;">
+                    </div>
+                    <div>
+                      <label for="newVehDriverEmergency" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Emergency Contact</label>
+                      <input type="tel" id="newVehDriverEmergency" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;" placeholder="018XXXXXXXX">
+                    </div>
+                    <div>
+                      <label for="newVehDriverNid" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">NID Number</label>
+                      <input type="text" id="newVehDriverNid" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;" placeholder="NID Number">
+                    </div>
+                    <div>
+                      <label for="newVehDriverPermAddr" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Permanent Address</label>
+                      <input type="text" id="newVehDriverPermAddr" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;" placeholder="Permanent address">
+                    </div>
+                    <div>
+                      <label for="newVehDriverPresAddr" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Present Address</label>
+                      <input type="text" id="newVehDriverPresAddr" class="f-input" style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%;" placeholder="Present address">
+                    </div>
+                    <div>
+                      <label for="newVehDriverPhoto" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">Driver Photo</label>
+                      <div style="display:flex; gap:6px;">
+                        <input type="text" id="newVehDriverPhoto" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                        <input type="file" id="newVehDriverPhotoFile" accept="image/*" aria-label="Upload Driver Photo" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehDriverPhoto')">
+                      </div>
+                    </div>
+                    <div>
+                      <label for="newVehDriverLicensePhoto" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">License Photo</label>
+                      <div style="display:flex; gap:6px;">
+                        <input type="text" id="newVehDriverLicensePhoto" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                        <input type="file" id="newVehDriverLicensePhotoFile" accept="image/*" aria-label="Upload Driver License Photo" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehDriverLicensePhoto')">
+                      </div>
+                    </div>
+                    <div>
+                      <label for="newVehDriverNidFront" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">NID Front</label>
+                      <div style="display:flex; gap:6px;">
+                        <input type="text" id="newVehDriverNidFront" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                        <input type="file" id="newVehDriverNidFrontFile" accept="image/*" aria-label="Upload Driver NID Front" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehDriverNidFront')">
+                      </div>
+                    </div>
+                    <div>
+                      <label for="newVehDriverNidBack" style="font-size:0.72rem; color:var(--text-tertiary); display:block; margin-bottom:4px;">NID Back</label>
+                      <div style="display:flex; gap:6px;">
+                        <input type="text" id="newVehDriverNidBack" class="f-input" style="flex:1; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" placeholder="URL or upload">
+                        <input type="file" id="newVehDriverNidBackFile" accept="image/*" aria-label="Upload Driver NID Back" style="width:95px; font-size:0.72rem;" onchange="handleOwnerModalFileUpload(this, 'newVehDriverNidBack')">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
+
             <div style="display:flex; gap:12px; margin-top:24px; justify-content:flex-end;">
                 <button type="button" class="btn btn-outline" style="border-radius:9999px; padding:8px 18px;" onclick="document.getElementById('addVehicleModal').style.display='none'">Cancel</button>
-                <button type="button" class="btn btn-accent" style="border-radius:9999px; padding:8px 22px; font-weight:800;" onclick="submitAddVehicle()">Add Vehicle</button>
+                <button type="button" class="btn btn-accent" id="btnSubmitAddVehicle" style="border-radius:9999px; padding:8px 22px; font-weight:800;" onclick="submitAddVehicle()">Submit Vehicle for Approval</button>
             </div>
         </div>
     </div>
@@ -742,7 +937,7 @@ ul { list-style: none; }
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
           <h3 style="font-family:var(--font-display);font-size:1.2rem;font-weight:700">Transaction History</h3>
           <div style="display:flex; gap:12px">
-            <input type="text" id="owner-search" class="f-input" placeholder="Search ID..." onkeyup="handleOwnerSearch(event)">
+            <input type="text" id="owner-search" aria-label="Search transactions by Booking ID" class="f-input" placeholder="Search ID, service, or vehicle..." oninput="handleOwnerSearch(event)" onkeyup="handleOwnerSearch(event)">
             <select class="f-input" aria-label="Filter Transactions by Status" onchange="setOwnerDateFilter(this.value)">
               <option value="">All Time</option><option value="Completed">Completed Only</option>
             </select>
@@ -843,9 +1038,9 @@ ul { list-style: none; }
               <button type="button" onclick="document.getElementById('editBusinessModal').style.display='none'" style="background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:1.2rem;"><i class="ph ph-x"></i></button>
             </div>
             <div style="display:flex; flex-direction:column; gap:16px;">
-                <input type="text" id="ebName" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white" placeholder="Business Name">
-                <input type="tel" id="ebPhone" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white" placeholder="Phone Number">
-                <input type="text" id="ebZones" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white" placeholder="Operating Zones (e.g. Dhaka, Sylhet)">
+                <input type="text" id="ebName" aria-label="Business Name" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white" placeholder="Business Name">
+                <input type="tel" id="ebPhone" aria-label="Business Phone Number" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white" placeholder="Phone Number">
+                <input type="text" id="ebZones" aria-label="Operating Zones" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white" placeholder="Operating Zones (e.g. Dhaka, Sylhet)">
             </div>
             <div style="display:flex; gap:12px; margin-top:24px; justify-content:flex-end;">
                 <button type="button" class="btn btn-outline" style="border-radius:9999px; padding:8px 18px;" onclick="document.getElementById('editBusinessModal').style.display='none'">Cancel</button>
@@ -867,7 +1062,7 @@ ul { list-style: none; }
                     <option value="Nagad">Nagad Mobile Banking</option>
                     <option value="Bank">Bank Account Transfer</option>
                 </select>
-                <input type="text" id="pmAccount" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white" placeholder="Account Number or Phone">
+                <input type="text" id="pmAccount" aria-label="Payout Account Number or Phone" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white" placeholder="Account Number or Phone">
             </div>
             <div style="display:flex; gap:12px; margin-top:24px; justify-content:flex-end;">
                 <button type="button" class="btn btn-outline" style="border-radius:9999px; padding:8px 18px;" onclick="document.getElementById('addPaymentModal').style.display='none'">Cancel</button>
@@ -887,11 +1082,11 @@ ul { list-style: none; }
             <input type="hidden" id="docCarId" value=""/>
             <div style="display:flex; flex-direction:column; gap:14px;">
                 <div>
-                  <label style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Vehicle Reference</label>
+                  <label for="docCarPlate" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Vehicle Reference</label>
                   <input type="text" id="docCarPlate" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%" readonly>
                 </div>
                 <div>
-                  <label style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Document Type</label>
+                  <label for="docType" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Document Type</label>
                   <select id="docType" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%">
                     <option value="Fitness Certificate">BRTA Fitness Certificate</option>
                     <option value="Tax Token">BRTA Tax Token</option>
@@ -900,11 +1095,11 @@ ul { list-style: none; }
                   </select>
                 </div>
                 <div>
-                  <label style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">New Expiration Date</label>
+                  <label for="docExpiryDate" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">New Expiration Date</label>
                   <input type="date" id="docExpiryDate" class="f-input" style="padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white; width:100%">
                 </div>
                 <div>
-                  <label style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Upload Document (PDF / Image)</label>
+                  <label for="docFileInput" style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; letter-spacing:0.05em; display:block; margin-bottom:6px;">Upload Document (PDF / Image)</label>
                   <input type="file" id="docFileInput" class="f-input" accept="image/*,.pdf" style="padding:8px 12px; background:rgba(255,255,255,0.04); border:1px dashed rgba(255,255,255,0.18); border-radius:8px; color:white; width:100%">
                 </div>
             </div>
@@ -970,11 +1165,35 @@ window.setBTab = setBTab;
     inventory: { page: 1, limit: 10, search: '', category: '', includeDeleted: false, ownerId: '' }
   };
   
+  function renderOwnerPayoutMethods(methods) {
+      const list = Array.isArray(methods) ? methods : [];
+      const bkash = list.find(m => String(m.type).toLowerCase() === 'bkash');
+      const bank = list.find(m => String(m.type).toLowerCase() === 'bank');
+      const nagad = list.find(m => String(m.type).toLowerCase() === 'nagad');
+      const bkEl = document.getElementById('pm-bkash-number');
+      const bankEl = document.getElementById('pm-bank-number');
+      if (bkEl && bkash) bkEl.textContent = bkash.account;
+      if (bankEl && bank) bankEl.textContent = `Acc: ${bank.account}`;
+      else if (bankEl && nagad) bankEl.textContent = `Nagad: ${nagad.account}`;
+  }
+
   // Set owner ID and profile from HttpOnly session
   async function initializeOwnerState() {
       await window.hydrateStatePromise;
       if (window.AppState && window.AppState.user) {
-          const u = window.AppState.user;
+          let u = window.AppState.user;
+          if (window.location.protocol !== 'file:') {
+              try {
+                  const profRes = await fetch('/api/users/profile', { credentials: 'include', headers: getOwnerAuthHeaders() });
+                  if (profRes.ok) {
+                      const profData = await profRes.json();
+                      if (profData.success && profData.user) {
+                          u = profData.user;
+                          window.AppState.user = u;
+                      }
+                  }
+              } catch (_) {}
+          }
           ownerState.ownerId = u.id;
           ownerState.bookings.ownerId = u.id;
           ownerState.inventory.ownerId = u.id;
@@ -991,26 +1210,88 @@ window.setBTab = setBTab;
           if (bizNameEl && u.name) bizNameEl.textContent = u.name;
           const bizPhoneEl = document.getElementById('owner-biz-phone');
           if (bizPhoneEl && u.phone) bizPhoneEl.textContent = u.phone;
+          const bizZonesEl = document.getElementById('owner-biz-zones');
+          if (bizZonesEl && u.zones) bizZonesEl.textContent = u.zones;
+          renderOwnerPayoutMethods(u.payoutMethods);
       }
+  }
+
+  function getOwnerAuthHeaders() {
+    const h = { 'Content-Type': 'application/json' };
+    try {
+      const tok = localStorage.getItem('rownaa_session_token');
+      if (tok) h['Authorization'] = `Bearer ${tok}`;
+    } catch (e) {}
+    return h;
+  }
+
+  function extractOwnerCarFare(b) {
+    if (!b) return 0;
+    const targetOwnerId = ownerState.ownerId || (window.AppState && window.AppState.user && (window.AppState.user.id || window.AppState.user.userId));
+    if (targetOwnerId && Array.isArray(b.assignments) && b.assignments.length > 0) {
+      const myAssigns = b.assignments.filter(a => a.ownerId === targetOwnerId);
+      if (myAssigns.length > 0) {
+        const rowSum = myAssigns.reduce((sum, a) => {
+          const rf = Number(a.rowCarFare);
+          return sum + (Number.isFinite(rf) && rf > 0 ? rf : 0);
+        }, 0);
+        if (rowSum > 0) return rowSum;
+      }
+    }
+    if (b.carFare !== undefined && b.carFare !== null && !isNaN(Number(b.carFare))) {
+      return Number(b.carFare);
+    }
+    if (b.quoteStatus === 'awaiting_quote') return 0;
+    return parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0;
+  }
+
+  function escOwnerHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t));
+  }
+
+  function safeOwnerImgUrl(url, fallback) {
+    const s = String(url || '').trim();
+    if (!s) return fallback;
+    if (/^(https?:\/\/|data:image\/(png|jpeg|jpg|webp|gif);base64,|[a-zA-Z0-9_\-./]+$)/i.test(s)) {
+      return escOwnerHtml(s);
+    }
+    return fallback;
   }
 
   async function renderOwnerBookings() {
     if(!window.BookingsManager) return;
     
-    // Calculate KPIs for this specific owner
+    // Calculate KPIs for this specific owner (strictly on carFare, zero decoration exposure)
     const targetOwnerId = ownerState.ownerId || (window.AppState && window.AppState.user && window.AppState.user.id);
     const allRawBooks = await window.BookingsManager.getAll();
     const allBooks = allRawBooks.filter(b => {
-      if (!targetOwnerId) return true;
-      return b.ownerId === targetOwnerId || (!b.ownerId && (targetOwnerId === 'biz-001' || targetOwnerId === 'fleet-rownaa-official')) || b.ownerId === 'fleet-rownaa-official';
+      if (!targetOwnerId) return false;
+      const inAssign = Array.isArray(b.assignments) && b.assignments.some(a => a.ownerId === targetOwnerId);
+      return b.ownerId === targetOwnerId || inAssign;
     });
+
+    // Fetch real settled payout ledger from /api/payouts
+    const payoutByBooking = new Map();
+    if (window.location.protocol !== 'file:') {
+      try {
+        const pRes = await fetch('/api/payouts', { credentials: 'include', headers: getOwnerAuthHeaders() });
+        if (pRes.ok) {
+          const pData = await pRes.json();
+          (pData.payouts || []).forEach(p => payoutByBooking.set(p.bookingId, p));
+        }
+      } catch (_) {}
+    }
+
     let totalEarned = 0;
     let pendingPayout = 0;
     
     allBooks.forEach(b => {
-      const val = parseInt((b.price || '0').replace(/[^0-9]/g, '')) || 0;
+      const val = extractOwnerCarFare(b);
+      const settled = payoutByBooking.get(b.id);
       if (b.status === 'Completed') {
         totalEarned += val;
+        if (!settled) pendingPayout += val;
       } else if (b.status === 'Confirmed') {
         pendingPayout += val;
       }
@@ -1027,35 +1308,36 @@ window.setBTab = setBTab;
     if(document.getElementById('kpi-commission')) document.getElementById('kpi-commission').textContent = fmt(commission);
     if(document.getElementById('kpi-pending')) document.getElementById('kpi-pending').textContent = fmt(pendingNet);
 
-    // We treat this user as an owner who sees all bookings for MVP.
     const res = await window.BookingsManager.getPaginated(ownerState.bookings);
     const tbody = document.getElementById('owner-payouts');
     const pag = document.getElementById('owner-pagination');
     if(!tbody || !pag) return;
 
     if(res.data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-tertiary)">No transaction history.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-tertiary)">No transaction history.</td></tr>';
       pag.innerHTML = '';
       return;
     }
 
     let html = '';
     res.data.forEach(b => {
-      // Fake a fee calculation
-      const val = parseInt((b.price || '0').replace(/[^0-9]/g, '')) || 0;
+      const val = extractOwnerCarFare(b);
       const fee = Math.round(val * 0.1);
       const net = val - fee;
+      const fareLabel = b.quoteStatus === 'awaiting_quote' && val === 0 ? 'Awaiting Quote' : `৳ ${val.toLocaleString()}`;
+      const settled = payoutByBooking.get(b.id);
+      const isPaid = Boolean(settled && settled.status === 'Paid');
       
       html += `
         <tr>
-          <td>${(b.dateTime || '').split(' ')[0]}</td>
-          <td style="font-family:monospace;color:var(--text-secondary)">${b.id}</td>
-          <td>${b.service ? b.service.toUpperCase() : ''}</td>
-          <td>${b.price || '৳0'}</td>
-          <td style="color:var(--warning)">-৳ ${fee}</td>
-          <td class="t-amt" style="color:var(--success)">৳ ${net}</td>
-          <td><span class="status-badge ${b.status === 'Completed' ? 'active' : 'st-pending'}">${b.status === 'Completed' ? 'Paid to Bank' : 'Pending'}</span></td>
-          <td><a href="invoice.html?id=${b.id}" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none" title="View Invoice"><i class="ph ph-receipt"></i></a></td>
+          <td>${escOwnerHtml((b.dateTime || '').split(' ')[0])}</td>
+          <td style="font-family:monospace;color:var(--text-secondary)">${escOwnerHtml(b.id)}</td>
+          <td>${escOwnerHtml(b.service ? b.service.toUpperCase() : '')}</td>
+          <td>${fareLabel}</td>
+          <td style="color:var(--warning)">-৳ ${fee.toLocaleString()}</td>
+          <td class="t-amt" style="color:var(--success)">৳ ${net.toLocaleString()}</td>
+          <td><span class="status-badge ${isPaid ? 'active' : 'st-pending'}">${isPaid ? escOwnerHtml('Paid (' + (settled.method || 'Bank/bKash') + ')') : 'Pending Payout'}</span></td>
+          <td><a href="invoice.html?id=${encodeURIComponent(b.id || '')}" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none" title="View Invoice"><i class="ph ph-receipt"></i></a></td>
         </tr>
       `;
     });
@@ -1072,12 +1354,16 @@ window.setBTab = setBTab;
 
   function changeOwnerPage(p) { ownerState.bookings.page = p; renderOwnerBookings(); }
 
+  let ownerSearchTimer = null;
   function handleOwnerSearch(e) {
-    if(e.key === 'Enter') {
-      ownerState.bookings.search = e.target.value;
+    if (ownerSearchTimer) clearTimeout(ownerSearchTimer);
+    const run = () => {
+      ownerState.bookings.search = (e.target.value || '').trim();
       ownerState.bookings.page = 1;
       renderOwnerBookings();
-    }
+    };
+    if (e.key === 'Enter') run();
+    else ownerSearchTimer = setTimeout(run, 250);
   }
 
   function setOwnerDateFilter(val) {
@@ -1101,16 +1387,84 @@ window.setBTab = setBTab;
   window.onOwnerFleetStatusFilter = onOwnerFleetStatusFilter;
 
   async function renderOwnerFleet() {
-    if(!window.InventoryManager) return;
-    const res = await window.InventoryManager.getPaginated(ownerState.inventory);
     const container = document.getElementById('owner-fleet-list');
     if(!container) return;
 
-    let filteredCars = res.data || [];
+    let filteredCars = [];
+    let usedRegistry = false;
+    if (window.location.protocol !== 'file:') {
+      try {
+        const regRes = await fetch('/api/fleet-registry/vehicles?approvalStatus=all', {
+          credentials: 'include',
+          headers: getOwnerAuthHeaders()
+        });
+        if (regRes.ok) {
+          const regJson = await regRes.json();
+          if (Array.isArray(regJson.vehicles)) {
+            filteredCars = regJson.vehicles;
+            usedRegistry = true;
+          }
+        }
+      } catch (e) {}
+    }
+    if (!usedRegistry && window.InventoryManager) {
+      const res = await window.InventoryManager.getPaginated(ownerState.inventory);
+      filteredCars = res.data || [];
+    }
+
+    if (ownerState.inventory.search) {
+      const q = ownerState.inventory.search.toLowerCase();
+      filteredCars = filteredCars.filter(c =>
+        (c.name && c.name.toLowerCase().includes(q)) ||
+        (c.registration && c.registration.toLowerCase().includes(q)) ||
+        (c.category && c.category.toLowerCase().includes(q))
+      );
+    }
+
     if (ownerState.inventory.statusFilter === 'active') {
       filteredCars = filteredCars.filter(c => c.isActive);
     } else if (ownerState.inventory.statusFilter === 'offline') {
       filteredCars = filteredCars.filter(c => !c.isActive);
+    }
+
+    // Dynamically check expiring vehicle documents for Home alert banner
+    const alertBanner = document.getElementById('owner-doc-alert-banner');
+    const alertMsg = document.getElementById('owner-doc-alert-msg');
+    const alertBtn = document.getElementById('owner-doc-alert-btn');
+    if (alertBanner) {
+      let urgentDoc = null;
+      const nowMs = Date.now();
+      for (const car of filteredCars) {
+        const docs = car.documents || {};
+        for (const [key, val] of Object.entries(docs)) {
+          if (val && val.expiry) {
+            const expMs = Date.parse(val.expiry);
+            if (!isNaN(expMs)) {
+              const days = Math.ceil((expMs - nowMs) / (24 * 60 * 60 * 1000));
+              if (days <= 30 && (!urgentDoc || days < urgentDoc.days)) {
+                const labelMap = { fitness: 'Fitness Certificate', taxToken: 'Tax Token', blueBook: 'Reg. Paper', insurance: 'Commercial Insurance' };
+                urgentDoc = { car, docType: labelMap[key] || key, days, expiry: val.expiry };
+              }
+            }
+          }
+        }
+      }
+      if (urgentDoc) {
+        alertBanner.style.display = 'flex';
+        const plateText = `${urgentDoc.car.name || 'Vehicle'} (${urgentDoc.car.registration || 'N/A'})`;
+        if (alertMsg) {
+          alertMsg.textContent = urgentDoc.days <= 0
+            ? `The ${urgentDoc.docType} for ${plateText} expired on ${urgentDoc.expiry}.`
+            : `The ${urgentDoc.docType} for ${plateText} expires in ${urgentDoc.days} day(s) (${urgentDoc.expiry}).`;
+        }
+        if (alertBtn) {
+          alertBtn.dataset.plate = plateText;
+          alertBtn.dataset.docType = urgentDoc.docType;
+          alertBtn.dataset.carId = urgentDoc.car.id || '';
+        }
+      } else {
+        alertBanner.style.display = 'none';
+      }
     }
 
     if(filteredCars.length === 0) {
@@ -1128,7 +1482,7 @@ window.setBTab = setBTab;
     filteredCars.forEach(car => {
       const title = car.name || `${car.brand || ''} ${car.model || ''}`.trim() || 'Vehicle';
       const type = car.category || car.type || 'Sedan';
-      const image = car.image || 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80';
+      const image = (Array.isArray(car.photos) && car.photos[0]) || car.image || 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80';
       let rate = car.baseRate;
       if (window.PricingEngine) {
         const norm = window.PricingEngine._normalizeCategory(type || title);
@@ -1137,39 +1491,57 @@ window.setBTab = setBTab;
       }
       rate = rate || 2000;
       const partnerPayout = Math.round(rate * 0.90);
+
+      const appStatus = (car.approvalStatus || 'approved').toLowerCase();
+      const appLabel = appStatus === 'approved' ? 'Approved' : (appStatus === 'rejected' ? 'Rejected' : 'Pending Review');
+      const appCls = appStatus === 'approved' ? 'active' : (appStatus === 'rejected' ? 'alert' : 'pending');
+
+      const regCase = car.registrationCase || 'case_3';
+      const caseLabel = regCase === 'case_1' ? 'Case 1: Owner-Driver' : (regCase === 'case_2' ? 'Case 2: Separate' : 'Case 3: Org');
+      const drvName = car.primaryDriverName || car.primaryDriver?.name || '';
+      const drvPhone = car.primaryDriverPhone || car.primaryDriver?.phone || '';
+      const driverHtml = drvName
+        ? `<span><i class="ph-fill ph-steering-wheel"></i> Regular Driver: ${escOwnerHtml(drvName)} ${drvPhone ? '(' + escOwnerHtml(drvPhone) + ')' : ''}</span>`
+        : `<span><i class="ph-fill ph-steering-wheel"></i> Driver: Unassigned</span>`;
       
+      const defaultImg = 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80';
       html += `
         <div class="data-card car-card">
           <div class="cc-img">
-            <img src="${image}" alt="${title}" onerror="this.src='https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80'"/>
-            <div class="cc-plate">${car.registration || 'DHAKA METRO'}</div>
+            <img src="${safeOwnerImgUrl(image, defaultImg)}" alt="${escOwnerHtml(title)}" onerror="this.src='${defaultImg}'"/>
+            <div class="cc-plate">${escOwnerHtml(car.registration || 'DHAKA METRO')}</div>
           </div>
           <div class="cc-body">
             <div class="cc-head">
               <div>
-                <div class="cc-title">${title}</div>
-                <div class="cc-meta">
-                  <span><i class="ph-fill ph-car-profile"></i> ${type}</span>
-                  <span><i class="ph-fill ph-users"></i> ${car.seats || 4} Seats</span>
+                <div class="cc-title">${escOwnerHtml(title)}</div>
+                <div class="cc-meta" style="flex-wrap:wrap;">
+                  <span><i class="ph-fill ph-car-profile"></i> ${escOwnerHtml(type)}</span>
+                  <span><i class="ph-fill ph-users"></i> ${Number(car.seats) || 4} Seats</span>
                   <span><i class="ph-fill ph-money"></i> ৳${rate.toLocaleString()} / base · Net: ৳${partnerPayout.toLocaleString()} (90%)</span>
+                  ${driverHtml}
                 </div>
               </div>
-              <span class="status-badge ${car.isActive ? 'active' : 'st-pending'}">${car.isActive ? 'Active' : 'Pending'}</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <span class="status-badge ongoing">${caseLabel}</span>
+                <span class="status-badge ${appCls}">${appLabel}</span>
+                <span class="status-badge ${car.isActive ? 'active' : 'pending'}">${car.isActive ? 'Online' : 'Offline'}</span>
+              </div>
             </div>
             
             <div class="cc-docs">
-              <div class="cc-doc" style="cursor:pointer" onclick="openDocRenewModal('${car.registration || title}', 'Reg. Paper', '${car.id}')" title="Click to renew/update"><i class="ph-fill ph-check-circle"></i> Reg. Paper</div>
-              <div class="cc-doc" style="cursor:pointer" onclick="openDocRenewModal('${car.registration || title}', 'Tax Token', '${car.id}')" title="Click to renew/update"><i class="ph-fill ph-check-circle"></i> Tax Token</div>
-              <div class="cc-doc" style="cursor:pointer" onclick="openDocRenewModal('${car.registration || title}', 'Fitness Certificate', '${car.id}')" title="Click to renew/update"><i class="ph-fill ph-check-circle"></i> Fitness</div>
+              <div class="cc-doc" style="cursor:pointer" data-doc-plate="${escOwnerHtml(car.registration || title)}" data-doc-type="Reg. Paper" data-doc-car-id="${escOwnerHtml(car.id)}" onclick="openDocRenewModal(this.dataset.docPlate, this.dataset.docType, this.dataset.docCarId)" title="Click to renew/update"><i class="ph-fill ph-check-circle"></i> Reg. Paper</div>
+              <div class="cc-doc" style="cursor:pointer" data-doc-plate="${escOwnerHtml(car.registration || title)}" data-doc-type="Tax Token" data-doc-car-id="${escOwnerHtml(car.id)}" onclick="openDocRenewModal(this.dataset.docPlate, this.dataset.docType, this.dataset.docCarId)" title="Click to renew/update"><i class="ph-fill ph-check-circle"></i> Tax Token</div>
+              <div class="cc-doc" style="cursor:pointer" data-doc-plate="${escOwnerHtml(car.registration || title)}" data-doc-type="Fitness Certificate" data-doc-car-id="${escOwnerHtml(car.id)}" onclick="openDocRenewModal(this.dataset.docPlate, this.dataset.docType, this.dataset.docCarId)" title="Click to renew/update"><i class="ph-fill ph-check-circle"></i> Fitness</div>
             </div>
 
             <div class="cc-footer">
               <div class="cc-avail">
                 Status: ${car.isActive ? 'Available for Booking' : 'Offline'}
-                <div class="toggle-switch ${car.isActive ? 'on' : ''}" onclick="toggleAvail('${car.id}', this)"></div>
+                <button type="button" role="switch" aria-checked="${car.isActive ? 'true' : 'false'}" aria-label="Toggle availability for ${escOwnerHtml(title)}" class="toggle-switch ${car.isActive ? 'on' : ''}" data-toggle-car-id="${escOwnerHtml(car.id)}" onclick="toggleAvail(this.dataset.toggleCarId, this)"></button>
               </div>
               <div style="display:flex;gap:8px">
-                <button class="btn btn-outline btn-sm" onclick="openDocRenewModal('${car.registration || title}', 'Fitness Certificate', '${car.id}')"><i class="ph ph-file-arrow-up"></i> Renew Docs</button>
+                <button class="btn btn-outline btn-sm" data-doc-plate="${escOwnerHtml(car.registration || title)}" data-doc-type="Fitness Certificate" data-doc-car-id="${escOwnerHtml(car.id)}" onclick="openDocRenewModal(this.dataset.docPlate, this.dataset.docType, this.dataset.docCarId)"><i class="ph ph-file-arrow-up"></i> Renew Docs</button>
               </div>
             </div>
           </div>
@@ -1184,7 +1556,10 @@ window.setBTab = setBTab;
     if (!window.BookingsManager) return;
     const currentOwnerId = ownerState.ownerId || 'biz-001';
     const all = await window.BookingsManager.getAll();
-    const myBookings = all.filter(b => b.ownerId === currentOwnerId || !b.ownerId);
+    const myBookings = all.filter(b => {
+      const inAssign = Array.isArray(b.assignments) && b.assignments.some(a => a.ownerId === currentOwnerId);
+      return b.ownerId === currentOwnerId || inAssign || !b.ownerId;
+    });
 
     const newReqs = myBookings.filter(b => b.status === 'Pending' && !b.deletedAt);
     const upcoming = myBookings.filter(b => b.status === 'Confirmed' && !b.deletedAt);
@@ -1225,44 +1600,56 @@ window.setBTab = setBTab;
     // Helper to generate a booking card
     function makeCard(b, type) {
       const route = b.pickupLocation ? `${b.pickupLocation} → ${b.dropoffLocation || 'Destination'}` : (b.service || 'Rental');
+      const safeId = escOwnerHtml(b.id);
+      const safeTel = String(b.customerPhone || '').replace(/[^0-9+]/g, '');
       let actions = '';
       if (type === 'new') {
         actions = `
-          <button class="btn btn-accent btn-sm" onclick="acceptBooking('${b.id}')"><i class="ph ph-check"></i> Accept</button>
-          <button class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger)" onclick="rejectBooking('${b.id}')"><i class="ph ph-x"></i> Reject</button>
+          <button class="btn btn-accent btn-sm" data-booking-id="${safeId}" onclick="acceptBooking(this.dataset.bookingId)"><i class="ph ph-check"></i> Accept</button>
+          <button class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger)" data-booking-id="${safeId}" onclick="rejectBooking(this.dataset.bookingId)"><i class="ph ph-x"></i> Reject</button>
         `;
       } else if (type === 'upcoming') {
         actions = `
-          <button class="btn btn-primary btn-sm" onclick="startTrip('${b.id}', this)"><i class="ph ph-play"></i> Start Trip</button>
-          <button class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger)" onclick="rejectBooking('${b.id}')">Cancel</button>
+          <button class="btn btn-primary btn-sm" data-booking-id="${safeId}" onclick="startTrip(this.dataset.bookingId, this)"><i class="ph ph-play"></i> Start Trip</button>
+          <button class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger)" data-booking-id="${safeId}" onclick="rejectBooking(this.dataset.bookingId)">Cancel</button>
         `;
       } else if (type === 'ongoing') {
         actions = `
-          <button class="btn btn-accent btn-sm" onclick="completeTrip('${b.id}', this)"><i class="ph ph-check-circle"></i> Complete Trip</button>
-          <a href="tel:${b.customerPhone || ''}" class="btn btn-outline btn-sm" style="text-decoration:none"><i class="ph ph-phone"></i> Call Rider</a>
+          <button class="btn btn-accent btn-sm" data-booking-id="${safeId}" onclick="completeTrip(this.dataset.bookingId, this)"><i class="ph ph-check-circle"></i> Complete Trip</button>
+          ${safeTel ? `<a href="tel:${escOwnerHtml(safeTel)}" class="btn btn-outline btn-sm" style="text-decoration:none"><i class="ph ph-phone"></i> Call Rider</a>` : ''}
         `;
       } else {
         actions = `
-          <a href="invoice.html?id=${b.id}" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none"><i class="ph ph-receipt"></i> Invoice</a>
+          <a href="invoice.html?id=${encodeURIComponent(b.id || '')}" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none"><i class="ph ph-receipt"></i> Invoice</a>
         `;
       }
+
+      const carFareNum = extractOwnerCarFare(b);
+      const ownerFareDisplay = b.quoteStatus === 'awaiting_quote' && carFareNum === 0 ? 'Awaiting Quote' : `৳ ${carFareNum.toLocaleString()}`;
+      const ownerNetDisplay = b.quoteStatus === 'awaiting_quote' && carFareNum === 0 ? 'Pending Quote' : `৳ ${Math.round(carFareNum * 0.90).toLocaleString()} (90%)`;
+      const hasReplacement = Boolean(b.isReplacementDriver) || (Array.isArray(b.assignments) && b.assignments.some(a => a.isReplacementDriver));
+      const driverBadge = b.driverName
+        ? `<div><span style="color:var(--text-tertiary)">Assigned Driver:</span> <strong>${escOwnerHtml(b.driverName)}${b.driverPhone ? ' (' + escOwnerHtml(b.driverPhone) + ')' : ''}</strong>${hasReplacement ? ' <span class="status-badge pending" style="margin-left:6px;">Replacement Driver (বদলি ড্রাইভার)</span>' : ''}</div>`
+        : `<div><span style="color:var(--text-tertiary)">Assigned Driver:</span> <span style="color:var(--warning)">Pending Assignment</span></div>`;
 
       return `
         <div class="data-card booking-card" style="background:var(--bg-panel);border:1px solid var(--border-subtle);border-radius:var(--border-rad);padding:20px;margin-bottom:16px;">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
             <div>
-              <div style="font-size:0.8rem;font-family:monospace;color:var(--text-secondary);margin-bottom:4px">#${b.id.slice(0, 8)} · <span style="text-transform:uppercase">${b.service || 'Standard'}</span></div>
-              <div style="font-size:1.1rem;font-weight:700;color:var(--text-primary)">${b.vehicle || 'Standard Vehicle'}</div>
+              <div style="font-size:0.8rem;font-family:monospace;color:var(--text-secondary);margin-bottom:4px">#${escOwnerHtml(String(b.id || '').slice(0, 8))} · <span style="text-transform:uppercase">${escOwnerHtml(b.service || 'Standard')}</span></div>
+              <div style="font-size:1.1rem;font-weight:700;color:var(--text-primary)">${escOwnerHtml(b.vehicle || 'Standard Vehicle')}</div>
             </div>
-            <span class="status-badge ${b.status === 'Confirmed' ? 'active' : (b.status === 'Completed' ? 'st-approved' : (b.status === 'Cancelled' ? 'st-rejected' : 'st-pending'))}">${b.status}</span>
+            <span class="status-badge ${b.status === 'Confirmed' ? 'active' : (b.status === 'Completed' ? 'active' : (b.status === 'Cancelled' ? 'alert' : 'pending'))}">${escOwnerHtml(b.status)}</span>
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:12px;background:var(--bg-base);padding:12px;border-radius:8px;margin-bottom:16px;font-size:0.85rem">
-            <div><span style="color:var(--text-tertiary)">Rider:</span> <strong>${b.customerName || 'Valued Customer'}</strong></div>
-            <div><span style="color:var(--text-tertiary)">Phone:</span> <strong>${b.customerPhone || 'N/A'}</strong></div>
-            <div><span style="color:var(--text-tertiary)">Route:</span> <strong>${route}</strong></div>
-            <div><span style="color:var(--text-tertiary)">Schedule:</span> <strong>${b.dateTime || 'Immediate'}</strong></div>
-            <div><span style="color:var(--text-tertiary)">Total Fare:</span> <strong style="color:var(--accent)">${b.price || '৳0'}</strong></div>
+            <div><span style="color:var(--text-tertiary)">Rider:</span> <strong>${escOwnerHtml(b.customerName || 'Valued Customer')}</strong></div>
+            <div><span style="color:var(--text-tertiary)">Phone:</span> <strong>${escOwnerHtml(b.customerPhone || 'N/A')}</strong></div>
+            <div><span style="color:var(--text-tertiary)">Route:</span> <strong>${escOwnerHtml(route)}</strong></div>
+            <div><span style="color:var(--text-tertiary)">Schedule:</span> <strong>${escOwnerHtml(b.dateTime || 'Immediate')}</strong></div>
+            <div><span style="color:var(--text-tertiary)">Car Fare:</span> <strong style="color:var(--accent)">${ownerFareDisplay}</strong></div>
+            <div><span style="color:var(--text-tertiary)">Net Payout:</span> <strong style="color:var(--success)">${ownerNetDisplay}</strong></div>
+            ${driverBadge}
           </div>
 
           <div style="display:flex;justify-content:flex-end;gap:8px">
@@ -1337,8 +1724,122 @@ window.handleOwnerSearch = handleOwnerSearch;
 window.setOwnerDateFilter = setOwnerDateFilter;
 window.renderOwnerFleet = renderOwnerFleet;
 
+const OWNER_CAR_CATEGORIES = [
+  { id: 'sedan_economy', name: 'Sedan Economy (4 Seats)', seats: 4 },
+  { id: 'sedan_standard', name: 'Sedan (Standard) (4 Seats)', seats: 4 },
+  { id: 'sedan_premium', name: 'Sedan Premium (4 Seats)', seats: 4 },
+  { id: 'noah', name: 'Noah / Voxy (7 Seats)', seats: 7 },
+  { id: 'chander_gari', name: 'Chander Gari (8 Seats)', seats: 8 },
+  { id: 'hiace', name: 'HiAce Microbus (11 Seats)', seats: 11 },
+  { id: 'luxury_prado', name: 'Luxury (Prado / Camry) (6 Seats)', seats: 6 }
+];
+
+const OWNER_AMBULANCE_FALLBACK = [
+  { id: 'general_ambulance', name: 'General Ambulance', seats: 2, baseFare: 2500 },
+  { id: 'ac_ambulance', name: 'AC Ambulance', seats: 2, baseFare: 3500 },
+  { id: 'icu_oxygen_ambulance', name: 'ICU / Oxygen Ambulance', seats: 2, baseFare: 5000 },
+  { id: 'freezer_van', name: 'Freezer Van (Deceased)', seats: 2, baseFare: 4500 }
+];
+
+function getOwnerCategoryOptions(domain) {
+  if (domain === 'ambulance') {
+    const live = window.PricingEngine?.config?.ambulance?.categories;
+    if (Array.isArray(live) && live.length > 0) {
+      return live.filter(c => c.active !== false).map(c => {
+        const fb = OWNER_AMBULANCE_FALLBACK.find(x => x.id === c.id);
+        return { id: c.id, name: c.name, seats: 2, baseFare: c.baseFare !== undefined ? Number(c.baseFare) : (fb ? fb.baseFare : 3000) };
+      });
+    }
+    return OWNER_AMBULANCE_FALLBACK.slice();
+  }
+  const liveCars = window.PricingEngine?.config?.hourly?.categories;
+  if (Array.isArray(liveCars) && liveCars.length > 0) {
+    return liveCars.filter(c => c.active !== false).map(c => ({
+      id: c.id,
+      name: `${c.name} (${c.seats || 4} Seats)`,
+      seats: c.seats || 4,
+      baseFare: c.rate4h || 2000
+    }));
+  }
+  return OWNER_CAR_CATEGORIES.slice();
+}
+
+window.handleOwnerModalFileUpload = function(fileInput, targetId) {
+  const file = fileInput?.files?.[0];
+  const target = document.getElementById(targetId);
+  if (!file || !target) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    target.value = reader.result || '';
+  };
+  reader.readAsDataURL(file);
+};
+
+window.onOwnerVehDomainChange = function() {
+  const domain = document.getElementById('newVehDomain')?.value || 'car';
+  const catSel = document.getElementById('newVehCategory');
+  const eqSec = document.getElementById('newVehEquipSection');
+  if (eqSec) eqSec.style.display = domain === 'ambulance' ? 'block' : 'none';
+
+  const list = getOwnerCategoryOptions(domain);
+  if (catSel) {
+    const prev = catSel.value;
+    catSel.innerHTML = list.map(c => `<option value="${escOwnerHtml(c.id)}">${escOwnerHtml(c.name)}</option>`).join('');
+    if (prev && list.some(c => c.id === prev)) {
+      catSel.value = prev;
+    } else if (list[0]) {
+      catSel.value = domain === 'car' && list.some(c => c.id === 'sedan_standard') ? 'sedan_standard' : list[0].id;
+    }
+    onOwnerCategorySelect(catSel.value);
+  }
+};
+
+window.onOwnerNewVehDriverSelect = function(val) {
+  const box = document.getElementById('newVehNewDriverBox');
+  if (box) box.style.display = val === '__new__' ? 'block' : 'none';
+};
+
+async function loadOwnerModalDrivers() {
+  const sel = document.getElementById('newVehPrimaryDriverId');
+  if (!sel) return;
+  let drivers = [];
+  if (window.location.protocol !== 'file:') {
+    try {
+      const res = await fetch('/api/fleet-registry/drivers', {
+        credentials: 'include',
+        headers: getOwnerAuthHeaders()
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.drivers)) drivers = data.drivers;
+      }
+    } catch (e) {}
+  }
+  const opts = [
+    `<option value="">-- Select Existing Driver (Optional) --</option>`,
+    ...drivers.map(d => `<option value="${escOwnerHtml(d.id)}">${escOwnerHtml(d.name)} ${d.phone ? '(' + escOwnerHtml(d.phone) + ')' : ''}</option>`),
+    `<option value="__new__">+ Add New Driver Details</option>`
+  ];
+  sel.innerHTML = opts.join('');
+  onOwnerNewVehDriverSelect(sel.value);
+}
+
+window.openAddVehicleModal = async function() {
+  const modal = document.getElementById('addVehicleModal');
+  if (!modal) return;
+  const domainEl = document.getElementById('newVehDomain');
+  if (domainEl) domainEl.value = 'car';
+  onOwnerVehDomainChange();
+  modal.style.display = 'block';
+  await loadOwnerModalDrivers();
+};
+
 function onOwnerCategorySelect(cat) {
-  let seats = 4;
+  const domain = document.getElementById('newVehDomain')?.value || 'car';
+  const list = getOwnerCategoryOptions(domain);
+  const matched = list.find(c => c.id === cat);
+
+  let seats = matched?.seats || (domain === 'ambulance' ? 2 : 4);
   if (cat === 'noah') seats = 7;
   else if (cat === 'chander_gari') seats = 8;
   else if (cat === 'hiace') seats = 11;
@@ -1347,8 +1848,8 @@ function onOwnerCategorySelect(cat) {
   const seatsInput = document.getElementById('newVehSeats');
   if (seatsInput) seatsInput.value = seats;
 
-  let baseRate = 2000;
-  if (window.PricingEngine) {
+  let baseRate = matched?.baseFare || 2000;
+  if (domain === 'car' && window.PricingEngine) {
     const hourly = window.PricingEngine.calculateHourly(cat, false, 0, 0);
     if (hourly) baseRate = hourly.baseFare;
   }
@@ -1374,8 +1875,7 @@ window.updatePartnerPayoutNotice = updatePartnerPayoutNotice;
 window.addEventListener('pricingUpdated', () => {
   if (typeof renderOwnerFleet === 'function') renderOwnerFleet();
   if (typeof renderOwnerStats === 'function') renderOwnerStats();
-  const catSel = document.getElementById('newVehCategory');
-  if (catSel) onOwnerCategorySelect(catSel.value);
+  if (document.getElementById('newVehDomain')) onOwnerVehDomainChange();
 });
 window.addEventListener('storage', (e) => {
   if (e.key === 'rownaa_master_pricing') {
@@ -1385,27 +1885,145 @@ window.addEventListener('storage', (e) => {
 });
 
 window.submitAddVehicle = async function() {
-    const name = document.getElementById('newVehName').value.trim();
-    const catSelect = document.getElementById('newVehCategory');
-    const category = catSelect ? catSelect.options[catSelect.selectedIndex].text : 'Sedan Standard';
-    const baseRate = document.getElementById('newVehBaseRate').value.trim();
-    const seats = document.getElementById('newVehSeats').value.trim();
-    if(!name || !baseRate) { alert('Name and Base Rate are required.'); return; }
-    
-    const payload = {
-        name, category: category || 'Sedan', 
-        baseRate: parseInt(baseRate), 
-        seats: parseInt(seats) || 4,
-        ownerId: ownerState.ownerId || (window.AppState && window.AppState.user ? window.AppState.user.id : 'biz-001'),
-        hasAc: true, isActive: true
+    const domain = document.getElementById('newVehDomain')?.value || 'car';
+    const name = document.getElementById('newVehName')?.value.trim() || '';
+    const model = document.getElementById('newVehModel')?.value.trim() || name;
+    const category = document.getElementById('newVehCategory')?.value || (domain === 'ambulance' ? 'general_ambulance' : 'sedan_standard');
+    const registration = document.getElementById('newVehReg')?.value.trim() || '';
+    const year = document.getElementById('newVehYear')?.value.trim() || '2021';
+    const color = document.getElementById('newVehColor')?.value.trim() || 'White';
+    const baseRate = parseInt(document.getElementById('newVehBaseRate')?.value.trim() || '2000', 10) || 2000;
+    const seats = parseInt(document.getElementById('newVehSeats')?.value.trim() || (domain === 'ambulance' ? '2' : '4'), 10) || 4;
+
+    if (!name || !registration || !category) {
+        alert('Vehicle Name, Registration Number, and Category are required.');
+        return;
+    }
+
+    const equipmentChecklist = [];
+    if (domain === 'ambulance') {
+        document.querySelectorAll('input[name="newVehEq"]:checked').forEach(cb => equipmentChecklist.push(cb.value));
+    }
+
+    const photos = [
+        document.getElementById('newVehPhotoFront')?.value.trim() || '',
+        document.getElementById('newVehPhotoSide')?.value.trim() || '',
+        document.getElementById('newVehPhotoInside')?.value.trim() || '',
+        document.getElementById('newVehPhotoBack')?.value.trim() || ''
+    ].filter(Boolean);
+
+    const documents = {
+        blueBook: {
+            photo: document.getElementById('newVehDocBlueBookPhoto')?.value.trim() || '',
+            expiry: document.getElementById('newVehDocBlueBookExpiry')?.value || ''
+        },
+        taxToken: {
+            photo: document.getElementById('newVehDocTaxTokenPhoto')?.value.trim() || '',
+            expiry: document.getElementById('newVehDocTaxTokenExpiry')?.value || ''
+        },
+        fitness: {
+            photo: document.getElementById('newVehDocFitnessPhoto')?.value.trim() || '',
+            expiry: document.getElementById('newVehDocFitnessExpiry')?.value || ''
+        },
+        insurance: {
+            photo: document.getElementById('newVehDocInsurancePhoto')?.value.trim() || '',
+            expiry: document.getElementById('newVehDocInsuranceExpiry')?.value || ''
+        }
     };
-    
-    if(await window.InventoryManager.add(payload)) {
-        document.getElementById('addVehicleModal').style.display='none';
-        alert('Vehicle added successfully!');
-        if(typeof window.renderOwnerFleet === 'function') window.renderOwnerFleet();
-    } else {
-        alert('Failed to add vehicle');
+
+    const driverSelection = document.getElementById('newVehPrimaryDriverId')?.value || '';
+    let newDriver = undefined;
+    if (driverSelection === '__new__') {
+        const dName = document.getElementById('newVehDriverName')?.value.trim() || '';
+        const dPhone = document.getElementById('newVehDriverPhone')?.value.trim() || '';
+        const dLic = document.getElementById('newVehDriverLicense')?.value.trim() || '';
+        if (!dName || !dPhone || !dLic) {
+            alert('New Driver requires Name, Mobile Number, and Driving License Number.');
+            return;
+        }
+        newDriver = {
+            name: dName,
+            phone: dPhone,
+            licenseNumber: dLic,
+            licenseExpiry: document.getElementById('newVehDriverLicenseExpiry')?.value || '',
+            emergencyPhone: document.getElementById('newVehDriverEmergency')?.value.trim() || '',
+            nidNumber: document.getElementById('newVehDriverNid')?.value.trim() || '',
+            permanentAddress: document.getElementById('newVehDriverPermAddr')?.value.trim() || '',
+            presentAddress: document.getElementById('newVehDriverPresAddr')?.value.trim() || '',
+            photo: document.getElementById('newVehDriverPhoto')?.value.trim() || '',
+            licensePhoto: document.getElementById('newVehDriverLicensePhoto')?.value.trim() || '',
+            nidFront: document.getElementById('newVehDriverNidFront')?.value.trim() || '',
+            nidBack: document.getElementById('newVehDriverNidBack')?.value.trim() || ''
+        };
+    }
+
+    const ownerId = ownerState.ownerId || (window.AppState && window.AppState.user ? window.AppState.user.id : 'biz-001');
+    const vehiclePayload = {
+        vehicleType: domain,
+        name,
+        model,
+        category,
+        registration,
+        year,
+        color,
+        seats,
+        baseRate,
+        ownerId,
+        hasAc: domain === 'car' || equipmentChecklist.includes('AC'),
+        isActive: true,
+        approvalStatus: 'pending',
+        equipmentChecklist,
+        photos,
+        image: photos[0] || 'assets/hero-car.png',
+        documents,
+        primaryDriverId: (driverSelection && driverSelection !== '__new__') ? driverSelection : undefined
+    };
+
+    const btn = document.getElementById('btnSubmitAddVehicle');
+    if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+
+    try {
+        if (window.location.protocol === 'file:') {
+            const ok = window.InventoryManager ? await window.InventoryManager.add(vehiclePayload) : true;
+            if (ok) {
+                document.getElementById('addVehicleModal').style.display = 'none';
+                alert('Vehicle submitted as Pending Admin Approval!');
+                if (typeof window.renderOwnerFleet === 'function') window.renderOwnerFleet();
+            } else {
+                alert('Failed to add vehicle');
+            }
+            return;
+        }
+
+        const res = await fetch('/api/fleet-registry/owner-add-vehicle', {
+            method: 'POST',
+            credentials: 'include',
+            headers: getOwnerAuthHeaders(),
+            body: JSON.stringify({
+                ...vehiclePayload,
+                vehicle: vehiclePayload,
+                driver: newDriver
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            document.getElementById('addVehicleModal').style.display = 'none';
+            alert('Vehicle submitted for Admin Approval! Only Admin-approved vehicles receive bookings.');
+            if (typeof window.renderOwnerFleet === 'function') window.renderOwnerFleet();
+        } else {
+            alert(data.error || 'Failed to submit vehicle for approval.');
+        }
+    } catch (e) {
+        console.warn('Add vehicle error:', e);
+        if (window.InventoryManager && await window.InventoryManager.add(vehiclePayload)) {
+            document.getElementById('addVehicleModal').style.display = 'none';
+            alert('Vehicle saved locally (Pending Admin Approval).');
+            if (typeof window.renderOwnerFleet === 'function') window.renderOwnerFleet();
+        } else {
+            alert('Failed to add vehicle');
+        }
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit Vehicle for Approval'; }
     }
 };
 
@@ -1468,23 +2086,24 @@ window.saveBusinessDetails = async function() {
         alert('Business name and phone are required.');
         return;
     }
-    const currentOwnerId = ownerState.ownerId || 'biz-001';
     try {
         const res = await fetch('/api/users/profile', {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getOwnerAuthHeaders(),
             credentials: 'include',
-            body: JSON.stringify({ id: currentOwnerId, name, phone })
+            body: JSON.stringify({ name, phone, zones })
         });
         const data = await res.json();
-        if (data.success) {
+        if (res.ok && data.success) {
             if (document.getElementById('owner-biz-name')) document.getElementById('owner-biz-name').textContent = name;
             if (document.getElementById('owner-biz-phone')) document.getElementById('owner-biz-phone').textContent = phone;
             if (document.getElementById('owner-biz-zones')) document.getElementById('owner-biz-zones').textContent = zones;
+            if (document.getElementById('owner-sidebar-name')) document.getElementById('owner-sidebar-name').textContent = name;
             const welcomeEl = document.getElementById('owner-welcome');
             if (welcomeEl) welcomeEl.textContent = `Hello, ${name.split(' ')[0]}.`;
+            if (window.AppState?.user && data.user) window.AppState.user = data.user;
             document.getElementById('editBusinessModal').style.display = 'none';
-            alert('Business details updated successfully!');
+            alert('Business details updated and saved to database!');
         } else {
             alert(data.error || 'Failed to update business profile.');
         }
@@ -1502,21 +2121,42 @@ window.openPaymentMethodModal = function(type = 'bKash') {
     if (sel) sel.value = type;
     const acc = document.getElementById('pmAccount');
     if (acc) {
-        if (type === 'bKash') acc.value = document.getElementById('pm-bkash-number')?.textContent || '01711000000';
-        else if (type === 'Bank') acc.value = document.getElementById('pm-bank-number')?.textContent || '12345678';
+        if (type === 'bKash') acc.value = document.getElementById('pm-bkash-number')?.textContent || '';
+        else if (type === 'Bank') acc.value = (document.getElementById('pm-bank-number')?.textContent || '').replace(/^Acc:\s*/i, '');
         else acc.value = '';
     }
     modal.style.display = 'block';
 };
 
-window.savePaymentMethod = function() {
+window.savePaymentMethod = async function() {
     const type = document.getElementById('pmType').value;
     const acc = document.getElementById('pmAccount').value.trim();
     if (!acc) { alert('Account number is required'); return; }
-    if (type === 'bKash' && document.getElementById('pm-bkash-number')) {
-        document.getElementById('pm-bkash-number').textContent = acc;
-    } else if (type === 'Bank' && document.getElementById('pm-bank-number')) {
-        document.getElementById('pm-bank-number').textContent = `Acc: ${acc}`;
+    if (window.location.protocol !== 'file:') {
+        try {
+            const res = await fetch('/api/users/payout-methods', {
+                method: 'PUT',
+                headers: getOwnerAuthHeaders(),
+                credentials: 'include',
+                body: JSON.stringify({ type, account: acc })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                alert(data.error || 'Failed to save payout method.');
+                return;
+            }
+            if (window.AppState?.user && data.user) window.AppState.user = data.user;
+            renderOwnerPayoutMethods(data.user?.payoutMethods);
+        } catch (e) {
+            alert('Server error while saving payout method.');
+            return;
+        }
+    } else {
+        if (type === 'bKash' && document.getElementById('pm-bkash-number')) {
+            document.getElementById('pm-bkash-number').textContent = acc;
+        } else if (type === 'Bank' && document.getElementById('pm-bank-number')) {
+            document.getElementById('pm-bank-number').textContent = `Acc: ${acc}`;
+        }
     }
     document.getElementById('addPaymentModal').style.display = 'none';
     alert(`${type} payout method saved successfully!`);
@@ -1541,7 +2181,10 @@ window.toggleAvail = async function(id, el) {
         const ok = await window.InventoryManager.update(id, { isActive: Boolean(nextStatus) });
         if (ok) {
             car.isActive = Boolean(nextStatus);
-            if (el) el.classList.toggle('on');
+            if (el) {
+                el.classList.toggle('on');
+                el.setAttribute('aria-checked', car.isActive ? 'true' : 'false');
+            }
             if (typeof renderOwnerFleet === 'function') renderOwnerFleet();
         } else {
             alert('Failed to update vehicle status. Please try again.');
@@ -1563,29 +2206,56 @@ window.openDocRenewModal = function(carPlate, docType = 'Fitness Certificate', c
     modal.style.display = 'block';
 };
 
-window.submitDocRenewal = function() {
+window.submitDocRenewal = async function() {
+    const carId = document.getElementById('docCarId')?.value || '';
     const carPlate = document.getElementById('docCarPlate').value;
     const docType = document.getElementById('docType').value;
     const expiry = document.getElementById('docExpiryDate').value;
+    const fileInput = document.getElementById('docFileInput');
     const btn = document.getElementById('btnSubmitDoc');
     if (!expiry) {
         alert('Please choose the new expiration date.');
         return;
     }
+
+    let photoData = '';
+    const file = fileInput?.files?.[0];
+    if (file) {
+        photoData = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(file);
+        });
+    }
+
     btn.disabled = true;
-    btn.innerHTML = '<i class="ph ph-spinner" style="animation:spin 1s infinite"></i> Submitting...';
-    setTimeout(() => {
+    btn.innerHTML = '<i class="ph ph-spinner" style="animation:spin 1s infinite"></i> Saving...';
+
+    try {
+        if (window.location.protocol !== 'file:' && carId) {
+            const res = await fetch(`/api/fleet-registry/vehicles/${encodeURIComponent(carId)}/renew-document`, {
+                method: 'PATCH',
+                headers: getOwnerAuthHeaders(),
+                credentials: 'include',
+                body: JSON.stringify({ docType, expiry, photo: photoData })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                alert(data.error || 'Failed to update vehicle document.');
+                return;
+            }
+        }
+        document.getElementById('docRenewModal').style.display = 'none';
+        if (fileInput) fileInput.value = '';
+        if (typeof renderOwnerFleet === 'function') await renderOwnerFleet();
+        alert(`${docType} for ${carPlate} saved to database (valid until ${expiry})!`);
+    } catch (e) {
+        alert('Network error saving renewed document.');
+    } finally {
         btn.disabled = false;
         btn.innerHTML = 'Save & Verify';
-        document.getElementById('docRenewModal').style.display = 'none';
-        
-        // Hide or update the expiry banner if it was the fitness certificate
-        const banner = document.getElementById('owner-doc-alert-banner');
-        if (banner) {
-            banner.style.display = 'none';
-        }
-        alert(`${docType} for ${carPlate} successfully updated and verified until ${expiry}!`);
-    }, 600);
+    }
 };
 
 window.openEditBusinessModal = openEditBusinessModal;

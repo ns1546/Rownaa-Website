@@ -323,6 +323,7 @@ class AuthController {
                 ? {
                     ...user,
                     staffRole: req.user.staffRole || user.staffRole || 'Operations Staff',
+                    isDeveloperAdmin: Boolean(req.user.isDeveloperAdmin || req.user.staffRole === 'Developer Admin'),
                     staffCapabilities: Array.isArray(req.user.staffCapabilities)
                         ? req.user.staffCapabilities
                         : (Array.isArray(user.staffCapabilities) ? user.staffCapabilities : ['dashboard', 'bookings_read'])

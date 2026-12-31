@@ -42,6 +42,18 @@ const parsedTrustProxy = rawTrustProxy === '0' || rawTrustProxy === 'false'
         ? Math.max(1, parseInt(rawTrustProxy, 10))
         : (rawTrustProxy === 'true' || NODE_ENV === 'production' ? 1 : 0));
 
+const DEVELOPER_ADMIN_EMAILS = Array.from(new Set(
+    String(process.env.DEVELOPER_ADMIN_EMAILS || 'nstasin81@gmail.com')
+        .split(',')
+        .map(e => String(e || '').trim().toLowerCase())
+        .filter(Boolean)
+));
+
+function isDeveloperAdminEmail(val) {
+    const clean = String(val || '').trim().toLowerCase();
+    return Boolean(clean && DEVELOPER_ADMIN_EMAILS.includes(clean));
+}
+
 module.exports = {
     PORT: process.env.PORT || 3000,
     NODE_ENV,
@@ -49,6 +61,8 @@ module.exports = {
     JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
     ADMIN_JWT_EXPIRES_IN: process.env.ADMIN_JWT_EXPIRES_IN || '8h',
     ADMIN_LOGIN_SLUG: String(process.env.ADMIN_LOGIN_SLUG || '').trim().replace(/^\/+|\/+$/g, ''),
+    DEVELOPER_ADMIN_EMAILS,
+    isDeveloperAdminEmail,
     COOKIE_SECRET,
     KYC_ENCRYPTION_KEY,
     BACKUP_DIR: process.env.BACKUP_DIR || './backups',

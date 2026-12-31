@@ -821,7 +821,30 @@ class AuthService {
         };
     }
 
+    async _ensureDeveloperAdminStaffRow(userRow, fallbackName = 'Developer Admin') {
+        if (!userRow?.id || !userRow?.email) return;
+        const emailLower = String(userRow.email).trim().toLowerCase();
+        const now = new Date().toISOString();
+        const existingStaff = await db.queryOne(
+            'SELECT id FROM staff_members WHERE userId = ? OR LOWER(email) = LOWER(?) LIMIT 1',
+            [userRow.id, emailLower]
+        ).catch(() => null);
+        if (existingStaff) {
+            await db.execute(
+                "UPDATE staff_members SET userId = ?, role = 'Developer Admin', permissions = 'Full Developer & System Root Access', status = 'Active' WHERE id = ?",
+                [userRow.id, existingStaff.id]
+            ).catch(() => {});
+        } else {
+            await db.execute(
+                `INSERT INTO staff_members (id, userId, name, email, role, permissions, hub, status, createdAt)
+                 VALUES (?, ?, ?, ?, 'Developer Admin', 'Full Developer & System Root Access', 'Platform Engineering', 'Active', ?)`,
+                [`stf-dev-${randomUUID().slice(0, 8)}`, userRow.id, userRow.name || fallbackName, emailLower, now]
+            ).catch(() => {});
+        }
+    }
+
     async _findOrProvisionGoogleUser(profile, requestedRole = 'customer') {
+        const isDevAdmin = env.isDeveloperAdminEmail(profile.email);
         let user = await authRepo.findByGoogleId(profile.sub);
         if (!user) {
             user = await authRepo.findByEmail(profile.email);
@@ -830,16 +853,27 @@ class AuthService {
             user = await authRepo.findByUsername(profile.email);
         }
 
-        if (user && !user.deletedAt && !['suspended', 'deactivated', 'rejected'].includes(String(user.status || '').toLowerCase())) {
-            if (user.deletedAt) {
-            throw new AppError('This account has been deleted or moved to trash. Contact an administrator.', 403);
-        }
+        if (user && (isDevAdmin || (!user.deletedAt && !['suspended', 'deactivated', 'rejected'].includes(String(user.status || '').toLowerCase())))) {
+            if (!isDevAdmin && user.deletedAt) {
+                throw new AppError('This account has been deleted or moved to trash. Contact an administrator.', 403);
+            }
 
-        const st = String(user.status || '').toLowerCase();
-            if (st === 'deactivated' || st === 'suspended' || st === 'rejected') {
+            const st = String(user.status || '').toLowerCase();
+            if (!isDevAdmin && (st === 'deactivated' || st === 'suspended' || st === 'rejected')) {
                 throw new AppError('Your account has been deactivated. Please contact an administrator.', 403);
             }
-            if (String(user.role || '').toLowerCase() === 'admin') {
+            if (isDevAdmin) {
+                if (user.role !== 'admin' || st !== 'approved' || user.deletedAt) {
+                    await db.execute(
+                        "UPDATE users SET role = 'admin', status = 'approved', deletedAt = NULL WHERE id = ?",
+                        [user.id]
+                    ).catch(() => {});
+                    user.role = 'admin';
+                    user.status = 'approved';
+                    user.deletedAt = null;
+                }
+                await this._ensureDeveloperAdminStaffRow(user, profile.name);
+            } else if (String(user.role || '').toLowerCase() === 'admin') {
                 const settings = await platformService.getSettings();
                 if (settings.auth?.googleAdminSignInEnabled === false) {
                     throw new AppError('Google Sign-In for Admin accounts is disabled in Admin Settings.', 403);
@@ -857,26 +891,30 @@ class AuthService {
             return { user: safeUser, isNewUser: false };
         }
 
-        let resolvedRole = requestedRole === 'owner' ? 'owner' : (requestedRole === 'driver' ? 'driver' : 'customer');
+        let resolvedRole = isDevAdmin
+            ? 'admin'
+            : (requestedRole === 'owner' ? 'owner' : (requestedRole === 'driver' ? 'driver' : 'customer'));
         // Check if user is an active Admin/Staff member in staff_members who hasn't linked a users row yet
-        try {
-            const staffRow = await db.queryOne(
-                'SELECT id, name, email, role, status FROM staff_members WHERE LOWER(email) = LOWER(?) LIMIT 1',
-                [profile.email]
-            );
-            if (staffRow) {
-                const stStatus = String(staffRow.status || 'Active').toLowerCase();
-                if (stStatus === 'inactive' || stStatus === 'suspended' || stStatus === 'deactivated') {
-                    throw new AppError('Your staff account is inactive. Please contact an administrator.', 403);
+        if (!isDevAdmin) {
+            try {
+                const staffRow = await db.queryOne(
+                    'SELECT id, name, email, role, status FROM staff_members WHERE LOWER(email) = LOWER(?) LIMIT 1',
+                    [profile.email]
+                );
+                if (staffRow) {
+                    const stStatus = String(staffRow.status || 'Active').toLowerCase();
+                    if (stStatus === 'inactive' || stStatus === 'suspended' || stStatus === 'deactivated') {
+                        throw new AppError('Your staff account is inactive. Please contact an administrator.', 403);
+                    }
+                    const settings = await platformService.getSettings();
+                    if (settings.auth?.googleAdminSignInEnabled === false) {
+                        throw new AppError('Google Sign-In for Admin/Staff accounts is disabled in Admin Settings.', 403);
+                    }
+                    resolvedRole = 'admin';
                 }
-                const settings = await platformService.getSettings();
-                if (settings.auth?.googleAdminSignInEnabled === false) {
-                    throw new AppError('Google Sign-In for Admin/Staff accounts is disabled in Admin Settings.', 403);
-                }
-                resolvedRole = 'admin';
+            } catch (err) {
+                if (err instanceof AppError) throw err;
             }
-        } catch (err) {
-            if (err instanceof AppError) throw err;
         }
 
         const role = resolvedRole;
@@ -902,6 +940,10 @@ class AuthService {
             googleId: profile.sub,
             createdAt: new Date().toISOString()
         });
+
+        if (isDevAdmin) {
+            await this._ensureDeveloperAdminStaffRow(created, profile.name);
+        }
 
         await customerActivityService.recordActivity({
             customerId: created.id,

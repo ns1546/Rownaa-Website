@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const { JWT_SECRET, NODE_ENV } = require('../config/env');
+const { JWT_SECRET, NODE_ENV, isDeveloperAdminEmail } = require('../config/env');
 const db = require('../config/db');
 const cache = require('../infrastructure/cache');
 const { AppError } = require('./errorHandler');
@@ -15,6 +15,7 @@ function extractToken(req) {
 }
 
 const STAFF_ROLE_CAPABILITIES = {
+    'Developer Admin': ['*', 'developer_system'],
     'Super Admin': ['*'],
     'Dispatch Manager': ['dashboard', 'bookings_read', 'bookings_manage', 'fleet_read', 'fleet_assign', 'reviews_respond', 'analytics_read'],
     'Fleet Inspector': ['dashboard', 'fleet_read', 'fleet_manage', 'registration_review', 'reviews_respond'],
@@ -28,11 +29,15 @@ function getCapabilitiesForStaffRole(staffRole) {
 }
 
 async function resolveStaffAccessForAdmin(userId, userSnapshot) {
+    const isDevEmail = isDeveloperAdminEmail(userSnapshot?.email) || isDeveloperAdminEmail(userSnapshot?.username);
+    if (isDevEmail) {
+        return { staffRole: 'Developer Admin', staffCapabilities: ['*', 'developer_system'], isDeveloperAdmin: true };
+    }
     const isKnownPrimaryAdmin = userId === 'usr-admin-1'
         || userId === 'admin-1'
         || String(userSnapshot?.username || '').toLowerCase() === 'admin';
     if (isKnownPrimaryAdmin) {
-        return { staffRole: 'Super Admin', staffCapabilities: ['*'] };
+        return { staffRole: 'Super Admin', staffCapabilities: ['*'], isDeveloperAdmin: false };
     }
     try {
         const staffRow = await db.queryOne(
@@ -44,10 +49,13 @@ async function resolveStaffAccessForAdmin(userId, userSnapshot) {
                 throw new AppError('Unauthorized: Staff access has been suspended.', 401);
             }
             const staffRole = staffRow.role || 'Operations Staff';
-            return { staffRole, staffCapabilities: getCapabilitiesForStaffRole(staffRole) };
+            if (staffRole === 'Developer Admin') {
+                return { staffRole: 'Developer Admin', staffCapabilities: ['*', 'developer_system'], isDeveloperAdmin: true };
+            }
+            return { staffRole, staffCapabilities: getCapabilitiesForStaffRole(staffRole), isDeveloperAdmin: false };
         }
         // Fail closed for unrecognized admin accounts without an explicit staff_members assignment
-        return { staffRole: 'Operations Staff', staffCapabilities: ['dashboard', 'bookings_read'] };
+        return { staffRole: 'Operations Staff', staffCapabilities: ['dashboard', 'bookings_read'], isDeveloperAdmin: false };
     } catch (e) {
         if (e instanceof AppError) throw e;
         throw new AppError('Authorization check temporarily unavailable', 503);
@@ -91,6 +99,9 @@ async function resolveVerifiedSession(token) {
             const access = await resolveStaffAccessForAdmin(decoded.userId, userSnapshot);
             decoded.staffRole = access.staffRole;
             decoded.staffCapabilities = access.staffCapabilities;
+            decoded.isDeveloperAdmin = Boolean(access.isDeveloperAdmin);
+        } else {
+            decoded.isDeveloperAdmin = false;
         }
     } else if (decoded.tv !== undefined || NODE_ENV === 'production') {
         throw new AppError('Unauthorized: Account session no longer exists.', 401);
@@ -165,12 +176,24 @@ const requireStaffCapIfAdmin = (...capabilities) => {
     };
 };
 
+const requireDeveloperAdmin = (req, res, next) => {
+    if (!req.user) {
+        return next(new AppError('Unauthorized: Please log in.', 401));
+    }
+    if (req.user.role !== 'admin' || req.user.isDeveloperAdmin !== true) {
+        return next(new AppError('Forbidden: Developer Admin privilege required.', 403));
+    }
+    next();
+};
+
 module.exports = {
     authGuard,
     optionalAuth,
     requireRole,
     requireCapability,
     requireStaffCapIfAdmin,
+    requireDeveloperAdmin,
+    isDeveloperAdminEmail,
     getCapabilitiesForStaffRole,
     resolveVerifiedSession
 };

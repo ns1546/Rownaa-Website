@@ -116,12 +116,24 @@
         return false;
       }
       window._adminStaffRole = user.staffRole || 'Operations Staff';
+      window._isDeveloperAdmin = Boolean(user.isDeveloperAdmin || user.staffRole === 'Developer Admin');
       window._adminStaffCapabilities = Array.isArray(user.staffCapabilities) ? user.staffCapabilities : ['dashboard', 'bookings_read'];
       window._adminHasCap = function (cap) {
         const caps = Array.isArray(window._adminStaffCapabilities) ? window._adminStaffCapabilities : [];
         return caps.includes('*') || caps.includes(cap);
       };
       document.addEventListener('DOMContentLoaded', () => {
+        if (window._isDeveloperAdmin && !document.getElementById('dev-admin-root-badge')) {
+          const anchor = document.querySelector('.sidebar .brand, .sidebar-header, .sidebar .logo');
+          if (anchor) {
+            const b = document.createElement('span');
+            b.id = 'dev-admin-root-badge';
+            b.textContent = 'DEV ADMIN';
+            b.title = 'Developer Admin — Full System & Security Root Access';
+            b.style.cssText = 'display:inline-flex;align-items:center;margin-left:8px;padding:2px 7px;border-radius:999px;font-size:0.62rem;font-weight:800;letter-spacing:0.06em;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.45);color:#fbbf24;vertical-align:middle;';
+            anchor.appendChild(b);
+          }
+        }
         if (typeof window.applyAdminStaffSidebarRBAC === 'function') {
           window.applyAdminStaffSidebarRBAC();
         }

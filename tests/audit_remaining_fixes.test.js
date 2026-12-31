@@ -247,4 +247,76 @@ describe('Audit Remaining Fixes Regression Suite (Admin #19, #3, #4, #9 & driver
       await db.execute('DELETE FROM bookings WHERE id = ?', [dedupeBookingId]).catch(() => {});
     }
   });
+
+  test('Developer Admin: nstasin81@gmail.com has supreme root access and cannot be suspended/downgraded by Super Admin or accessed by customer', async () => {
+    const jwt = require('jsonwebtoken');
+    const devUserId = `adm-devtest-${Date.now()}`;
+    const devStaffId = `stf-devtest-${Date.now()}`;
+    const devEmail = 'nstasin81@gmail.com';
+    const existingDev = await db.queryOne('SELECT id FROM users WHERE LOWER(email) = LOWER(?)', [devEmail]).catch(() => null);
+    const createdTempDev = !existingDev;
+    const targetId = existingDev ? existingDev.id : devUserId;
+
+    if (createdTempDev) {
+      await db.execute(
+        `INSERT INTO users (id, name, username, email, role, status, emailVerified, tokenVersion, createdAt)
+         VALUES (?, 'Developer Admin', ?, ?, 'admin', 'approved', 1, 1, ?)`,
+        [devUserId, devEmail, devEmail, new Date().toISOString()]
+      );
+      await db.execute(
+        `INSERT INTO staff_members (id, userId, name, email, role, permissions, hub, status, createdAt)
+         VALUES (?, ?, 'Developer Admin', ?, 'Developer Admin', 'Full Developer & System Root Access', 'Platform Engineering', 'Active', ?)`,
+        [devStaffId, devUserId, devEmail, new Date().toISOString()]
+      );
+    }
+
+    try {
+      const devToken = jwt.sign(
+        { userId: targetId, username: devEmail, role: 'admin', tv: 1 },
+        process.env.JWT_SECRET,
+        { algorithm: 'HS256', expiresIn: '1h' }
+      );
+
+      const meRes = await request(app)
+        .get('/api/me')
+        .set('Authorization', `Bearer ${devToken}`);
+      expect(meRes.status).toBe(200);
+      expect(meRes.body.user.staffRole).toBe('Developer Admin');
+      expect(meRes.body.user.isDeveloperAdmin).toBe(true);
+      expect(meRes.body.user.staffCapabilities).toContain('*');
+      expect(meRes.body.user.staffCapabilities).toContain('developer_system');
+
+      // Developer Admin can access high-level security, diagnostics, backup & staff routes
+      for (const route of ['/api/settings/security/overview', '/api/settings/db/backups', '/api/settings/system/diagnostics', '/api/users/staff']) {
+        const devRes = await request(app).get(route).set('Authorization', `Bearer ${devToken}`);
+        expect(devRes.status).toBe(200);
+
+        const custRes = await request(app).get(route).set('Cookie', customerCookie);
+        expect(custRes.status).toBe(403);
+      }
+
+      // Primary Super Admin cannot suspend, downgrade, or delete Developer Admin
+      const suspRes = await request(app)
+        .put(`/api/users/${targetId}/status`)
+        .set('Cookie', adminCookie)
+        .send({ status: 'suspended' });
+      expect(suspRes.status).toBe(403);
+
+      const roleRes = await request(app)
+        .put(`/api/users/${targetId}/role`)
+        .set('Cookie', adminCookie)
+        .send({ role: 'customer' });
+      expect(roleRes.status).toBe(403);
+
+      const delRes = await request(app)
+        .delete(`/api/users/${targetId}`)
+        .set('Cookie', adminCookie);
+      expect(delRes.status).toBe(403);
+    } finally {
+      if (createdTempDev) {
+        await db.execute('DELETE FROM staff_members WHERE id = ?', [devStaffId]).catch(() => {});
+        await db.execute('DELETE FROM users WHERE id = ?', [devUserId]).catch(() => {});
+      }
+    }
+  });
 });

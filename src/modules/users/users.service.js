@@ -7,12 +7,14 @@ const cache = require('../../infrastructure/cache');
 const eventBus = require('../../infrastructure/eventBus');
 const { AppError } = require('../../middlewares/errorHandler');
 const { sanitizePlainText } = require('../../utils/sanitize');
+const { isDeveloperAdminEmail } = require('../../config/env');
 
 const ROLE_PERMISSIONS_MAP = {
     'Dispatch Manager': 'Trip Scheduling & Chauffeur Allocation',
     'Fleet Inspector': 'Document Verification & Fitness QA',
     'Finance Auditor': 'Payout Authorization & Revenue Audits',
-    'Super Admin': 'Full System Access'
+    'Super Admin': 'Full System Access',
+    'Developer Admin': 'Full Developer & System Root Access'
 };
 
 class UsersService {
@@ -170,24 +172,35 @@ class UsersService {
             [actorId, actorRow.email || '']
         ).catch(() => null);
 
-        if (actorStaff && actorStaff.role !== 'Super Admin') {
+        const isActorDevAdmin = isDeveloperAdminEmail(actorRow.email)
+            || isDeveloperAdminEmail(actorRow.username)
+            || actorStaff?.role === 'Developer Admin';
+
+        if (!isActorDevAdmin && actorStaff && actorStaff.role !== 'Super Admin') {
             throw new AppError('Forbidden: Super Admin privilege required for this security action', 403);
         }
 
-        const isKnownPrimaryAdmin = actorId === 'usr-admin-1'
+        const isKnownPrimaryAdmin = isActorDevAdmin
+            || actorId === 'usr-admin-1'
             || actorId === 'admin-1'
             || String(actorRow.username || '').toLowerCase() === 'admin'
             || actorStaff?.role === 'Super Admin';
         if (!isKnownPrimaryAdmin) {
             // Only fall back when no explicit Super Admin exists yet in staff_members/users
-            const existingSuper = await db.queryOne("SELECT s.id FROM staff_members s INNER JOIN users u ON u.id = s.userId WHERE s.role = 'Super Admin' AND u.deletedAt IS NULL LIMIT 1").catch(() => null);
+            const existingSuper = await db.queryOne("SELECT s.id FROM staff_members s INNER JOIN users u ON u.id = s.userId WHERE s.role IN ('Super Admin', 'Developer Admin') AND u.deletedAt IS NULL LIMIT 1").catch(() => null);
             if (existingSuper) {
                 throw new AppError('Forbidden: Only Super Admin can perform this privilege operation', 403);
             }
         }
 
-        if (targetUser && targetUser.id === 'usr-admin-1' && actorId !== 'usr-admin-1') {
-            throw new AppError('Forbidden: Primary Super Admin account cannot be altered by another user', 403);
+        if (targetUser) {
+            const isTargetDevAdmin = isDeveloperAdminEmail(targetUser.email) || isDeveloperAdminEmail(targetUser.username);
+            if (isTargetDevAdmin && !isActorDevAdmin) {
+                throw new AppError('Forbidden: Developer Admin account cannot be altered, suspended, or removed', 403);
+            }
+            if (targetUser.id === 'usr-admin-1' && actorId !== 'usr-admin-1' && !isActorDevAdmin) {
+                throw new AppError('Forbidden: Primary Super Admin account cannot be altered by another user', 403);
+            }
         }
     }
 
@@ -239,6 +252,12 @@ class UsersService {
         if (!canReviewPartner) {
             await this._assertSuperAdminPrivilege(actorUser, existing);
         }
+        if (isDeveloperAdminEmail(existing.email) || isDeveloperAdminEmail(existing.username)) {
+            await this._assertSuperAdminPrivilege(actorUser, existing);
+            if (!actorUser?.isDeveloperAdmin) {
+                throw new AppError('Developer Admin account cannot be deactivated or altered', 403);
+            }
+        }
         if (existing.id === 'usr-admin-1' && ['deactivated', 'suspended', 'rejected'].includes(String(status).toLowerCase())) {
             throw new AppError('Primary Super Admin account cannot be deactivated', 403);
         }
@@ -277,6 +296,9 @@ class UsersService {
         const existing = await usersRepo.findById(id);
         if (!existing) throw new AppError('User record not found', 404);
         await this._assertSuperAdminPrivilege(actorUser, { ...existing, role: existing.role === 'admin' || cleanRole === 'admin' ? 'admin' : existing.role });
+        if ((isDeveloperAdminEmail(existing.email) || isDeveloperAdminEmail(existing.username)) && cleanRole !== 'admin') {
+            throw new AppError('Developer Admin role cannot be downgraded', 403);
+        }
         if (existing.id === 'usr-admin-1' && cleanRole !== 'admin') {
             throw new AppError('Primary Super Admin role cannot be downgraded', 403);
         }
@@ -332,8 +354,8 @@ class UsersService {
         if (!cleanName || !cleanEmail) {
             throw new AppError('Staff name and email are required', 400);
         }
-        if (cleanRole.toLowerCase() === 'super admin') {
-            throw new AppError('Forbidden: Additional Super Admin roles cannot be assigned via staff creation', 403);
+        if (['super admin', 'developer admin'].includes(cleanRole.toLowerCase())) {
+            throw new AppError('Forbidden: Privileged Super/Developer Admin roles cannot be assigned via staff creation', 403);
         }
 
         const existing = await usersRepo.findStaffByEmail(cleanEmail);
@@ -378,8 +400,8 @@ class UsersService {
         await this._assertSuperAdminPrivilege(actorUser);
         const existing = await usersRepo.findStaffById(id);
         if (!existing) throw new AppError('Staff member not found', 404);
-        if (existing.role === 'Super Admin') {
-            throw new AppError('Super Admin status cannot be modified', 403);
+        if (existing.role === 'Super Admin' || existing.role === 'Developer Admin' || isDeveloperAdminEmail(existing.email)) {
+            throw new AppError('Super/Developer Admin status cannot be modified', 403);
         }
         const nextStatus = desiredStatus || (existing.status === 'Active' ? 'Suspended' : 'Active');
         const updated = await db.transaction(async (tx) => {
@@ -403,8 +425,8 @@ class UsersService {
         await this._assertSuperAdminPrivilege(actorUser);
         const existing = await usersRepo.findStaffById(id);
         if (!existing) throw new AppError('Staff member not found', 404);
-        if (existing.role === 'Super Admin') {
-            throw new AppError('Super Admin access cannot be revoked', 403);
+        if (existing.role === 'Super Admin' || existing.role === 'Developer Admin' || isDeveloperAdminEmail(existing.email)) {
+            throw new AppError('Super/Developer Admin access cannot be revoked', 403);
         }
         await db.transaction(async (tx) => {
             await tx.execute('DELETE FROM staff_members WHERE id = ?', [id]);
@@ -423,6 +445,9 @@ class UsersService {
         const target = await usersRepo.findById(id);
         if (!target) throw new AppError('User account not found', 404);
         await this._assertSuperAdminPrivilege(actor, target);
+        if (isDeveloperAdminEmail(target.email) || isDeveloperAdminEmail(target.username)) {
+            throw new AppError('Forbidden: Developer Admin account cannot be deleted or trashed', 403);
+        }
         if (actor && actor.userId === id) {
             throw new AppError('You cannot delete your own active admin account.', 400);
         }

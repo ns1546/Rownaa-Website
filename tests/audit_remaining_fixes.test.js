@@ -584,4 +584,18 @@ describe('Enterprise DB & Cache Resilience Guards', () => {
       expect(String(item.category || '').toLowerCase()).not.toBe('yes');
     }
   });
+
+  test('Suggestions engine: "Bashundhara Block C" never hijacks Block E/B and "Central Hospital Green Road" returns live matches', async () => {
+    const [bcRes, chRes] = await Promise.all([
+      request(app).get('/api/dispatch/geocode?q=Bashundhara+Block+C&limit=5'),
+      request(app).get('/api/dispatch/geocode?q=Central+Hospital+Green+Road&limit=5')
+    ]);
+    expect(bcRes.status).toBe(200);
+    if (bcRes.body.results.length > 0) {
+      expect(String(bcRes.body.results[0].name || '')).not.toMatch(/Evercare Hospital/i);
+    }
+    expect(chRes.status).toBe(200);
+    expect(Array.isArray(chRes.body.results)).toBe(true);
+    expect(chRes.body.results.length).toBeGreaterThan(0);
+  });
 });

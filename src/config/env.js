@@ -137,5 +137,9 @@ module.exports = {
         senderId: process.env.SMS_SENDER_ID || '',
         baseUrl: process.env.SMS_BASE_URL || 'https://bulksmsbd.net/api/smsapi',
         adminAlertPhone: process.env.ADMIN_ALERT_PHONE || ''
+    },
+    GEO: {
+        googleMapsApiKey: String(process.env.GOOGLE_MAPS_API_KEY || '').trim(),
+        barikoiApiKey: String(process.env.BARIKOI_API_KEY || '').trim()
     }
 };

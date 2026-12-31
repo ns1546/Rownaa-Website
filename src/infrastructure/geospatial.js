@@ -372,7 +372,10 @@ class GeospatialEngine {
 
         const qVariants = expandQueryTerms(cleanQ);
         const searchTerm = qVariants[qVariants.length - 1] || cleanQ;
-        const cacheKey = `geo:search:v3:${searchTerm.toLowerCase()}:${limit}`;
+        const envCfg = require('../config/env');
+        const googleKey = envCfg.GEO?.googleMapsApiKey || '';
+        const barikoiKey = envCfg.GEO?.barikoiApiKey || '';
+        const cacheKey = `geo:search:v4:${searchTerm.toLowerCase()}:${limit}:${googleKey ? 'g' : ''}${barikoiKey ? 'b' : ''}`;
         const formatCategoryLabel = (raw) => {
             const s = String(raw || '').trim().toLowerCase().replace(/_/g, ' ');
             if (!s || s === 'yes' || s === 'place' || s === 'unclassified' || s === 'administrative') return 'Area';
@@ -388,18 +391,27 @@ class GeospatialEngine {
             return s.replace(/\b\w/g, ch => ch.toUpperCase()).slice(0, 18);
         };
         const escRe = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const tokenMatches = (hay, tok) => {
+            if (!tok) return true;
+            if (tok.length <= 2) {
+                return new RegExp(`(^|[\\s,(\\/-])${escRe(tok)}($|[\\s,)\\/-])`, 'i').test(hay);
+            }
+            return hay.includes(tok);
+        };
+
         return await cache.getOrSet(cacheKey, async () => {
+            // Word-boundary-safe local matching (preserves single-letter/digit tokens like Block "C" / Mirpur "1")
             const localMatches = LANDMARKS_DB.filter(item => {
                 const hay = `${item.name} ${item.area} ${item.zone} ${item.category || ''}`.toLowerCase();
                 return qVariants.some(qv => {
-                    if (hay.includes(qv)) return true;
-                    const tokens = qv.split(/[\s,.-]+/).filter(t => t.length >= 2);
-                    return tokens.length > 0 && tokens.every(tok => hay.includes(tok));
+                    const tokens = qv.split(/[\s,.-]+/).filter(Boolean);
+                    if (tokens.length === 0) return false;
+                    return tokens.every(tok => tokenMatches(hay, tok));
                 });
             }).map(item => ({ ...item, category: formatCategoryLabel(item.category), source: 'rownaa_atlas' }));
 
             const remoteMatches = [];
-            const fetchWithTimeout = async (url, opts = {}, timeoutMs = 4200) => {
+            const fetchWithTimeout = async (url, opts = {}, timeoutMs = 4000) => {
                 if (typeof fetch !== 'function') return null;
                 const ctrl = new AbortController();
                 const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -414,22 +426,8 @@ class GeospatialEngine {
                 }
             };
 
-            const [photonData, nomData, arcgisData] = await Promise.all([
-                fetchWithTimeout(
-                    `https://photon.komoot.io/api/?q=${encodeURIComponent(searchTerm)}&lat=${biasLat}&lon=${biasLng}&limit=8&lang=en`,
-                    { headers: { 'User-Agent': 'RownaaMobilityEngine/3.0' } }
-                ),
-                fetchWithTimeout(
-                    `https://nominatim.openstreetmap.org/search?format=json&countrycodes=bd&addressdetails=1&limit=6&q=${encodeURIComponent(searchTerm)}`,
-                    { headers: { 'User-Agent': 'RownaaMobilityEngine/3.0', 'Accept-Language': 'en' } }
-                ),
-                fetchWithTimeout(
-                    `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&SingleLine=${encodeURIComponent(searchTerm)}&countryCode=BGD&location=${biasLng},${biasLat}&maxLocations=6&outFields=PlaceName,Place_addr,Type`,
-                    { headers: { 'User-Agent': 'RownaaMobilityEngine/3.0' } }
-                )
-            ]);
-
-            if (photonData && Array.isArray(photonData.features)) {
+            const parsePhoton = (photonData) => {
+                if (!photonData || !Array.isArray(photonData.features)) return;
                 for (const f of photonData.features) {
                     const coords = f.geometry?.coordinates;
                     const props = f.properties || {};
@@ -450,9 +448,10 @@ class GeospatialEngine {
                         source: 'photon'
                     });
                 }
-            }
+            };
 
-            if (Array.isArray(nomData)) {
+            const parseNominatim = (nomData) => {
+                if (!Array.isArray(nomData)) return;
                 for (const r of nomData) {
                     const lat = parseFloat(r.lat);
                     const lng = parseFloat(r.lon);
@@ -471,9 +470,10 @@ class GeospatialEngine {
                         source: 'nominatim'
                     });
                 }
-            }
+            };
 
-            if (arcgisData && Array.isArray(arcgisData.candidates)) {
+            const parseArcgis = (arcgisData) => {
+                if (!arcgisData || !Array.isArray(arcgisData.candidates)) return;
                 for (const c of arcgisData.candidates) {
                     const lat = Number(c.location?.y);
                     const lng = Number(c.location?.x);
@@ -491,13 +491,147 @@ class GeospatialEngine {
                         source: 'arcgis'
                     });
                 }
+            };
+
+            // TIER 1: Enterprise Providers (Google Places API New & Barikoi Bangladesh) when configured
+            const tier1Jobs = [];
+            if (barikoiKey) {
+                tier1Jobs.push(
+                    fetchWithTimeout(
+                        `https://barikoi.xyz/v2/api/search/autocomplete/place?api_key=${encodeURIComponent(barikoiKey)}&q=${encodeURIComponent(searchTerm)}&bangla=true`,
+                        { headers: { 'User-Agent': 'RownaaMobilityEngine/4.0' } },
+                        3500
+                    ).then((bkData) => {
+                        if (!bkData || !Array.isArray(bkData.places)) return;
+                        for (const p of bkData.places) {
+                            const lat = Number(p.latitude);
+                            const lng = Number(p.longitude);
+                            if (!isInBangladesh(lat, lng)) continue;
+                            const parts = String(p.address || '').split(',');
+                            remoteMatches.push({
+                                name: String(parts[0] || p.address || cleanQ).trim(),
+                                area: [p.area, p.city].filter(Boolean).join(', ') || parts.slice(1).join(',').trim() || 'Bangladesh',
+                                category: p.pType || p.subType || 'Place',
+                                lat,
+                                lng,
+                                zone: this.detectZone(lat, lng),
+                                source: 'barikoi'
+                            });
+                        }
+                    })
+                );
+            }
+            if (googleKey) {
+                tier1Jobs.push(
+                    fetchWithTimeout(
+                        'https://places.googleapis.com/v1/places:searchText',
+                        {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-Goog-Api-Key': googleKey,
+                                'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.location,places.primaryTypeDisplayName'
+                            },
+                            body: JSON.stringify({
+                                textQuery: searchTerm,
+                                regionCode: 'BD',
+                                languageCode: 'en',
+                                maxResultCount: Math.min(8, limit),
+                                locationBias: {
+                                    circle: {
+                                        center: { latitude: biasLat, longitude: biasLng },
+                                        radius: 50000.0
+                                    }
+                                }
+                            })
+                        },
+                        3500
+                    ).then((gData) => {
+                        if (!gData || !Array.isArray(gData.places)) return;
+                        for (const p of gData.places) {
+                            const lat = Number(p.location?.latitude);
+                            const lng = Number(p.location?.longitude);
+                            if (!isInBangladesh(lat, lng)) continue;
+                            remoteMatches.push({
+                                name: String(p.displayName?.text || cleanQ).trim(),
+                                area: String(p.formattedAddress || 'Bangladesh').trim(),
+                                category: p.primaryTypeDisplayName?.text || 'Place',
+                                lat,
+                                lng,
+                                zone: this.detectZone(lat, lng),
+                                source: 'google_places'
+                            });
+                        }
+                    })
+                );
             }
 
-            // Rank & deduplicate by proximity (< 120m) or name with exact + word-boundary priority
+            // TIER 2: Multi-provider open geocoders (Photon + Nominatim + ArcGIS BGD)
+            const [photonData, nomData, arcgisData] = await Promise.all([
+                fetchWithTimeout(
+                    `https://photon.komoot.io/api/?q=${encodeURIComponent(searchTerm)}&lat=${biasLat}&lon=${biasLng}&limit=8&lang=en`,
+                    { headers: { 'User-Agent': 'RownaaMobilityEngine/4.0' } }
+                ),
+                fetchWithTimeout(
+                    `https://nominatim.openstreetmap.org/search?format=json&countrycodes=bd&addressdetails=1&limit=6&q=${encodeURIComponent(searchTerm)}`,
+                    { headers: { 'User-Agent': 'RownaaMobilityEngine/4.0', 'Accept-Language': 'en' } }
+                ),
+                fetchWithTimeout(
+                    `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&SingleLine=${encodeURIComponent(searchTerm)}&countryCode=BGD&location=${biasLng},${biasLat}&maxLocations=6&outFields=PlaceName,Place_addr,Type`,
+                    { headers: { 'User-Agent': 'RownaaMobilityEngine/4.0' } }
+                ),
+                ...tier1Jobs
+            ]);
+
+            parsePhoton(photonData);
+            parseNominatim(nomData);
+            parseArcgis(arcgisData);
+
+            // Smart relaxed multi-word fallback (e.g. "Central Hospital Green Road" -> "Central Hospital Dhaka" + "Green Road Dhaka")
+            const words = searchTerm.split(/\s+/).filter(Boolean);
+            if (remoteMatches.length === 0 && words.length >= 3) {
+                const headQ = `${words.slice(0, 2).join(' ')} Dhaka`;
+                const tailQ = `${words.slice(-2).join(' ')} Dhaka`;
+                const [rp1, rn1, rp2, ra2] = await Promise.all([
+                    fetchWithTimeout(
+                        `https://photon.komoot.io/api/?q=${encodeURIComponent(headQ)}&lat=${biasLat}&lon=${biasLng}&limit=5&lang=en`,
+                        { headers: { 'User-Agent': 'RownaaMobilityEngine/4.0' } },
+                        3500
+                    ),
+                    fetchWithTimeout(
+                        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=bd&addressdetails=1&limit=5&q=${encodeURIComponent(headQ)}`,
+                        { headers: { 'User-Agent': 'RownaaMobilityEngine/4.0', 'Accept-Language': 'en' } },
+                        3500
+                    ),
+                    fetchWithTimeout(
+                        `https://photon.komoot.io/api/?q=${encodeURIComponent(tailQ)}&lat=${biasLat}&lon=${biasLng}&limit=5&lang=en`,
+                        { headers: { 'User-Agent': 'RownaaMobilityEngine/4.0' } },
+                        3500
+                    ),
+                    fetchWithTimeout(
+                        `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&SingleLine=${encodeURIComponent(tailQ)}&countryCode=BGD&location=${biasLng},${biasLat}&maxLocations=5&outFields=PlaceName,Place_addr,Type`,
+                        { headers: { 'User-Agent': 'RownaaMobilityEngine/4.0' } },
+                        3500
+                    )
+                ]);
+                parsePhoton(rp1);
+                parseNominatim(rn1);
+                parsePhoton(rp2);
+                parseArcgis(ra2);
+            }
+
+            // Rank & deduplicate by proximity (< 120m) or name with Tier-1 authority + word-boundary priority
+            const sourceWeight = (src) => {
+                if (src === 'google_places' || src === 'barikoi') return 55;
+                if (src === 'rownaa_atlas') return 30;
+                if (src === 'nominatim') return 22;
+                return 16;
+            };
             const scoreItem = (it) => {
-                let s = it.source === 'rownaa_atlas' ? 40 : (it.source === 'nominatim' ? 20 : 12);
+                let s = sourceWeight(it.source);
                 const nl = String(it.name || '').toLowerCase().trim();
                 const al = String(it.area || '').toLowerCase();
+                const hay = `${nl} ${al}`;
                 let bestTextScore = 0;
                 for (const qv of qVariants) {
                     const qClean = String(qv || '').trim().toLowerCase();
@@ -513,6 +647,12 @@ class GeospatialEngine {
                         bestTextScore = Math.max(bestTextScore, 35);
                     } else if (nl.includes(qClean)) {
                         bestTextScore = Math.max(bestTextScore, 20);
+                    } else {
+                        const toks = qClean.split(/[\s,.-]+/).filter(Boolean);
+                        const hits = toks.filter(tok => tokenMatches(hay, tok)).length;
+                        if (hits > 0) {
+                            bestTextScore = Math.max(bestTextScore, Math.round((hits / toks.length) * 55));
+                        }
                     }
                 }
                 s += bestTextScore;

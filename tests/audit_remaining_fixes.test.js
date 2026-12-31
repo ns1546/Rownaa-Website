@@ -510,3 +510,48 @@ describe('Performance Optimization Data-Safety & Anti-Backlash Guards', () => {
     expect(mediaRes.status).toBe(404);
   });
 });
+
+describe('Enterprise DB & Cache Resilience Guards', () => {
+  const cache = require('../src/infrastructure/cache');
+
+  test('cache.getOrSet() coalesces 25 concurrent cold requests into 1 DB call (stampede protection)', async () => {
+    const key = `test:stampede:${Date.now()}`;
+    let resolverCalls = 0;
+    const resolver = async () => {
+      resolverCalls++;
+      await new Promise((r) => setTimeout(r, 30));
+      return { value: 'coalesced-ok', count: resolverCalls };
+    };
+
+    const results = await Promise.all(
+      Array.from({ length: 25 }, () => cache.getOrSet(key, resolver, 30))
+    );
+    expect(resolverCalls).toBe(1);
+    for (const r of results) {
+      expect(r).toEqual({ value: 'coalesced-ok', count: 1 });
+    }
+    await cache.del(key);
+  });
+
+  test('cache.set() enforces bounded L1 LRU size to prevent OOM growth', async () => {
+    const prefix = `test:lru:${Date.now()}:`;
+    const initialCount = Number(cache.getStats().keysCount || 0);
+    const maxCap = parseInt(process.env.CACHE_MAX_KEYS || '2000', 10);
+    const toInsert = maxCap + 50;
+    for (let i = 0; i < toInsert; i++) {
+      await cache.set(`${prefix}${i}`, i, 60);
+    }
+    const statsAfter = cache.getStats();
+    expect(Number(statsAfter.keysCount)).toBeLessThanOrEqual(maxCap);
+    expect(initialCount).toBeGreaterThanOrEqual(0);
+    await cache.delPattern(prefix);
+  });
+
+  test('db.verifyConnection() and db.getDiagnostics() report healthy integrity', async () => {
+    const verify = await db.verifyConnection();
+    expect(verify.ok).toBe(true);
+    const diag = await db.getDiagnostics();
+    expect(diag.integrity).toBe('ok');
+    expect(diag.isConnected).toBe(true);
+  });
+});

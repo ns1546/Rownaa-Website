@@ -1,4 +1,4 @@
-const sqlite3 = require('sqlite3').verbose();
+const sqlite3 = process.env.NODE_ENV === 'production' ? require('sqlite3') : require('sqlite3').verbose();
 const path = require('path');
 
 const dbPath = process.env.NODE_ENV === 'test'
@@ -15,6 +15,8 @@ db.serialize(() => {
     db.run('PRAGMA temp_store = MEMORY;');
     db.run('PRAGMA cache_size = -16000;');
     db.run('PRAGMA mmap_size = 67108864;');
+    db.run('PRAGMA wal_autocheckpoint = 1000;');
+    db.run('PRAGMA optimize;');
 
     // 1. Users Table
     db.run(`CREATE TABLE IF NOT EXISTS users (
@@ -735,32 +737,51 @@ db.serialize(() => {
     }
 });
 
+// Transient SQLITE_BUSY / SQLITE_LOCKED retry with exponential backoff
+async function withBusyRetry(fn, maxRetries = 4) {
+    const delays = [25, 50, 100, 200];
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await fn();
+        } catch (err) {
+            const code = err && (err.code || '');
+            const msg = String((err && err.message) || '');
+            const isBusy = code === 'SQLITE_BUSY' || code === 'SQLITE_LOCKED' || /SQLITE_BUSY|SQLITE_LOCKED|database is locked/i.test(msg);
+            if (!isBusy || attempt >= maxRetries) {
+                throw err;
+            }
+            const waitMs = delays[Math.min(attempt, delays.length - 1)];
+            await new Promise((resolve) => setTimeout(resolve, waitMs));
+        }
+    }
+}
+
 // Async helper extensions for clean repository architecture
 db.queryOne = function (sql, params = []) {
-    return new Promise((resolve, reject) => {
+    return withBusyRetry(() => new Promise((resolve, reject) => {
         db.get(sql, params, (err, row) => {
             if (err) reject(err);
             else resolve(row || null);
         });
-    });
+    }));
 };
 
 db.queryAll = function (sql, params = []) {
-    return new Promise((resolve, reject) => {
+    return withBusyRetry(() => new Promise((resolve, reject) => {
         db.all(sql, params, (err, rows) => {
             if (err) reject(err);
             else resolve(rows || []);
         });
-    });
+    }));
 };
 
 db.execute = function (sql, params = []) {
-    return new Promise((resolve, reject) => {
+    return withBusyRetry(() => new Promise((resolve, reject) => {
         db.run(sql, params, function (err) {
             if (err) reject(err);
             else resolve({ lastID: this.lastID, changes: this.changes });
         });
-    });
+    }));
 };
 
 let _txMutex = Promise.resolve();
@@ -773,7 +794,12 @@ db.transaction = function (callback) {
     return prev.then(async () => {
         let started = false;
         try {
-            await db.execute('BEGIN IMMEDIATE');
+            await withBusyRetry(() => new Promise((resolve, reject) => {
+                db.run('BEGIN IMMEDIATE', (err) => {
+                    if (err) reject(err);
+                    else resolve();
+                });
+            }));
             started = true;
             const result = await callback(db);
             await db.execute('COMMIT');

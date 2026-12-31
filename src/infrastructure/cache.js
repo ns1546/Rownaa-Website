@@ -7,8 +7,10 @@
 let redisClient = null;
 let isRedisReady = false;
 
-// L1 In-Memory High-Speed Store
+// L1 In-Memory High-Speed Store (Bounded LRU + Single-Flight Stampede Protection)
+const MAX_L1_KEYS = parseInt(process.env.CACHE_MAX_KEYS || '2000', 10);
 const memoryStore = new Map();
+const inFlightLoads = new Map();
 let cacheStats = { hits: 0, misses: 0, sets: 0, purges: 0 };
 
 // Auto-cleanup timer for expired in-memory keys
@@ -102,6 +104,9 @@ class EnterpriseCache {
             return null;
         }
 
+        // Touch key to maintain LRU recency ordering
+        memoryStore.delete(key);
+        memoryStore.set(key, item);
         cacheStats.hits++;
         return item.value;
     }
@@ -118,6 +123,15 @@ class EnterpriseCache {
         }
 
         const expiresAt = ttlSeconds > 0 ? Date.now() + (ttlSeconds * 1000) : null;
+        if (memoryStore.has(key)) {
+            memoryStore.delete(key);
+        } else if (memoryStore.size >= MAX_L1_KEYS) {
+            const oldestKey = memoryStore.keys().next().value;
+            if (oldestKey !== undefined) {
+                memoryStore.delete(oldestKey);
+                cacheStats.purges++;
+            }
+        }
         memoryStore.set(key, { value, expiresAt });
         return true;
     }
@@ -158,11 +172,26 @@ class EnterpriseCache {
             return cached;
         }
 
-        const freshData = await resolverFn();
-        if (freshData !== null && freshData !== undefined) {
-            await this.set(key, freshData, ttlSeconds);
+        // Single-flight coalescing prevents thundering-herd DB stampedes on cold keys
+        const existingPromise = inFlightLoads.get(key);
+        if (existingPromise) {
+            return await existingPromise;
         }
-        return freshData;
+
+        const loadPromise = (async () => {
+            const freshData = await resolverFn();
+            if (freshData !== null && freshData !== undefined) {
+                await this.set(key, freshData, ttlSeconds);
+            }
+            return freshData;
+        })();
+
+        inFlightLoads.set(key, loadPromise);
+        try {
+            return await loadPromise;
+        } finally {
+            inFlightLoads.delete(key);
+        }
     }
 
     async flush() {

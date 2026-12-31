@@ -98,9 +98,16 @@ function formatInventoryRow(r, { lightweight = false } = {}) {
     };
     if (lightweight) {
         for (const k of ['ownerNidBack', 'ownerNidFront', 'ownerPhoto', 'tradeLicensePhoto', 'driverPhoto', 'driverLicensePhoto']) {
+            const pKey = `${k}Present`;
             if (typeof out[k] === 'string' && out[k].startsWith('data:')) {
-                out[`${k}Present`] = true;
+                out[pKey] = true;
                 out[k] = null;
+            } else if (out[pKey] !== undefined) {
+                if (Number(out[pKey]) === 1 || out[pKey] === true) {
+                    out[pKey] = true;
+                } else {
+                    delete out[pKey];
+                }
             }
         }
     }
@@ -109,7 +116,22 @@ function formatInventoryRow(r, { lightweight = false } = {}) {
 
 class InventoryRepository {
     async findAll({ includeDeleted = false, ownerId, category, search, zone, serviceTag, sortBy, sortOrder, approvalStatus = 'approved', vehicleType }) {
-        let sql = 'SELECT * FROM inventory WHERE 1=1';
+        let sql = `SELECT id, name, category, seats, bags, hasAc, serviceTags, baseRate, isActive,
+                          ownerId, registration, createdAt, deletedAt, lat, lng, currentZone,
+                          organizationId, vehicleType, registrationCase, primaryDriverId, approvalStatus,
+                          adminCategoryOverride, model, year, color, equipmentChecklist,
+                          photosJson, documentsJson,
+                          ownerName, ownerPhone, ownerPermanentAddress, ownerPresentAddress,
+                          ownerNidNumber, ownerTin, payoutMethod, payoutDetailsJson,
+                          registeredByAdminId, deletedBy, categoryId, kycCompleted, isFlashProfile,
+                          CASE WHEN image LIKE 'data:image/%' THEN '/api/media/vehicle-photo/' || id || '/main' ELSE image END AS image,
+                          CASE WHEN ownerPhoto LIKE 'data:%' THEN NULL ELSE ownerPhoto END AS ownerPhoto,
+                          CASE WHEN ownerPhoto LIKE 'data:%' THEN 1 ELSE 0 END AS ownerPhotoPresent,
+                          CASE WHEN ownerNidFront LIKE 'data:%' THEN NULL ELSE ownerNidFront END AS ownerNidFront,
+                          CASE WHEN ownerNidFront LIKE 'data:%' THEN 1 ELSE 0 END AS ownerNidFrontPresent,
+                          CASE WHEN ownerNidBack LIKE 'data:%' THEN NULL ELSE ownerNidBack END AS ownerNidBack,
+                          CASE WHEN ownerNidBack LIKE 'data:%' THEN 1 ELSE 0 END AS ownerNidBackPresent
+                   FROM inventory WHERE 1=1`;
         const params = [];
 
         if (includeDeleted === 'only') {

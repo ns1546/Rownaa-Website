@@ -151,6 +151,14 @@ if (require.main === module) {
         console.log('\n[Server] Gracefully shutting down...');
         backupManager.stopScheduler();
         emailEngineService.stopScheduler();
+        const forceTimer = setTimeout(() => {
+            console.warn('[Server] Forced exit after 8s shutdown grace period.');
+            process.exit(0);
+        }, 8000);
+        if (forceTimer.unref) forceTimer.unref();
+        try {
+            io.close();
+        } catch (_) {}
         server.close(async () => {
             try {
                 if (!db.isPostgres()) {
@@ -158,6 +166,7 @@ if (require.main === module) {
                 }
                 await db.close();
             } catch (_) {}
+            clearTimeout(forceTimer);
             console.log('[Server] HTTP, Socket & Database closed cleanly.');
             process.exit(0);
         });

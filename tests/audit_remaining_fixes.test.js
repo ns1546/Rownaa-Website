@@ -425,7 +425,7 @@ describe('Performance Optimization Data-Safety & Anti-Backlash Guards', () => {
     expect(mediaRes.headers['etag']).toBeTruthy();
   });
 
-  test('PUT /api/drivers/:id with /api/media proxy URL preserves stored base64 driver photo', async () => {
+  test('GET /api/drivers & /api/fleet-registry/drivers strip base64 blobs while GET /:id returns full docs and PUT /:id never clobbers stored blobs', async () => {
     const uniquePhone = `019${String(Date.now()).slice(-8)}`;
     const createRes = await request(app)
       .post('/api/drivers')
@@ -433,7 +433,10 @@ describe('Performance Optimization Data-Safety & Anti-Backlash Guards', () => {
       .send({
         name: 'Safety Guard Test Driver',
         phone: uniquePhone,
-        photo: TINY_PNG
+        photo: TINY_PNG,
+        licensePhoto: TINY_PNG,
+        nidFront: TINY_PNG,
+        nidBack: TINY_PNG
       });
     expect(createRes.status).toBe(201);
     const createdDrv = createRes.body.driver || createRes.body.data || createRes.body;
@@ -441,21 +444,60 @@ describe('Performance Optimization Data-Safety & Anti-Backlash Guards', () => {
     testDriverUserId = createdDrv.userId || createdDrv.id;
     expect(testDriverId).toBeTruthy();
 
+    const expectedProxy = `/api/media/driver-photo/${encodeURIComponent(testDriverId)}`;
+
+    // 1. Both driver list endpoints must strip base64 blobs
+    const [drvListRes, regDrvListRes] = await Promise.all([
+      request(app).get('/api/drivers').set('Cookie', adminCookie),
+      request(app).get('/api/fleet-registry/drivers').set('Cookie', adminCookie)
+    ]);
+    expect(drvListRes.status).toBe(200);
+    expect(regDrvListRes.status).toBe(200);
+    const drvListItem = (drvListRes.body.drivers || drvListRes.body.data || drvListRes.body).find(d => d.id === testDriverId);
+    const regDrvListItem = (regDrvListRes.body.drivers || regDrvListRes.body.data || regDrvListRes.body).find(d => d.id === testDriverId);
+    for (const item of [drvListItem, regDrvListItem]) {
+      expect(item).toBeTruthy();
+      expect(item.photo).toBe(expectedProxy);
+      expect(item.licensePhoto).toBeNull();
+      expect(item.licensePhotoPresent).toBe(true);
+      expect(item.nidFront).toBeNull();
+      expect(item.nidFrontPresent).toBe(true);
+      expect(item.nidBack).toBeNull();
+      expect(item.nidBackPresent).toBe(true);
+    }
+
+    // 2. Detail endpoint GET /api/drivers/:id returns full unstripped blobs for Admin inspection
+    const detailRes = await request(app)
+      .get(`/api/drivers/${encodeURIComponent(testDriverId)}`)
+      .set('Cookie', adminCookie);
+    expect(detailRes.status).toBe(200);
+    const detailDrv = detailRes.body.driver || detailRes.body.data || detailRes.body;
+    expect(detailDrv.photo).toBe(TINY_PNG);
+    expect(detailDrv.licensePhoto).toBe(TINY_PNG);
+    expect(detailDrv.nidFront).toBe(TINY_PNG);
+    expect(detailDrv.nidBack).toBe(TINY_PNG);
+
+    // 3. Updating with proxy URL + stripped nulls must preserve all 4 stored base64 blobs
     const updateRes = await request(app)
       .put(`/api/drivers/${encodeURIComponent(testDriverId)}`)
       .set('Cookie', adminCookie)
       .send({
         name: 'Safety Guard Test Driver Updated',
-        photo: `/api/media/driver-photo/${encodeURIComponent(testDriverId)}`
+        photo: expectedProxy,
+        licensePhoto: null,
+        nidFront: null,
+        nidBack: null
       });
     expect(updateRes.status).toBe(200);
 
-    const dbRow = await db.queryOne('SELECT name, photo FROM drivers WHERE id = ?', [testDriverId]);
+    const dbRow = await db.queryOne('SELECT name, photo, licensePhoto, nidFront, nidBack FROM drivers WHERE id = ?', [testDriverId]);
     expect(dbRow.name).toBe('Safety Guard Test Driver Updated');
     expect(dbRow.photo).toBe(TINY_PNG);
+    expect(dbRow.licensePhoto).toBe(TINY_PNG);
+    expect(dbRow.nidFront).toBe(TINY_PNG);
+    expect(dbRow.nidBack).toBe(TINY_PNG);
 
-    const mediaRes = await request(app)
-      .get(`/api/media/driver-photo/${encodeURIComponent(testDriverId)}`);
+    const mediaRes = await request(app).get(expectedProxy);
     expect(mediaRes.status).toBe(200);
     expect(mediaRes.headers['content-type']).toMatch(/^image\/png/i);
   });

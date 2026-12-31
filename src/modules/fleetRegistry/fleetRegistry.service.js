@@ -738,6 +738,21 @@ class FleetRegistryService {
         return out;
     }
 
+    _stripListBlobsFromDriver(d) {
+        if (!d || typeof d !== 'object') return d;
+        const out = { ...d };
+        if (typeof out.photo === 'string' && out.photo.startsWith('data:image/') && out.id) {
+            out.photo = `/api/media/driver-photo/${encodeURIComponent(out.id)}`;
+        }
+        for (const key of ['licensePhoto', 'nidFront', 'nidBack']) {
+            if (typeof out[key] === 'string' && out[key].startsWith('data:')) {
+                out[`${key}Present`] = true;
+                out[key] = null;
+            }
+        }
+        return out;
+    }
+
     async listDrivers(query, user) {
         const filters = {
             approvalStatus: query.approvalStatus,
@@ -753,9 +768,9 @@ class FleetRegistryService {
         }
         const drivers = await fleetRegistryRepo.findDrivers(filters);
         if (!user || user.role !== 'admin') {
-            return drivers.map(d => this._sanitizeDriverForNonAdmin(d));
+            return drivers.map(d => this._stripListBlobsFromDriver(this._sanitizeDriverForNonAdmin(d)));
         }
-        return drivers;
+        return drivers.map(d => this._stripListBlobsFromDriver(d));
     }
 
     async listOrganizations(query = {}) {

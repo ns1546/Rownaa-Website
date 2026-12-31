@@ -47,10 +47,25 @@ class DriversService {
         return clean;
     }
 
+    _stripListBlobs(driver) {
+        if (!driver || typeof driver !== 'object') return driver;
+        const out = { ...driver };
+        if (typeof out.photo === 'string' && out.photo.startsWith('data:image/') && out.id) {
+            out.photo = `/api/media/driver-photo/${encodeURIComponent(out.id)}`;
+        }
+        for (const k of ['licensePhoto', 'nidFront', 'nidBack']) {
+            if (typeof out[k] === 'string' && out[k].startsWith('data:')) {
+                out[`${k}Present`] = true;
+                out[k] = null;
+            }
+        }
+        return out;
+    }
+
     async getAllDrivers(status, user = null) {
         const scope = await this._resolveOwnerScope(user);
         const list = await driversRepo.findAll(status, scope);
-        return list.map(d => this._redactForNonAdmin(d, user));
+        return list.map(d => this._stripListBlobs(this._redactForNonAdmin(d, user)));
     }
 
     async getDriverById(id, user = null) {
@@ -305,9 +320,15 @@ class DriversService {
         if (data.photo !== undefined && !(typeof data.photo === 'string' && /^\/api\/media\//i.test(data.photo.trim()))) {
             updates.photo = data.photo || null;
         }
-        if (data.licensePhoto !== undefined) updates.licensePhoto = data.licensePhoto || null;
-        if (data.nidFront !== undefined) updates.nidFront = data.nidFront || null;
-        if (data.nidBack !== undefined) updates.nidBack = data.nidBack || null;
+        for (const k of ['licensePhoto', 'nidFront', 'nidBack']) {
+            if (data[k] !== undefined) {
+                const isBlank = data[k] === null || data[k] === '';
+                const hasExistingBlob = typeof existing[k] === 'string' && existing[k].startsWith('data:');
+                if (!(isBlank && hasExistingBlob)) {
+                    updates[k] = data[k] || null;
+                }
+            }
+        }
         if (data.status !== undefined) updates.status = data.status;
 
         if (data.vehicleId !== undefined) {

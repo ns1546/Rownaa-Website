@@ -14281,13 +14281,27 @@
       }, 220);
     };
 
-    window.openDriverInspectModal = function (drvId) {
-      const d = (window._registryDriversCache || []).find(x => x.id === drvId);
+    window.openDriverInspectModal = async function (drvId) {
+      let d = (window._registryDriversCache || []).find(x => x.id === drvId) || null;
       const body = document.getElementById('drv-inspect-body');
       const title = document.getElementById('drv-inspect-title');
       const sub = document.getElementById('drv-inspect-subtitle');
       const foot = document.getElementById('drv-inspect-foot');
-      if (!body || !d) return;
+      if (!body) return;
+      if (window.location.protocol !== 'file:') {
+        try {
+          const dRes = await fetch(`/api/drivers/${encodeURIComponent(drvId)}`, {
+            credentials: 'include',
+            headers: getAdminAuthHeaders()
+          });
+          if (dRes.ok) {
+            const dJson = await dRes.json();
+            const fullDrv = dJson.driver || dJson.data || (dJson.id ? dJson : null);
+            if (fullDrv) d = { ...(d || {}), ...fullDrv };
+          }
+        } catch (_) { }
+      }
+      if (!d) return;
       const safeDid = escHtml(d.id);
       if (title) title.textContent = `Driver Docs: ${d.name || 'Chauffeur'}`;
       if (sub) sub.textContent = `${d.phone || ''} · ${d.registrationCase || 'case_3'} · Status: ${(d.approvalStatus || 'pending').toUpperCase()}`;

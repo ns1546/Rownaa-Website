@@ -1,0 +1,11 @@
+# Prometheus scrape configuration for Rownaa Website
+# Enable with: docker compose -f deploy/firewall/docker-compose.firewall.yml --profile observability up -d
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+scrape_configs:
+  - job_name: 'rownaa-health'
+    metrics_path: '/api/health'
+    static_configs:
+      - targets: ['rownaa-app:3000']

@@ -2,6 +2,8 @@ const { randomUUID } = require('crypto');
 const bcrypt = require('bcryptjs');
 const driversRepo = require('./drivers.repository');
 const db = require('../../config/db');
+const cache = require('../../infrastructure/cache');
+const cryptoVault = require('../../utils/cryptoVault');
 const eventBus = require('../../infrastructure/eventBus');
 const { AppError } = require('../../middlewares/errorHandler');
 
@@ -17,14 +19,15 @@ class DriversService {
     async _resolveOwnerScope(user) {
         if (!user || user.role === 'admin') return null;
         const row = await db.queryOne('SELECT organizationId FROM users WHERE id = ?', [user.userId]);
-        return { ownerId: user.userId, userId: user.userId, organizationId: row?.organizationId || null };
+        return { ownerId: user.userId, userId: user.userId, role: user.role, organizationId: row?.organizationId || null };
     }
 
     _assertDriverScope(driver, scope) {
         if (!scope) return;
         const matchesOwner = driver.ownerId && driver.ownerId === scope.ownerId;
         const matchesSelf = scope.userId && driver.userId && driver.userId === scope.userId;
-        const matchesOrg = scope.organizationId && driver.organizationId && driver.organizationId === scope.organizationId;
+        // Restrict org-wide driver management strictly to fleet owners, never sibling employee drivers
+        const matchesOrg = scope.role === 'owner' && scope.organizationId && driver.organizationId && driver.organizationId === scope.organizationId;
         if (!matchesOwner && !matchesSelf && !matchesOrg) {
             throw new AppError('Forbidden: Access denied to this driver record', 403);
         }
@@ -117,7 +120,7 @@ class DriversService {
                     cleanName,
                     cleanPhone,
                     driverData.licenseNumber ? String(driverData.licenseNumber).trim().toUpperCase() : `DL-DH-${Math.floor(10000 + Math.random() * 90000)}`,
-                    driverData.nidNumber ? String(driverData.nidNumber).trim() : null,
+                    driverData.nidNumber ? cryptoVault.encryptField(String(driverData.nidNumber).trim()) : null,
                     driverData.vehicleAssigned ? String(driverData.vehicleAssigned).trim() : 'Seeking Assigned Car',
                     createdAt,
                     id,
@@ -146,13 +149,14 @@ class DriversService {
             return await tx.queryOne('SELECT * FROM drivers WHERE id = ?', [id]);
         });
 
-        await eventBus.publish('driver:registered', created, { room: 'admin', broadcastWs: true });
+        const redactedBroadcast = this._redactForNonAdmin(created, { role: 'public' });
+        await eventBus.publish('driver:registered', redactedBroadcast, { room: 'admin', broadcastWs: true });
         if (this.io) {
-            this.io.to('admin').emit('driver_registered', created);
+            this.io.to('admin').emit('driver_registered', redactedBroadcast);
         }
 
         return {
-            driver: this._redactForNonAdmin(created, { role: 'public' }),
+            driver: redactedBroadcast,
             loginUsername: username,
             userId: id
         };
@@ -177,6 +181,21 @@ class DriversService {
         const createdAt = new Date().toISOString();
         const isAdmin = user?.role === 'admin';
         const scope = await this._resolveOwnerScope(user);
+        if (user?.role === 'driver' && scope?.organizationId) {
+            throw new AppError('Forbidden: Organization employee drivers cannot register new drivers under the agency.', 403);
+        }
+
+        let resolvedVehicleId = driverData.vehicleId ? String(driverData.vehicleId).trim() : null;
+        let resolvedVehicleAssigned = vehicleAssigned ? vehicleAssigned.trim() : null;
+        if (resolvedVehicleId) {
+            const veh = await db.queryOne('SELECT id, name, ownerId, organizationId FROM inventory WHERE id = ? AND deletedAt IS NULL', [resolvedVehicleId]);
+            if (!veh) throw new AppError('Assigned vehicle not found', 404);
+            if (!isAdmin) {
+                const ownsVeh = (veh.ownerId && veh.ownerId === scope?.ownerId) || (scope?.organizationId && veh.organizationId === scope.organizationId);
+                if (!ownsVeh) throw new AppError('Forbidden: You can only assign your own vehicles.', 403);
+            }
+            resolvedVehicleAssigned = veh.name || resolvedVehicleAssigned;
+        }
 
         // Ensure linked driver login account exists and bind drivers.userId
         let linkedUserId = null;
@@ -196,13 +215,14 @@ class DriversService {
                     throw new AppError('Driver account is already linked to another organization.', 409);
                 }
                 linkedUserId = existingUser.id;
+                await db.execute("UPDATE users SET status = ? WHERE id = ? AND status IN ('suspended', 'deactivated')", [isAdmin ? 'active' : 'pending', existingUser.id]).catch(() => {});
             } else {
                 const passToHash = rawPass.length >= 6 ? rawPass : randomUUID();
                 const hashedPass = await bcrypt.hash(passToHash, 10);
                 await db.execute(
-                    `INSERT INTO users (id, name, username, password, role, status, emailVerified, phone, createdAt)
-                     VALUES (?, ?, ?, ?, 'driver', ?, 1, ?, ?)`,
-                    [id, name.trim(), username, hashedPass, isAdmin ? 'active' : 'pending', phone.trim(), createdAt]
+                    `INSERT INTO users (id, name, username, password, role, status, emailVerified, phone, organizationId, createdAt)
+                     VALUES (?, ?, ?, ?, 'driver', ?, 1, ?, ?, ?)`,
+                    [id, name.trim(), username, hashedPass, isAdmin ? 'active' : 'pending', phone.trim(), isAdmin ? (driverData.organizationId || null) : (scope?.organizationId || null), createdAt]
                 );
                 linkedUserId = id;
             }
@@ -215,9 +235,18 @@ class DriversService {
             id,
             name: name.trim(),
             phone: phone.trim(),
-            licenseNumber: licenseNumber ? licenseNumber.trim().toUpperCase() : `DL-DH-${Math.floor(10000 + Math.random() * 90000)}`,
+            licenseNumber: licenseNumber ? licenseNumber.trim().toUpperCase() : null,
+            licenseExpiry: driverData.licenseExpiry ? String(driverData.licenseExpiry).trim() : null,
             nidNumber: nidNumber ? nidNumber.trim() : null,
-            vehicleAssigned: vehicleAssigned ? vehicleAssigned.trim() : null,
+            emergencyPhone: driverData.emergencyPhone ? String(driverData.emergencyPhone).trim() : null,
+            permanentAddress: driverData.permanentAddress ? String(driverData.permanentAddress).trim() : null,
+            presentAddress: driverData.presentAddress ? String(driverData.presentAddress).trim() : null,
+            photo: driverData.photo || null,
+            licensePhoto: driverData.licensePhoto || null,
+            nidFront: driverData.nidFront || null,
+            nidBack: driverData.nidBack || null,
+            vehicleId: resolvedVehicleId,
+            vehicleAssigned: resolvedVehicleAssigned,
             status,
             rating: parseFloat(rating) || 5.0,
             totalTrips: 0,
@@ -225,19 +254,132 @@ class DriversService {
             ownerId: isAdmin ? (driverData.ownerId || null) : (scope?.ownerId || null),
             organizationId: isAdmin ? (driverData.organizationId || null) : (scope?.organizationId || null),
             userId: linkedUserId,
-            approvalStatus: isAdmin ? 'approved' : 'pending'
+            approvalStatus: isAdmin ? 'approved' : 'pending',
+            registrationCase: (scope?.organizationId || driverData.organizationId) ? 'case_3' : 'case_2'
         });
 
-        await eventBus.publish('driver:registered', created, {
+        if (resolvedVehicleId) {
+            await db.execute(
+                'UPDATE inventory SET primaryDriverId = COALESCE(primaryDriverId, ?) WHERE id = ?',
+                [id, resolvedVehicleId]
+            ).catch(() => { });
+        }
+
+        const safeCreated = this._redactForNonAdmin(created, user);
+
+        await eventBus.publish('driver:registered', safeCreated, {
             room: 'admin',
             broadcastWs: true
         });
-
-        if (this.io) {
-            this.io.to('admin').emit('driver_registered', created);
+        if (created.ownerId) {
+            await eventBus.publish('driver:updated', safeCreated, { room: `owner_${created.ownerId}`, broadcastWs: true });
         }
 
-        return created;
+        if (this.io) {
+            this.io.to('admin').emit('driver_registered', safeCreated);
+        }
+
+        return safeCreated;
+    }
+
+    async updateDriver(id, data, user = null) {
+        const existing = await driversRepo.findById(id);
+        if (!existing) throw new AppError('Driver not found', 404);
+        const scope = await this._resolveOwnerScope(user);
+        this._assertDriverScope(existing, scope);
+
+        const updates = {};
+        if (data.name !== undefined) updates.name = String(data.name).trim();
+        if (data.phone !== undefined) {
+            const cleanPhone = String(data.phone).trim();
+            const phoneDup = await db.queryOne('SELECT id FROM drivers WHERE phone = ? AND id != ? AND deletedAt IS NULL', [cleanPhone, id]);
+            if (phoneDup) throw new AppError(`Another driver is already registered with phone ${cleanPhone}`, 409);
+            updates.phone = cleanPhone;
+        }
+        if (data.licenseNumber !== undefined) updates.licenseNumber = data.licenseNumber ? String(data.licenseNumber).trim().toUpperCase() : null;
+        if (data.licenseExpiry !== undefined) updates.licenseExpiry = data.licenseExpiry ? String(data.licenseExpiry).trim() : null;
+        if (data.nidNumber !== undefined && String(data.nidNumber || '').trim()) updates.nidNumber = String(data.nidNumber).trim();
+        if (data.emergencyPhone !== undefined) updates.emergencyPhone = data.emergencyPhone ? String(data.emergencyPhone).trim() : null;
+        if (data.permanentAddress !== undefined) updates.permanentAddress = data.permanentAddress ? String(data.permanentAddress).trim() : null;
+        if (data.presentAddress !== undefined) updates.presentAddress = data.presentAddress ? String(data.presentAddress).trim() : null;
+        if (data.photo !== undefined) updates.photo = data.photo || null;
+        if (data.licensePhoto !== undefined) updates.licensePhoto = data.licensePhoto || null;
+        if (data.nidFront !== undefined) updates.nidFront = data.nidFront || null;
+        if (data.nidBack !== undefined) updates.nidBack = data.nidBack || null;
+        if (data.status !== undefined) updates.status = data.status;
+
+        if (data.vehicleId !== undefined) {
+            if (data.vehicleId) {
+                const veh = await db.queryOne('SELECT id, name, ownerId, organizationId FROM inventory WHERE id = ? AND deletedAt IS NULL', [data.vehicleId]);
+                if (!veh) throw new AppError('Assigned vehicle not found', 404);
+                if (user?.role !== 'admin') {
+                    const ownsVeh = (veh.ownerId && veh.ownerId === scope?.ownerId) || (scope?.organizationId && veh.organizationId === scope.organizationId);
+                    if (!ownsVeh) throw new AppError('Forbidden: You can only assign your own vehicles.', 403);
+                }
+                updates.vehicleId = veh.id;
+                updates.vehicleAssigned = veh.name;
+                await db.execute('UPDATE inventory SET primaryDriverId = NULL WHERE primaryDriverId = ? AND id != ?', [id, veh.id]).catch(() => { });
+                await db.execute('UPDATE inventory SET primaryDriverId = ? WHERE id = ?', [id, veh.id]).catch(() => { });
+            } else {
+                updates.vehicleId = null;
+                updates.vehicleAssigned = data.vehicleAssigned !== undefined ? (data.vehicleAssigned || null) : null;
+                await db.execute('UPDATE inventory SET primaryDriverId = NULL WHERE primaryDriverId = ?', [id]).catch(() => { });
+            }
+        } else if (data.vehicleAssigned !== undefined) {
+            updates.vehicleAssigned = data.vehicleAssigned ? String(data.vehicleAssigned).trim() : null;
+        }
+
+        const updated = await driversRepo.update(id, updates);
+
+        if (existing.userId && (updates.name || updates.phone)) {
+            await db.execute(
+                'UPDATE users SET name = COALESCE(?, name), phone = COALESCE(?, phone) WHERE id = ?',
+                [updates.name || null, updates.phone || null, existing.userId]
+            ).catch(() => { });
+        }
+
+        const safeUpdated = this._redactForNonAdmin(updated, user);
+        await eventBus.publish('driver:updated', safeUpdated, { room: 'admin', broadcastWs: true });
+        if (updated?.ownerId) {
+            await eventBus.publish('driver:updated', safeUpdated, { room: `owner_${updated.ownerId}`, broadcastWs: true });
+        }
+        return safeUpdated;
+    }
+
+    async deleteDriver(id, user = null) {
+        const existing = await driversRepo.findById(id);
+        if (!existing) throw new AppError('Driver not found', 404);
+        const scope = await this._resolveOwnerScope(user);
+        this._assertDriverScope(existing, scope);
+
+        if (user?.role !== 'admin' && existing.userId && existing.userId === user.userId) {
+            throw new AppError('Cannot delete your own primary driver profile.', 400);
+        }
+
+        await db.transaction(async (tx) => {
+            await tx.execute('UPDATE inventory SET primaryDriverId = NULL WHERE primaryDriverId = ?', [id]);
+            await tx.execute(
+                'UPDATE drivers SET deletedAt = ?, deletedBy = ? WHERE id = ?',
+                [new Date().toISOString(), user?.userId || null, id]
+            );
+            if (existing.userId) {
+                await tx.execute(
+                    "UPDATE users SET status = 'suspended', tokenVersion = COALESCE(tokenVersion, 1) + 1 WHERE id = ? AND role = 'driver'",
+                    [existing.userId]
+                );
+            }
+        });
+        if (existing.userId) {
+            await cache.del(`auth:user:${existing.userId}`);
+            eventBus.publish('session:revoked', { userId: existing.userId, reason: 'driver_deleted' }, { room: `user_${existing.userId}`, broadcastWs: true });
+        }
+        await cache.delPattern('inventory:*');
+
+        await eventBus.publish('driver:updated', { id, deleted: true }, { room: 'admin', broadcastWs: true });
+        if (existing.ownerId) {
+            await eventBus.publish('driver:updated', { id, deleted: true }, { room: `owner_${existing.ownerId}`, broadcastWs: true });
+        }
+        return { success: true };
     }
 
     async updateStatus(id, status, user = null) {
@@ -252,19 +394,32 @@ class DriversService {
         const scope = await this._resolveOwnerScope(user);
         this._assertDriverScope(existing, scope);
 
+        if (user?.role !== 'admin' && (status === 'suspended' || existing.status === 'suspended')) {
+            throw new AppError('Forbidden: Only administrators can suspend or unsuspend a driver.', 403);
+        }
+
         const updated = await driversRepo.updateStatus(id, status);
         if (!updated) {
             throw new AppError('Driver not found', 404);
         }
+        if (status === 'suspended' && existing.userId) {
+            await db.execute(
+                "UPDATE users SET status = 'suspended', tokenVersion = COALESCE(tokenVersion, 1) + 1 WHERE id = ? AND role = 'driver'",
+                [existing.userId]
+            );
+            await cache.del(`auth:user:${existing.userId}`);
+            eventBus.publish('session:revoked', { userId: existing.userId, reason: 'driver_suspended' }, { room: `user_${existing.userId}`, broadcastWs: true });
+        }
 
+        const safeUpdated = this._redactForNonAdmin(updated, { role: 'owner' });
         if (this.io) {
-            this.io.to('admin').emit('driver_status_updated', updated);
+            this.io.to('admin').emit('driver_status_updated', safeUpdated);
             if (updated.ownerId) {
-                this.io.to(`owner_${updated.ownerId}`).emit('driver_status_updated', updated);
+                this.io.to(`owner_${updated.ownerId}`).emit('driver_status_updated', safeUpdated);
             }
         }
 
-        return updated;
+        return this._redactForNonAdmin(updated, user);
     }
 }
 

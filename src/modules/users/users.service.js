@@ -36,14 +36,32 @@ class UsersService {
         const existing = await usersRepo.findById(userId);
         if (!existing) throw new AppError('User not found', 404);
         let isDefaultPassword = false;
+        let staffRole = null;
+        let staffCapabilities = null;
         if (existing.role === 'admin') {
-            const authRow = await db.queryOne('SELECT password FROM users WHERE id = ?', [userId]);
+            const authRow = await db.queryOne('SELECT username, email, password FROM users WHERE id = ?', [userId]);
             if (authRow?.password) {
                 isDefaultPassword = await bcrypt.compare('admin123', authRow.password).catch(() => false);
             }
+            const isKnownPrimaryAdmin = userId === 'usr-admin-1'
+                || userId === 'admin-1'
+                || String(authRow?.username || '').toLowerCase() === 'admin';
+            if (isKnownPrimaryAdmin) {
+                staffRole = 'Super Admin';
+            } else {
+                const staffRow = await db.queryOne(
+                    'SELECT role FROM staff_members WHERE userId = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?)) LIMIT 1',
+                    [userId, authRow?.email || existing.email || '']
+                ).catch(() => null);
+                staffRole = staffRow?.role || 'Operations Staff';
+            }
+            const { getCapabilitiesForStaffRole } = require('../../middlewares/authGuard');
+            staffCapabilities = getCapabilitiesForStaffRole(staffRole);
         }
         return {
             ...existing,
+            staffRole,
+            staffCapabilities,
             isDefaultPassword,
             requiresSecuritySetup: Boolean(existing.role === 'admin' && (isDefaultPassword || !existing.email))
         };
@@ -179,8 +197,48 @@ class UsersService {
             throw new AppError('Invalid user status', 400);
         }
         const existing = await usersRepo.findById(id);
-        if (!existing) throw new AppError('User record not found', 404);
-        await this._assertSuperAdminPrivilege(actorUser, existing);
+        if (!existing) {
+            const actorCaps = Array.isArray(actorUser?.staffCapabilities) ? actorUser.staffCapabilities : [];
+            const canReview = actorUser?.role === 'admin'
+                && (actorCaps.includes('*') || actorCaps.includes('registration_review') || actorCaps.includes('staff_manage'));
+            if (!canReview) {
+                throw new AppError('Forbidden: Registration review privilege required', 403);
+            }
+            const normalized = String(status).toLowerCase();
+            const now = new Date().toISOString();
+            const orgRow = await db.queryOne('SELECT id, name FROM organizations WHERE id = ? AND deletedAt IS NULL', [id]).catch(() => null);
+            if (orgRow) {
+                await db.execute('UPDATE organizations SET approvalStatus = ?, updatedAt = ? WHERE id = ?', [normalized, now, id]);
+                if (normalized === 'approved' || normalized === 'rejected') {
+                    await db.execute('UPDATE inventory SET approvalStatus = ? WHERE organizationId = ? AND deletedAt IS NULL', [normalized, id]).catch(() => {});
+                    await db.execute('UPDATE drivers SET approvalStatus = ? WHERE organizationId = ? AND deletedAt IS NULL', [normalized, id]).catch(() => {});
+                }
+                await cache.delPattern('inventory:*');
+                return { id, status: normalized, entitySource: 'organization' };
+            }
+            if (String(id).startsWith('reg-veh-')) {
+                const tail = String(id).slice('reg-veh-'.length).replace(/\D/g, '');
+                if (tail.length >= 6) {
+                    const upd = await db.execute(
+                        'UPDATE inventory SET approvalStatus = ? WHERE ownerId IS NULL AND ownerPhone LIKE ? AND deletedAt IS NULL',
+                        [normalized, `%${tail}`]
+                    );
+                    if (upd && Number(upd.changes || 0) > 0) {
+                        await cache.delPattern('inventory:*');
+                        return { id, status: normalized, entitySource: 'vehicle_owner' };
+                    }
+                }
+            }
+            throw new AppError('User record not found', 404);
+        }
+        const targetRole = String(existing.role || '').toLowerCase();
+        const actorCaps = Array.isArray(actorUser?.staffCapabilities) ? actorUser.staffCapabilities : [];
+        const canReviewPartner = targetRole !== 'admin'
+            && actorUser?.role === 'admin'
+            && (actorCaps.includes('*') || actorCaps.includes('registration_review') || actorCaps.includes('staff_manage'));
+        if (!canReviewPartner) {
+            await this._assertSuperAdminPrivilege(actorUser, existing);
+        }
         if (existing.id === 'usr-admin-1' && ['deactivated', 'suspended', 'rejected'].includes(String(status).toLowerCase())) {
             throw new AppError('Primary Super Admin account cannot be deactivated', 403);
         }
@@ -375,16 +433,21 @@ class UsersService {
             }
         }
 
+        const now = new Date().toISOString();
+        const actorId = actor?.userId || 'admin';
         await db.transaction(async (tx) => {
-            await tx.execute('DELETE FROM staff_members WHERE userId = ?', [id]).catch(() => {});
-            await tx.execute('DELETE FROM notifications WHERE userId = ?', [id]).catch(() => {});
-            await tx.execute('DELETE FROM drivers WHERE userId = ?', [id]).catch(() => {});
-            await tx.execute('DELETE FROM users WHERE id = ?', [id]);
+            await tx.execute(
+                'UPDATE users SET deletedAt = ?, deletedBy = ?, status = ?, tokenVersion = COALESCE(tokenVersion, 1) + 1 WHERE id = ?',
+                [now, actorId, 'deactivated', id]
+            );
+            await tx.execute("UPDATE staff_members SET status = 'Suspended' WHERE userId = ?", [id]).catch(() => {});
+            await tx.execute('UPDATE drivers SET deletedAt = ?, deletedBy = ? WHERE userId = ? AND deletedAt IS NULL', [now, actorId, id]).catch(() => {});
         });
 
         await cache.del(`auth:user:${id}`);
-        eventBus.publish('session:revoked', { userId: id, reason: 'account_deleted' }, { room: `user_${id}`, broadcastWs: true });
-        return { deletedUserId: id };
+        eventBus.publish('session:revoked', { userId: id, reason: 'moved_to_trash' }, { room: `user_${id}`, broadcastWs: true });
+        eventBus.publish('trash:updated', { action: 'trashed', count: 1 }, { room: 'admin', broadcastWs: true });
+        return { deletedUserId: id, trashed: true };
     }
 }
 

@@ -2395,10 +2395,12 @@
           licenseExpiry: document.getElementById('c1-lic-exp')?.value || '',
           emergencyPhone: document.getElementById('c1-emergency')?.value.trim() || '',
           tinNumber: document.getElementById('c1-tin')?.value.trim() || '',
+          zone,
+          area: zone,
           payoutMethod,
           payoutDetails
         };
-        payload.vehicle = buildSingleVehiclePayload(serviceDomain);
+        payload.vehicle = { ...buildSingleVehiclePayload(serviceDomain), currentZone: zone };
       } else if (regCase === 'case_2') {
         primaryName = document.getElementById('c2o-name')?.value.trim() || '';
         primaryPhone = document.getElementById('c2o-phone')?.value.trim() || '';
@@ -2413,6 +2415,8 @@
           nidFront: document.getElementById('c2o-nid-front')?.value.trim() || '',
           nidBack: document.getElementById('c2o-nid-back')?.value.trim() || '',
           tinNumber: document.getElementById('c2o-tin')?.value.trim() || '',
+          zone,
+          area: zone,
           payoutMethod,
           payoutDetails
         };
@@ -2430,7 +2434,7 @@
           licenseExpiry: document.getElementById('c2d-lic-exp')?.value || '',
           emergencyPhone: document.getElementById('c2d-emergency')?.value.trim() || ''
         };
-        payload.vehicle = buildSingleVehiclePayload(serviceDomain);
+        payload.vehicle = { ...buildSingleVehiclePayload(serviceDomain), currentZone: zone };
       } else {
         const orgName = document.getElementById('c3-org-name')?.value.trim() || '';
         primaryName = orgName;
@@ -2447,6 +2451,7 @@
         payload.organization = {
           name: orgName,
           address: document.getElementById('c3-org-addr')?.value.trim() || '',
+          area: zone,
           ownerName: document.getElementById('c3-owner-name')?.value.trim() || '',
           ownerPhoto: document.getElementById('c3-owner-photo')?.value.trim() || '',
           phone: primaryPhone,
@@ -2469,6 +2474,7 @@
           const cleanPhotos = (v.photos || []).filter(Boolean);
           return {
             ...v,
+            currentZone: v.currentZone || zone,
             model: v.model || v.name,
             hasAc: v.vehicleType === 'car' || (v.equipmentChecklist || []).includes('AC'),
             equipmentChecklist: v.vehicleType === 'ambulance' ? (v.equipmentChecklist || []) : [],

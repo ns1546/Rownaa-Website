@@ -10,7 +10,7 @@ db.serialize(() => {
     // High-Concurrency Enterprise Pragmas (Uber/Pathao Scale SQLite WAL Mode)
     db.run('PRAGMA journal_mode = WAL;');
     db.run('PRAGMA busy_timeout = 10000;');
-    db.run(process.env.NODE_ENV === 'production' ? 'PRAGMA synchronous = FULL;' : 'PRAGMA synchronous = NORMAL;');
+    db.run(process.env.NODE_ENV === 'test' ? 'PRAGMA synchronous = NORMAL;' : 'PRAGMA synchronous = FULL;');
     db.run('PRAGMA foreign_keys = ON;');
     db.run('PRAGMA temp_store = MEMORY;');
     db.run('PRAGMA cache_size = -16000;');
@@ -26,21 +26,24 @@ db.serialize(() => {
         phone TEXT,
         createdAt TEXT
     )`);
-    db.run(`ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'pending'`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN phone TEXT`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN createdAt TEXT`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN organizationId TEXT`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN zones TEXT`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN payoutMethodsJson TEXT`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN email TEXT`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN emailVerified INTEGER DEFAULT 1`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN authProvider TEXT DEFAULT 'local'`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN googleId TEXT`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN tokenVersion INTEGER DEFAULT 1`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN avatar TEXT`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN welcomeEmailSentAt TEXT`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN lastMarketingEmailAt TEXT`, () => {});
-    db.run(`ALTER TABLE users ADD COLUMN emailMarketingOptOut INTEGER DEFAULT 0`, () => {});
+    db.run(`ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'pending'`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN phone TEXT`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN createdAt TEXT`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN organizationId TEXT`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN zones TEXT`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN payoutMethodsJson TEXT`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN email TEXT`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN emailVerified INTEGER DEFAULT 1`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN authProvider TEXT DEFAULT 'local'`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN googleId TEXT`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN tokenVersion INTEGER DEFAULT 1`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN avatar TEXT`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN welcomeEmailSentAt TEXT`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN lastMarketingEmailAt TEXT`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN emailMarketingOptOut INTEGER DEFAULT 0`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN totpSecret TEXT`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN totpEnabled INTEGER DEFAULT 0`, () => { });
+    db.run(`ALTER TABLE users ADD COLUMN totpRecoveryHashesJson TEXT`, () => { });
 
     // 1b. Organizations Table (Case 3: Organization / Rental Company)
     db.run(`CREATE TABLE IF NOT EXISTS organizations (
@@ -70,6 +73,7 @@ db.serialize(() => {
         createdAt TEXT,
         updatedAt TEXT
     )`);
+    db.run(`ALTER TABLE organizations ADD COLUMN area TEXT`, () => { });
 
     // 2. Bookings Table
     db.run(`CREATE TABLE IF NOT EXISTS bookings (
@@ -88,16 +92,21 @@ db.serialize(() => {
         createdAt TEXT,
         deletedAt TEXT
     )`);
-    db.run(`ALTER TABLE bookings ADD COLUMN vehicle TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN pickupLocation TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN dropoffLocation TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN customerPhone TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN driverName TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN driverPhone TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN paymentMethod TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN transactionRef TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN paymentStatus TEXT DEFAULT 'unpaid'`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN paymentMode TEXT`, () => {});
+    db.run(`ALTER TABLE bookings ADD COLUMN vehicle TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN pickupLocation TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN dropoffLocation TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN customerPhone TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN driverName TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN driverPhone TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN paymentMethod TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN transactionRef TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN paymentStatus TEXT DEFAULT 'unpaid'`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN paymentMode TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN notes TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN commissionPercent REAL DEFAULT 10`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN vatPercent REAL DEFAULT 0`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN vatAmount REAL DEFAULT 0`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN completedAt TEXT`, () => { });
 
     // 3. Inventory Table
     db.run(`CREATE TABLE IF NOT EXISTS inventory (
@@ -116,8 +125,8 @@ db.serialize(() => {
         createdAt TEXT,
         deletedAt TEXT
     )`);
-    db.run(`ALTER TABLE inventory ADD COLUMN registration TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN createdAt TEXT`, () => {});
+    db.run(`ALTER TABLE inventory ADD COLUMN registration TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN createdAt TEXT`, () => { });
 
     // 4. Notifications Table
     db.run(`CREATE TABLE IF NOT EXISTS notifications (
@@ -147,14 +156,14 @@ db.serialize(() => {
         actionTaken TEXT,
         createdAt TEXT
     )`);
-    db.run(`ALTER TABLE reviews ADD COLUMN sentiment TEXT DEFAULT 'positive'`, () => {});
-    db.run(`ALTER TABLE reviews ADD COLUMN category TEXT DEFAULT 'overall'`, () => {});
-    db.run(`ALTER TABLE reviews ADD COLUMN userFeeling TEXT`, () => {});
-    db.run(`ALTER TABLE reviews ADD COLUMN adminResponse TEXT`, () => {});
-    db.run(`ALTER TABLE reviews ADD COLUMN adminRespondedAt TEXT`, () => {});
-    db.run(`ALTER TABLE reviews ADD COLUMN adminRespondedBy TEXT`, () => {});
-    db.run(`ALTER TABLE reviews ADD COLUMN status TEXT DEFAULT 'pending_review'`, () => {});
-    db.run(`ALTER TABLE reviews ADD COLUMN actionTaken TEXT`, () => {});
+    db.run(`ALTER TABLE reviews ADD COLUMN sentiment TEXT DEFAULT 'positive'`, () => { });
+    db.run(`ALTER TABLE reviews ADD COLUMN category TEXT DEFAULT 'overall'`, () => { });
+    db.run(`ALTER TABLE reviews ADD COLUMN userFeeling TEXT`, () => { });
+    db.run(`ALTER TABLE reviews ADD COLUMN adminResponse TEXT`, () => { });
+    db.run(`ALTER TABLE reviews ADD COLUMN adminRespondedAt TEXT`, () => { });
+    db.run(`ALTER TABLE reviews ADD COLUMN adminRespondedBy TEXT`, () => { });
+    db.run(`ALTER TABLE reviews ADD COLUMN status TEXT DEFAULT 'pending_review'`, () => { });
+    db.run(`ALTER TABLE reviews ADD COLUMN actionTaken TEXT`, () => { });
 
     // 6. Pricing Config Table
     db.run(`CREATE TABLE IF NOT EXISTS pricing_config (
@@ -187,65 +196,65 @@ db.serialize(() => {
     db.run(`CREATE INDEX IF NOT EXISTS idx_customer_activities_bkg ON customer_activities(bookingId)`);
 
     // Geospatial & Telemetry Columns for Uber/Pathao Fleet Routing
-    db.run(`ALTER TABLE bookings ADD COLUMN pickupLat REAL`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN pickupLng REAL`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN dropoffLat REAL`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN dropoffLng REAL`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN distanceKm REAL`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN estimatedMinutes INTEGER`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN surgeMultiplier REAL DEFAULT 1.0`, () => {});
+    db.run(`ALTER TABLE bookings ADD COLUMN pickupLat REAL`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN pickupLng REAL`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN dropoffLat REAL`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN dropoffLng REAL`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN distanceKm REAL`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN estimatedMinutes INTEGER`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN surgeMultiplier REAL DEFAULT 1.0`, () => { });
 
-    db.run(`ALTER TABLE inventory ADD COLUMN lat REAL`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN lng REAL`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN currentZone TEXT`, () => {});
+    db.run(`ALTER TABLE inventory ADD COLUMN lat REAL`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN lng REAL`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN currentZone TEXT`, () => { });
 
     // 3-Case Fleet Registry & Approval Extensions on Inventory
-    db.run(`ALTER TABLE inventory ADD COLUMN organizationId TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN vehicleType TEXT DEFAULT 'car'`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN registrationCase TEXT DEFAULT 'case_3'`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN primaryDriverId TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN approvalStatus TEXT DEFAULT 'approved'`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN adminCategoryOverride TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN model TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN year TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN color TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN equipmentChecklist TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN photosJson TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN documentsJson TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN ownerName TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN ownerPhone TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN ownerPhoto TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN ownerPermanentAddress TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN ownerPresentAddress TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN ownerNidNumber TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN ownerNidFront TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN ownerNidBack TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN ownerTin TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN payoutMethod TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN payoutDetailsJson TEXT`, () => {});
-    db.run(`ALTER TABLE inventory ADD COLUMN registeredByAdminId TEXT`, () => {});
+    db.run(`ALTER TABLE inventory ADD COLUMN organizationId TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN vehicleType TEXT DEFAULT 'car'`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN registrationCase TEXT DEFAULT 'case_3'`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN primaryDriverId TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN approvalStatus TEXT DEFAULT 'approved'`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN adminCategoryOverride TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN model TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN year TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN color TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN equipmentChecklist TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN photosJson TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN documentsJson TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN ownerName TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN ownerPhone TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN ownerPhoto TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN ownerPermanentAddress TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN ownerPresentAddress TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN ownerNidNumber TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN ownerNidFront TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN ownerNidBack TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN ownerTin TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN payoutMethod TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN payoutDetailsJson TEXT`, () => { });
+    db.run(`ALTER TABLE inventory ADD COLUMN registeredByAdminId TEXT`, () => { });
 
     // Event/Wedding, Ambulance & Multi-Car Extensions on Bookings
-    db.run(`ALTER TABLE bookings ADD COLUMN serviceType TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN subType TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN vehicleId TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN driverId TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN organizationId TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN isReplacementDriver INTEGER DEFAULT 0`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN isInsideDhaka INTEGER`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN totalCars INTEGER DEFAULT 1`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN approximateGuestCount INTEGER`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN quoteStatus TEXT DEFAULT 'priced'`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN carFare REAL`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN decorationTier TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN decorationCharge REAL DEFAULT 0`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN advancePercent REAL DEFAULT 0`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN advanceAmount REAL DEFAULT 0`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN driverBalance REAL DEFAULT 0`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN customerTotalPrice REAL`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN linkedBookingId TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN ambulanceCategoryId TEXT`, () => {});
-    db.run(`ALTER TABLE bookings ADD COLUMN metadataJson TEXT`, () => {});
+    db.run(`ALTER TABLE bookings ADD COLUMN serviceType TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN subType TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN vehicleId TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN driverId TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN organizationId TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN isReplacementDriver INTEGER DEFAULT 0`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN isInsideDhaka INTEGER`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN totalCars INTEGER DEFAULT 1`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN approximateGuestCount INTEGER`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN quoteStatus TEXT DEFAULT 'priced'`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN carFare REAL`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN decorationTier TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN decorationCharge REAL DEFAULT 0`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN advancePercent REAL DEFAULT 0`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN advanceAmount REAL DEFAULT 0`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN driverBalance REAL DEFAULT 0`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN customerTotalPrice REAL`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN linkedBookingId TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN ambulanceCategoryId TEXT`, () => { });
+    db.run(`ALTER TABLE bookings ADD COLUMN metadataJson TEXT`, () => { });
 
     // 7. Drivers Table (Enterprise Chauffeur Registry)
     db.run(`CREATE TABLE IF NOT EXISTS drivers (
@@ -260,24 +269,24 @@ db.serialize(() => {
         totalTrips INTEGER DEFAULT 0,
         createdAt TEXT
     )`);
-    db.run(`ALTER TABLE drivers ADD COLUMN organizationId TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN ownerId TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN userId TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN vehicleId TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN registrationCase TEXT DEFAULT 'case_3'`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN approvalStatus TEXT DEFAULT 'approved'`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN isOwnerDriver INTEGER DEFAULT 0`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN photo TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN permanentAddress TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN presentAddress TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN nidFront TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN nidBack TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN licensePhoto TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN licenseExpiry TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN emergencyPhone TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN payoutMethod TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN payoutDetailsJson TEXT`, () => {});
-    db.run(`ALTER TABLE drivers ADD COLUMN tinNumber TEXT`, () => {});
+    db.run(`ALTER TABLE drivers ADD COLUMN organizationId TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN ownerId TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN userId TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN vehicleId TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN registrationCase TEXT DEFAULT 'case_3'`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN approvalStatus TEXT DEFAULT 'approved'`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN isOwnerDriver INTEGER DEFAULT 0`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN photo TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN permanentAddress TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN presentAddress TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN nidFront TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN nidBack TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN licensePhoto TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN licenseExpiry TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN emergencyPhone TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN payoutMethod TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN payoutDetailsJson TEXT`, () => { });
+    db.run(`ALTER TABLE drivers ADD COLUMN tinNumber TEXT`, () => { });
 
     // 7b. Booking Assignments Table (Multi-Car & Driver Assignment Slots)
     db.run(`CREATE TABLE IF NOT EXISTS booking_assignments (
@@ -299,6 +308,7 @@ db.serialize(() => {
         createdAt TEXT,
         updatedAt TEXT
     )`);
+    db.run(`ALTER TABLE organizations ADD COLUMN area TEXT`, () => { });
 
     // 8. SMS Gateway Dispatch Log Table
     db.run(`CREATE TABLE IF NOT EXISTS sms_logs (
@@ -324,6 +334,7 @@ db.serialize(() => {
         createdAt TEXT,
         updatedAt TEXT
     )`);
+    db.run(`ALTER TABLE organizations ADD COLUMN area TEXT`, () => { });
 
     // 10. Partner Subscriptions Ledger
     db.run(`CREATE TABLE IF NOT EXISTS partner_subscriptions (
@@ -426,9 +437,9 @@ db.serialize(() => {
         htmlPreview TEXT,
         createdAt TEXT NOT NULL
     )`);
-    db.run(`ALTER TABLE email_logs ADD COLUMN templateId TEXT`, () => {});
-    db.run(`ALTER TABLE email_logs ADD COLUMN userId TEXT`, () => {});
-    db.run(`ALTER TABLE email_logs ADD COLUMN htmlPreview TEXT`, () => {});
+    db.run(`ALTER TABLE email_logs ADD COLUMN templateId TEXT`, () => { });
+    db.run(`ALTER TABLE email_logs ADD COLUMN userId TEXT`, () => { });
+    db.run(`ALTER TABLE email_logs ADD COLUMN htmlPreview TEXT`, () => { });
 
     // 16b. Editable Email Engine Templates (Admin Studio & Automation)
     db.run(`CREATE TABLE IF NOT EXISTS email_templates (
@@ -650,8 +661,8 @@ db.serialize(() => {
         'customer_journey_sessions'
     ];
     softDeleteTables.forEach((tbl) => {
-        db.run(`ALTER TABLE ${tbl} ADD COLUMN deletedAt TEXT`, () => {});
-        db.run(`ALTER TABLE ${tbl} ADD COLUMN deletedBy TEXT`, () => {});
+        db.run(`ALTER TABLE ${tbl} ADD COLUMN deletedAt TEXT`, () => { });
+        db.run(`ALTER TABLE ${tbl} ADD COLUMN deletedBy TEXT`, () => { });
     });
 
     // Vehicle Category Profiles (unified with Pricing Engine & Fleet Inventory)
@@ -675,11 +686,29 @@ db.serialize(() => {
         createdAt TEXT NOT NULL,
         updatedAt TEXT
     )`);
-    db.run(`ALTER TABLE inventory ADD COLUMN categoryId TEXT`, () => {});
+    db.run(`ALTER TABLE inventory ADD COLUMN categoryId TEXT`, () => { });
     ['users', 'drivers', 'inventory'].forEach((tbl) => {
-        db.run(`ALTER TABLE ${tbl} ADD COLUMN kycCompleted INTEGER DEFAULT 1`, () => {});
-        db.run(`ALTER TABLE ${tbl} ADD COLUMN isFlashProfile INTEGER DEFAULT 0`, () => {});
+        db.run(`ALTER TABLE ${tbl} ADD COLUMN kycCompleted INTEGER DEFAULT 1`, () => { });
+        db.run(`ALTER TABLE ${tbl} ADD COLUMN isFlashProfile INTEGER DEFAULT 0`, () => { });
     });
+
+    db.run(`CREATE TABLE IF NOT EXISTS payout_requests (
+        id TEXT PRIMARY KEY,
+        ownerId TEXT NOT NULL,
+        driverId TEXT,
+        requesterName TEXT,
+        requesterPhone TEXT,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        accountNumber TEXT NOT NULL,
+        accountDetails TEXT,
+        status TEXT DEFAULT 'Pending',
+        reference TEXT,
+        paidAt TEXT,
+        paidBy TEXT,
+        createdAt TEXT NOT NULL
+    )`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_payout_requests_owner ON payout_requests(ownerId)`);
 
     // Seed initial active drivers ONLY outside production so live fleet stays authentic
     if (process.env.NODE_ENV !== 'production') {
@@ -700,7 +729,7 @@ db.serialize(() => {
 });
 
 // Async helper extensions for clean repository architecture
-db.queryOne = function(sql, params = []) {
+db.queryOne = function (sql, params = []) {
     return new Promise((resolve, reject) => {
         db.get(sql, params, (err, row) => {
             if (err) reject(err);
@@ -709,7 +738,7 @@ db.queryOne = function(sql, params = []) {
     });
 };
 
-db.queryAll = function(sql, params = []) {
+db.queryAll = function (sql, params = []) {
     return new Promise((resolve, reject) => {
         db.all(sql, params, (err, rows) => {
             if (err) reject(err);
@@ -718,32 +747,46 @@ db.queryAll = function(sql, params = []) {
     });
 };
 
-db.execute = function(sql, params = []) {
+db.execute = function (sql, params = []) {
     return new Promise((resolve, reject) => {
-        db.run(sql, params, function(err) {
+        db.run(sql, params, function (err) {
             if (err) reject(err);
             else resolve({ lastID: this.lastID, changes: this.changes });
         });
     });
 };
 
-db.transaction = async function(callback) {
-    await db.execute('BEGIN IMMEDIATE');
-    try {
-        const result = await callback(db);
-        await db.execute('COMMIT');
-        return result;
-    } catch (err) {
-        try { await db.execute('ROLLBACK'); } catch (_) {}
-        throw err;
-    }
+let _txMutex = Promise.resolve();
+
+db.transaction = function (callback) {
+    let release;
+    const prev = _txMutex;
+    _txMutex = new Promise((resolve) => { release = resolve; });
+
+    return prev.then(async () => {
+        let started = false;
+        try {
+            await db.execute('BEGIN IMMEDIATE');
+            started = true;
+            const result = await callback(db);
+            await db.execute('COMMIT');
+            return result;
+        } catch (err) {
+            if (started) {
+                try { await db.execute('ROLLBACK'); } catch (_) { }
+            }
+            throw err;
+        } finally {
+            release();
+        }
+    });
 };
 
-db.getDbPath = function() {
+db.getDbPath = function () {
     return dbPath;
 };
 
-db.checkpointAndClose = function() {
+db.checkpointAndClose = function () {
     return new Promise((resolve) => {
         db.run('PRAGMA wal_checkpoint(TRUNCATE);', () => {
             db.close(() => resolve());
@@ -751,7 +794,7 @@ db.checkpointAndClose = function() {
     });
 };
 
-db.getPoolStats = function() {
+db.getPoolStats = function () {
     return {
         engine: 'SQLite-WAL',
         journalMode: 'WAL',

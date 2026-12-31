@@ -18,7 +18,7 @@ function getSqliteDb() {
     return sqliteDb;
 }
 
-// String-literal-aware '?' -> '$1, $2' SQL translator for PostgreSQL
+// String-literal-aware '?' -> '$1, $2' + camelCase identifier quoter for PostgreSQL
 function translateSqlPlaceholders(sql) {
     let out = '';
     let index = 1;
@@ -40,6 +40,18 @@ function translateSqlPlaceholders(sql) {
             out += ch;
         } else if (ch === '?' && !inSingle && !inDouble) {
             out += `$${index++}`;
+        } else if (!inSingle && !inDouble && /[a-zA-Z_]/.test(ch)) {
+            let j = i;
+            while (j < sql.length && /[a-zA-Z0-9_]/.test(sql[j])) j++;
+            const ident = sql.slice(i, j);
+            const hasLower = /[a-z]/.test(ident);
+            const hasUpper = /[A-Z]/.test(ident);
+            if (hasLower && hasUpper) {
+                out += `"${ident}"`;
+            } else {
+                out += ident;
+            }
+            i = j - 1;
         } else {
             out += ch;
         }
@@ -60,10 +72,17 @@ if (isPostgresConfigured) {
         if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL && !process.env.PG_PASSWORD && !process.env.POSTGRES_PASSWORD) {
             throw new Error('PostgreSQL password or DATABASE_URL is required in production');
         }
+        const dbUrlStr = String(process.env.DATABASE_URL || '');
+        const autoSsl = process.env.PG_SSL === 'true' || (
+            process.env.PG_SSL !== 'false' &&
+            /sslmode=require|ondigitalocean\.com|amazonaws\.com|supabase\.co|neon\.tech|render\.com/i.test(dbUrlStr)
+        );
         const poolConfig = process.env.DATABASE_URL
             ? {
                 connectionString: process.env.DATABASE_URL,
-                ssl: process.env.PG_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+                ssl: autoSsl
+                    ? { rejectUnauthorized: process.env.PG_SSL_REJECT_UNAUTHORIZED === 'false' ? false : true }
+                    : undefined,
                 max: parseInt(process.env.PG_POOL_SIZE || '25', 10),
                 idleTimeoutMillis: 30000,
                 connectionTimeoutMillis: 5000

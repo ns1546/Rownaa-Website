@@ -324,7 +324,7 @@ describe('Manual & Automated Payments, Admin Toggles, Email OTP, Password Reset 
                     name: 'Gmail Rider',
                     username: testEmail,
                     email: testEmail,
-                    phone: '01799887766',
+                    phone: `0179${String(Date.now()).slice(-7)}`,
                     password: 'InitialPass123',
                     role: 'customer'
                 });

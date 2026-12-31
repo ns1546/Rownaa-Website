@@ -1,6 +1,6 @@
 const express = require('express');
 const analyticsController = require('./analytics.controller');
-const { authGuard, optionalAuth, requireRole } = require('../../middlewares/authGuard');
+const { authGuard, optionalAuth, requireRole, requireCapability } = require('../../middlewares/authGuard');
 const { validate } = require('../../middlewares/validator');
 const {
     analyticsOutreachSchema,
@@ -22,6 +22,7 @@ router.get(
     '/customers',
     authGuard,
     requireRole('admin'),
+    requireCapability('analytics_read'),
     (req, res, next) => analyticsController.getCustomerDashboard(req, res, next)
 );
 
@@ -29,6 +30,7 @@ router.get(
     '/sessions/:sessionId',
     authGuard,
     requireRole('admin'),
+    requireCapability('analytics_read'),
     (req, res, next) => analyticsController.getSessionDetail(req, res, next)
 );
 
@@ -36,6 +38,7 @@ router.patch(
     '/sessions/:sessionId/outreach',
     authGuard,
     requireRole('admin'),
+    requireCapability('analytics_read', 'bookings_manage'),
     validate(analyticsOutreachSchema),
     (req, res, next) => analyticsController.updateOutreach(req, res, next)
 );
@@ -44,6 +47,7 @@ router.post(
     '/customers/:id/contact',
     authGuard,
     requireRole('admin'),
+    requireCapability('analytics_read', 'bookings_manage'),
     validate(analyticsContactCustomerSchema),
     (req, res, next) => analyticsController.contactCustomer(req, res, next)
 );

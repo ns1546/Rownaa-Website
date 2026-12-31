@@ -1,0 +1,181 @@
+# ==============================================================================
+# Rownaa Production Outer Firewall Stack (BunkerWeb + ModSecurity CRS + CrowdSec + Uptime Kuma)
+# ==============================================================================
+# This sits IN FRONT of your Rownaa Node.js server so attackers, bots, DDoS floods,
+# and known bad IPs are blocked BEFORE they ever touch your application or database.
+#
+# Quick Start (on your Linux VPS with Docker installed):
+#   1. Replace "your-domain.com" and "admin@your-domain.com" below.
+#   2. Copy .env to the project root with strong JWT_SECRET and BACKUP_ENCRYPTION_KEY.
+#   3. Run: docker compose -f deploy/firewall/docker-compose.firewall.yml up -d
+# ==============================================================================
+
+services:
+  # 1. BunkerWeb (Hardened Nginx + ModSecurity v3 + OWASP Core Rule Set + Auto-HTTPS + Bad Behavior Banning)
+  bunkerweb:
+    image: bunkerity/bunkerweb:1.6
+    container_name: rownaa-firewall-waf
+    restart: unless-stopped
+    ports:
+      - "80:8080"
+      - "443:8443"
+    environment:
+      - SERVER_NAME=your-domain.com www.your-domain.com
+      - AUTO_LETS_ENCRYPT=yes
+      - EMAIL_LETS_ENCRYPT=admin@your-domain.com
+      - REDIRECT_HTTP_TO_HTTPS=yes
+      # Reverse proxy to Rownaa Node.js server
+      - USE_REVERSE_PROXY=yes
+      - REVERSE_PROXY_URL=/
+      - REVERSE_PROXY_HOST=http://rownaa-app:3000
+      - REVERSE_PROXY_WS=yes
+      # Real-time Web Application Firewall (ModSecurity v3 + OWASP CRS)
+      - USE_MODSECURITY=yes
+      - USE_MODSECURITY_CRS=yes
+      - MODSECURITY_CRS_PLUGINS=
+      # Automatic Bot, Scanner & Flood Blocking
+      - USE_BAD_BEHAVIOR=yes
+      - BAD_BEHAVIOR_THRESHOLD=10
+      - BAD_BEHAVIOR_BAN_TIME=3600
+      - USE_LIMIT_REQ=yes
+      - LIMIT_REQ_RATE=20r/s
+      - USE_BLACKLIST=yes
+      - USE_DNSBL=yes
+      - USE_ANTIBOT=cookie
+      # Security Headers & Size Caps (matches Rownaa 32MB encrypted backup upload cap)
+      - MAX_CLIENT_SIZE=35m
+      - STRICT_TRANSPORT_SECURITY=max-age=31536000; includeSubDomains
+      - X_FRAME_OPTIONS=SAMEORIGIN
+      - X_CONTENT_TYPE_OPTIONS=nosniff
+      - REFERRER_POLICY=strict-origin-when-cross-origin
+      # CrowdSec collaborative IP threat intelligence
+      - USE_CROWDSEC=yes
+      - CROWDSEC_API=http://crowdsec:8080
+      - CROWDSEC_API_KEY=${CROWDSEC_BOUNCER_KEY:-change_me_to_generated_crowdsec_key}
+    volumes:
+      - bunkerweb_data:/data
+    networks:
+      - rownaa-edge
+      - rownaa-internal
+    depends_on:
+      - rownaa-app
+      - crowdsec
+
+  # 2. CrowdSec (Collaborative Intrusion Prevention System — blocks global & local attackers)
+  crowdsec:
+    image: crowdsecurity/crowdsec:latest
+    container_name: rownaa-crowdsec-ips
+    restart: unless-stopped
+    environment:
+      - COLLECTIONS=crowdsecurity/nginx crowdsecurity/http-cve crowdsecurity/base-http-scenarios
+      - GID=1000
+    volumes:
+      - crowdsec_db:/var/lib/crowdsec/data
+      - crowdsec_config:/etc/crowdsec
+    networks:
+      - rownaa-internal
+
+  # 3. Rownaa Core Application (NEVER exposed directly to the public internet — only reachable through BunkerWeb!)
+  rownaa-app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: rownaa-app
+    restart: unless-stopped
+    expose:
+      - "3000"
+    env_file:
+      - ../../.env
+    environment:
+      - NODE_ENV=production
+      - TRUST_PROXY=true
+      - PORT=3000
+    volumes:
+      - ../../backups:/app/backups
+      - ../../uploads:/app/uploads
+    networks:
+      - rownaa-internal
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # 4. Uptime Kuma (24/7 Website & Health Monitor — alerts you on Telegram/Email if anything goes down)
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: rownaa-uptime-monitor
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - uptime_kuma_data:/app/data
+    networks:
+      - rownaa-internal
+
+  # 5. OPTIONAL Anti-Bot / AI Scraper Shield (Anubis) — enable with: --profile antibot
+  anubis:
+    image: ghcr.io/techarohq/anubis:latest
+    container_name: rownaa-anubis-shield
+    profiles: ["antibot"]
+    restart: unless-stopped
+    environment:
+      - BIND=:8923
+      - TARGET=http://rownaa-app:3000
+      - DIFFICULTY=4
+    networks:
+      - rownaa-internal
+    depends_on:
+      - rownaa-app
+
+  # 6. OPTIONAL Enterprise Observability Stack (Prometheus + Grafana + Loki) — enable with: --profile observability
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: rownaa-prometheus
+    profiles: ["observability"]
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks:
+      - rownaa-internal
+
+  loki:
+    image: grafana/loki:latest
+    container_name: rownaa-loki
+    profiles: ["observability"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3100:3100"
+    networks:
+      - rownaa-internal
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: rownaa-grafana
+    profiles: ["observability"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3002:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - rownaa-internal
+    depends_on:
+      - prometheus
+      - loki
+
+volumes:
+  bunkerweb_data:
+  crowdsec_db:
+  crowdsec_config:
+  uptime_kuma_data:
+  grafana_data:
+
+networks:
+  rownaa-edge:
+    driver: bridge
+  rownaa-internal:
+    driver: bridge
+    internal: true

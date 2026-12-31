@@ -177,6 +177,10 @@
     document.getElementById('cat-prof-preview').src = cat?.image || 'assets/real/toyota-premio.jpg';
     document.getElementById('cat-prof-public').checked = cat ? (cat.showInPublic !== false) : true;
     document.getElementById('cat-prof-active').checked = cat ? (cat.isActive !== false) : true;
+    const rawTags = cat && Array.isArray(cat.serviceTags) ? cat.serviceTags.map(t => String(t).toLowerCase()) : null;
+    document.querySelectorAll('.cat-svc-cb').forEach(cb => {
+      cb.checked = (!rawTags || rawTags.length === 0) ? true : rawTags.includes(cb.value.toLowerCase());
+    });
     modal.style.display = 'flex';
   };
 
@@ -218,6 +222,7 @@
       image: state.pendingCategoryImageDataUrl || (document.getElementById('cat-prof-image')?.value || '').trim() || undefined,
       showInPublic: Boolean(document.getElementById('cat-prof-public')?.checked),
       isActive: Boolean(document.getElementById('cat-prof-active')?.checked),
+      serviceTags: Array.from(document.querySelectorAll('.cat-svc-cb:checked')).map(cb => cb.value),
       syncPricing: true
     };
     if (!state.editingCategoryId && idVal) payload.id = idVal;
@@ -237,6 +242,17 @@
       if (!res.ok || !data.success) return alert(data.error || 'Failed to save category profile.');
       window.closeCategoryProfileModal();
       await renderAdminCategoryProfiles();
+      if (typeof window.getPricingConfig === 'function') {
+        const freshCfg = await window.getPricingConfig().catch(() => null);
+        if (freshCfg && typeof BroadcastChannel !== 'undefined') {
+          try {
+            const bc = new BroadcastChannel('rownaa_pricing_channel');
+            bc.postMessage({ type: 'PRICING_UPDATED', config: freshCfg });
+            setTimeout(() => { try { bc.close(); } catch (_) {} }, 100);
+          } catch (_) {}
+        }
+        window.dispatchEvent(new CustomEvent('pricingUpdated', { detail: freshCfg }));
+      }
       if (typeof window.renderPricingAdmin === 'function') window.renderPricingAdmin();
       if (typeof window.renderInventory === 'function') window.renderInventory();
     } catch (_) {
@@ -599,6 +615,7 @@
     document.getElementById('veh-prof-rate').value = car ? Number(car.baseRate || 2000) : Number(selCat?.baseRate || 2000);
     document.getElementById('veh-prof-seats').value = car ? Number(car.seats || 4) : Number(selCat?.seats || 4);
     document.getElementById('veh-prof-bags').value = car ? Number(car.bags ?? 2) : Number(selCat?.bags ?? 2);
+    state.vehExistingApproval = car ? (car.approvalStatus || 'approved') : 'approved';
     const kycCb = document.getElementById('veh-prof-kyc');
     if (kycCb) {
       kycCb.checked = car ? (car.kycCompleted === undefined || car.kycCompleted === null || Boolean(Number(car.kycCompleted))) : true;
@@ -678,7 +695,7 @@
       kycCompleted: document.getElementById('veh-prof-kyc') ? Boolean(document.getElementById('veh-prof-kyc').checked) : true,
       isFlashProfile: document.getElementById('veh-prof-kyc') ? !Boolean(document.getElementById('veh-prof-kyc').checked) : false,
       isActive: true,
-      approvalStatus: 'approved'
+      approvalStatus: id ? (state.vehExistingApproval || 'approved') : 'approved'
     };
 
     const ok = id
@@ -688,8 +705,21 @@
 
     window.closeVehicleProfileModal();
     await renderAdminCategoryProfiles();
-    if (typeof window.renderInventory === 'function') window.renderInventory();
+    if (typeof window.renderInventory === 'function') {
+      const catFilter = document.getElementById('inv-type-filter') || document.getElementById('inv-filter-cat');
+      const srchFilter = document.getElementById('inv-search');
+      if (!id) {
+        if (catFilter) catFilter.value = 'all';
+        if (srchFilter) srchFilter.value = '';
+        if (window.adminState && window.adminState.inventory) {
+          window.adminState.inventory.search = '';
+          window.adminState.inventory.type = 'all';
+        }
+      }
+      await window.renderInventory();
+    }
     if (typeof window.renderAdminDashboardKPIs === 'function') window.renderAdminDashboardKPIs();
+    alert(id ? `Vehicle "${name}" updated successfully.` : `New car "${name}" added! It is now visible in Fleet Inventory above.`);
   };
 
   window.renderAdminCategoryProfiles = renderAdminCategoryProfiles;

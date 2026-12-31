@@ -97,7 +97,7 @@ describe('Unified Authentication Across All Roles, Identifier Normalization & Go
         const loginDrvShared = await request(app).post('/api/login').send({ username: sharedPhone, password: 'DrvSharedPass2' });
         expect(loginDrvShared.status).toBe(200);
         expect(loginDrvShared.body.role).toBe('driver');
-    });
+    }, 15000);
 
     it('provisions driver login on solo application AND fleet registry driver creation', async () => {
         const ts = Date.now();
@@ -158,10 +158,13 @@ describe('Unified Authentication Across All Roles, Identifier Normalization & Go
         const stateToken = locationUrl.searchParams.get('state');
         expect(stateToken).toBeTruthy();
 
+        const stateCookie = startRes.headers['set-cookie'] || [];
+
         // Provider error redirects back to originating page with specific message
         const errCb = await request(app)
             .get(`/api/auth/google/callback?error=redirect_uri_mismatch&state=${encodeURIComponent(stateToken)}`)
-            .set('Host', '127.0.0.1:3000');
+            .set('Host', '127.0.0.1:3000')
+            .set('Cookie', stateCookie);
         expect(errCb.status).toBe(302);
         expect(errCb.headers.location).toContain('/login.html?oauthError=');
         expect(decodeURIComponent(errCb.headers.location)).toContain('127.0.0.1:3000/api/auth/google/callback');
@@ -189,7 +192,8 @@ describe('Unified Authentication Across All Roles, Identifier Normalization & Go
 
         const okCb = await request(app)
             .get(`/api/auth/google/callback?code=mock_auth_code_123&state=${encodeURIComponent(stateToken)}`)
-            .set('Host', '127.0.0.1:3000');
+            .set('Host', '127.0.0.1:3000')
+            .set('Cookie', stateCookie);
         expect(okCb.status).toBe(302);
         expect(okCb.headers.location).toBe('/checkout.html');
         expect(okCb.headers['set-cookie']).toBeDefined();

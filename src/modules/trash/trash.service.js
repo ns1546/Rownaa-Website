@@ -12,49 +12,49 @@ const ENTITY_CONFIG = {
         table: 'bookings',
         pk: 'id',
         labelName: 'Bookings',
-        selectCols: "id, customerName AS title, COALESCE(service, '') || ' · ' || COALESCE(pickupLocation, '') AS subtitle, status, deletedAt, deletedBy, createdAt",
+        selectCols: `id, "customerName" AS title, COALESCE(service, '') || ' · ' || COALESCE("pickupLocation", '') AS subtitle, status, "deletedAt", "deletedBy", "createdAt"`,
         wsEvent: 'booking:updated'
     },
     vehicle: {
         table: 'inventory',
         pk: 'id',
         labelName: 'Vehicles',
-        selectCols: "id, name AS title, COALESCE(category, '') || ' · ' || COALESCE(registration, '') AS subtitle, approvalStatus AS status, deletedAt, deletedBy, createdAt",
+        selectCols: `id, name AS title, COALESCE(category, '') || ' · ' || COALESCE(registration, '') AS subtitle, "approvalStatus" AS status, "deletedAt", "deletedBy", "createdAt"`,
         wsEvent: 'inventory:updated'
     },
     driver: {
         table: 'drivers',
         pk: 'id',
         labelName: 'Drivers',
-        selectCols: "id, name AS title, COALESCE(phone, '') || ' · ' || COALESCE(licenseNumber, '') AS subtitle, approvalStatus AS status, deletedAt, deletedBy, createdAt",
+        selectCols: `id, name AS title, COALESCE(phone, '') || ' · ' || COALESCE("licenseNumber", '') AS subtitle, "approvalStatus" AS status, "deletedAt", "deletedBy", "createdAt"`,
         wsEvent: 'driver:updated'
     },
     organization: {
         table: 'organizations',
         pk: 'id',
         labelName: 'Organizations',
-        selectCols: "id, name AS title, COALESCE(ownerName, '') || ' · ' || COALESCE(phone, '') AS subtitle, approvalStatus AS status, deletedAt, deletedBy, createdAt",
+        selectCols: `id, name AS title, COALESCE("ownerName", '') || ' · ' || COALESCE(phone, '') AS subtitle, "approvalStatus" AS status, "deletedAt", "deletedBy", "createdAt"`,
         wsEvent: 'fleet:updated'
     },
     user: {
         table: 'users',
         pk: 'id',
         labelName: 'Users & Customers',
-        selectCols: "id, COALESCE(name, username) AS title, COALESCE(role, '') || ' · ' || COALESCE(email, phone, '') AS subtitle, role, status, deletedAt, deletedBy, createdAt",
+        selectCols: `id, COALESCE(name, username) AS title, COALESCE(role, '') || ' · ' || COALESCE(email, phone, '') AS subtitle, role, status, "deletedAt", "deletedBy", "createdAt"`,
         wsEvent: 'user:updated'
     },
     payment: {
         table: 'payments',
         pk: 'id',
         labelName: 'Payments',
-        selectCols: "id, COALESCE(provider, 'manual') || ' ৳' || COALESCE(CAST(amount AS TEXT), '0') AS title, COALESCE(bookingId, '') || ' · ' || COALESCE(transactionId, '') AS subtitle, status, deletedAt, deletedBy, createdAt",
+        selectCols: `id, COALESCE(provider, 'manual') || ' ৳' || COALESCE(CAST(amount AS TEXT), '0') AS title, COALESCE("bookingId", '') || ' · ' || COALESCE("transactionId", '') AS subtitle, status, "deletedAt", "deletedBy", "createdAt"`,
         wsEvent: 'payment:updated'
     },
     voucher: {
         table: 'vouchers',
         pk: 'id',
         labelName: 'Vouchers',
-        selectCols: "id, code AS title, COALESCE(title, '') AS subtitle, CASE WHEN isActive = 1 THEN 'Active' ELSE 'Inactive' END AS status, deletedAt, deletedBy, createdAt",
+        selectCols: `id, code AS title, COALESCE(title, '') AS subtitle, CASE WHEN "isActive" = 1 THEN 'Active' ELSE 'Inactive' END AS status, "deletedAt", "deletedBy", "createdAt"`,
         wsEvent: 'voucher:updated'
     },
     poster: {
@@ -66,21 +66,21 @@ const ENTITY_CONFIG = {
         table: 'reviews',
         pk: 'id',
         labelName: 'Experience Reviews',
-        selectCols: "id, '★ ' || COALESCE(CAST(rating AS TEXT), '5') || ' · ' || COALESCE(category, 'overall') AS title, COALESCE(comment, '') AS subtitle, status, deletedAt, deletedBy, createdAt",
+        selectCols: `id, '★ ' || COALESCE(CAST(rating AS TEXT), '5') || ' · ' || COALESCE(category, 'overall') AS title, COALESCE(comment, '') AS subtitle, status, "deletedAt", "deletedBy", "createdAt"`,
         wsEvent: 'review:updated'
     },
     notification: {
         table: 'notifications',
         pk: 'id',
         labelName: 'Notifications',
-        selectCols: "id, title, COALESCE(message, '') AS subtitle, type AS status, deletedAt, deletedBy, createdAt",
+        selectCols: `id, title, COALESCE(message, '') AS subtitle, type AS status, "deletedAt", "deletedBy", "createdAt"`,
         wsEvent: 'notification:updated'
     },
     analytics_session: {
         table: 'customer_journey_sessions',
         pk: 'session_id',
         labelName: 'Customer Analytics',
-        selectCols: "session_id AS id, COALESCE(lead_name, lead_phone, session_id) AS title, COALESCE(furthest_stage, '') || ' · ' || COALESCE(last_section, '') AS subtitle, outcome AS status, deletedAt, deletedBy, created_at AS createdAt",
+        selectCols: `session_id AS id, COALESCE(lead_name, lead_phone, session_id) AS title, COALESCE(furthest_stage, '') || ' · ' || COALESCE(last_section, '') AS subtitle, outcome AS status, "deletedAt", "deletedBy", created_at AS "createdAt"`,
         wsEvent: 'analytics:updated'
     }
 };
@@ -132,7 +132,7 @@ class TrashService {
         for (const [key, cfg] of Object.entries(ENTITY_CONFIG)) {
             if (cfg.virtual) continue;
             const rows = await db.queryAll(
-                `SELECT ${cfg.selectCols} FROM "${cfg.table}" WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC`
+                `SELECT ${cfg.selectCols} FROM "${cfg.table}" WHERE "deletedAt" IS NOT NULL ORDER BY "deletedAt" DESC`
             ).catch(() => []);
             countsByType[key] = rows.length;
             if (!filterType || filterType === key) {
@@ -247,7 +247,7 @@ class TrashService {
                 if (cfg.virtual) continue;
                 const ph = ids.map(() => '?').join(', ');
                 const existing = await tx.queryAll(
-                    `SELECT ${cfg.pk} AS id FROM "${cfg.table}" WHERE ${cfg.pk} IN (${ph}) AND deletedAt IS NULL`,
+                    `SELECT ${cfg.pk} AS id FROM "${cfg.table}" WHERE ${cfg.pk} IN (${ph}) AND "deletedAt" IS NULL`,
                     ids
                 );
                 if (existing.length === 0) continue;
@@ -255,17 +255,17 @@ class TrashService {
                 const validIds = existing.map(r => r.id);
                 const validPh = validIds.map(() => '?').join(', ');
                 await tx.execute(
-                    `UPDATE "${cfg.table}" SET deletedAt = ?, deletedBy = ? WHERE ${cfg.pk} IN (${validPh}) AND deletedAt IS NULL`,
+                    `UPDATE "${cfg.table}" SET "deletedAt" = ?, "deletedBy" = ? WHERE ${cfg.pk} IN (${validPh}) AND "deletedAt" IS NULL`,
                     [now, actorId, ...validIds]
                 );
 
                 if (entityType === 'user') {
                     await tx.execute(
-                        `UPDATE users SET tokenVersion = COALESCE(tokenVersion, 1) + 1 WHERE id IN (${validPh})`,
+                        `UPDATE users SET "tokenVersion" = COALESCE("tokenVersion", 1) + 1 WHERE id IN (${validPh})`,
                         validIds
                     );
                     await tx.execute(
-                        `UPDATE staff_members SET status = 'Suspended' WHERE userId IN (${validPh}) AND role != 'Super Admin'`,
+                        `UPDATE staff_members SET status = 'Suspended' WHERE "userId" IN (${validPh}) AND role != 'Super Admin'`,
                         validIds
                     ).catch(() => {});
                 }
@@ -343,7 +343,7 @@ class TrashService {
                 if (cfg.virtual) continue;
                 const ph = ids.map(() => '?').join(', ');
                 const existing = await tx.queryAll(
-                    `SELECT ${cfg.pk} AS id FROM "${cfg.table}" WHERE ${cfg.pk} IN (${ph}) AND deletedAt IS NOT NULL`,
+                    `SELECT ${cfg.pk} AS id FROM "${cfg.table}" WHERE ${cfg.pk} IN (${ph}) AND "deletedAt" IS NOT NULL`,
                     ids
                 );
                 if (existing.length === 0) continue;
@@ -351,12 +351,16 @@ class TrashService {
                 const validIds = existing.map(r => r.id);
                 const validPh = validIds.map(() => '?').join(', ');
                 await tx.execute(
-                    `UPDATE "${cfg.table}" SET deletedAt = NULL, deletedBy = NULL WHERE ${cfg.pk} IN (${validPh}) AND deletedAt IS NOT NULL`,
+                    `UPDATE "${cfg.table}" SET "deletedAt" = NULL, "deletedBy" = NULL WHERE ${cfg.pk} IN (${validPh}) AND "deletedAt" IS NOT NULL`,
                     validIds
                 );
                 if (entityType === 'user') {
                     await tx.execute(
-                        `UPDATE staff_members SET status = 'Active' WHERE userId IN (${validPh})`,
+                        `UPDATE staff_members SET status = 'Active' WHERE "userId" IN (${validPh}) AND status IN ('Deleted', 'Suspended')`,
+                        validIds
+                    ).catch(() => {});
+                    await tx.execute(
+                        `UPDATE users SET status = 'approved' WHERE id IN (${validPh}) AND status = 'deactivated'`,
                         validIds
                     ).catch(() => {});
                 }
@@ -442,7 +446,7 @@ class TrashService {
                 const ph = ids.map(() => '?').join(', ');
                 // Only permanently purge records already in Trash (deletedAt IS NOT NULL)
                 const existing = await tx.queryAll(
-                    `SELECT ${cfg.pk} AS id FROM "${cfg.table}" WHERE ${cfg.pk} IN (${ph}) AND deletedAt IS NOT NULL`,
+                    `SELECT ${cfg.pk} AS id FROM "${cfg.table}" WHERE ${cfg.pk} IN (${ph}) AND "deletedAt" IS NOT NULL`,
                     ids
                 );
                 if (existing.length === 0) continue;
@@ -451,22 +455,44 @@ class TrashService {
                 const validPh = validIds.map(() => '?').join(', ');
 
                 if (entityType === 'booking') {
-                    await tx.execute(`DELETE FROM booking_assignments WHERE bookingId IN (${validPh})`, validIds).catch(() => {});
-                    await tx.execute(`DELETE FROM customer_activities WHERE bookingId IN (${validPh})`, validIds).catch(() => {});
-                    await tx.execute(`DELETE FROM voucher_redemptions WHERE bookingId IN (${validPh})`, validIds).catch(() => {});
+                    const paidRow = await tx.queryOne(
+                        `SELECT COUNT(*) AS c FROM payments WHERE "bookingId" IN (${validPh}) AND status = 'paid'`,
+                        validIds
+                    ).catch(() => ({ c: 0 }));
+                    const payoutRow = await tx.queryOne(
+                        `SELECT COUNT(*) AS c FROM payouts WHERE "bookingId" IN (${validPh}) AND status = 'Paid'`,
+                        validIds
+                    ).catch(() => ({ c: 0 }));
+                    if (Number(paidRow?.c || 0) > 0 || Number(payoutRow?.c || 0) > 0) {
+                        throw new AppError('Financial data protection: Cannot permanently purge bookings that have verified paid payments or settled payouts.', 409);
+                    }
+                    await tx.execute(`DELETE FROM booking_assignments WHERE "bookingId" IN (${validPh})`, validIds).catch(() => {});
+                    await tx.execute(`DELETE FROM customer_activities WHERE "bookingId" IN (${validPh})`, validIds).catch(() => {});
+                    await tx.execute(`DELETE FROM voucher_redemptions WHERE "bookingId" IN (${validPh})`, validIds).catch(() => {});
                 } else if (entityType === 'user') {
-                    await tx.execute(`DELETE FROM staff_members WHERE userId IN (${validPh})`, validIds).catch(() => {});
-                    await tx.execute(`DELETE FROM notifications WHERE userId IN (${validPh})`, validIds).catch(() => {});
-                    await tx.execute(`DELETE FROM customer_activities WHERE customerId IN (${validPh})`, validIds).catch(() => {});
-                    await tx.execute(`DELETE FROM drivers WHERE userId IN (${validPh})`, validIds).catch(() => {});
+                    const paidUserRow = await tx.queryOne(
+                        `SELECT COUNT(*) AS c FROM payments WHERE "customerId" IN (${validPh}) AND status = 'paid'`,
+                        validIds
+                    ).catch(() => ({ c: 0 }));
+                    const payoutUserRow = await tx.queryOne(
+                        `SELECT COUNT(*) AS c FROM payouts WHERE "ownerId" IN (${validPh}) AND status = 'Paid'`,
+                        validIds
+                    ).catch(() => ({ c: 0 }));
+                    if (Number(paidUserRow?.c || 0) > 0 || Number(payoutUserRow?.c || 0) > 0) {
+                        throw new AppError('Financial data protection: Cannot permanently purge users with settled financial transactions.', 409);
+                    }
+                    await tx.execute(`DELETE FROM staff_members WHERE "userId" IN (${validPh})`, validIds).catch(() => {});
+                    await tx.execute(`DELETE FROM notifications WHERE "userId" IN (${validPh})`, validIds).catch(() => {});
+                    await tx.execute(`DELETE FROM customer_activities WHERE "customerId" IN (${validPh})`, validIds).catch(() => {});
+                    await tx.execute(`DELETE FROM drivers WHERE "userId" IN (${validPh})`, validIds).catch(() => {});
                 } else if (entityType === 'voucher') {
-                    await tx.execute(`DELETE FROM voucher_redemptions WHERE voucherId IN (${validPh})`, validIds).catch(() => {});
+                    await tx.execute(`DELETE FROM voucher_redemptions WHERE "voucherId" IN (${validPh})`, validIds).catch(() => {});
                 } else if (entityType === 'analytics_session') {
                     await tx.execute(`DELETE FROM customer_journey_events WHERE session_id IN (${validPh})`, validIds).catch(() => {});
                 }
 
                 await tx.execute(
-                    `DELETE FROM "${cfg.table}" WHERE ${cfg.pk} IN (${validPh}) AND deletedAt IS NOT NULL`,
+                    `DELETE FROM "${cfg.table}" WHERE ${cfg.pk} IN (${validPh}) AND "deletedAt" IS NOT NULL`,
                     validIds
                 );
                 purgedCount += validIds.length;

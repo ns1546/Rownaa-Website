@@ -225,6 +225,12 @@ describe('PILLAR 7: REAL-LIFE USER EXPERIENCE & ADMIN RESPONSE MATRIX', () => {
             await request(app)
                 .patch(`/api/bookings/${bookingId}/status`)
                 .set('Cookie', adminCookie)
+                .send({ status: 'Confirmed' })
+                .expect(200);
+
+            await request(app)
+                .patch(`/api/bookings/${bookingId}/status`)
+                .set('Cookie', adminCookie)
                 .send({ status: 'Completed' })
                 .expect(200);
         });
@@ -303,6 +309,12 @@ describe('PILLAR 7: REAL-LIFE USER EXPERIENCE & ADMIN RESPONSE MATRIX', () => {
             await request(app)
                 .patch(`/api/bookings/${bookingId}/status`)
                 .set('Cookie', adminCookie)
+                .send({ status: 'Confirmed' })
+                .expect(200);
+
+            await request(app)
+                .patch(`/api/bookings/${bookingId}/status`)
+                .set('Cookie', adminCookie)
                 .send({ status: 'Completed' })
                 .expect(200);
         });
@@ -363,6 +375,12 @@ describe('PILLAR 7: REAL-LIFE USER EXPERIENCE & ADMIN RESPONSE MATRIX', () => {
                 .expect(201);
 
             bookingId = bookRes.body.booking?.id || bookRes.body.id;
+
+            await request(app)
+                .patch(`/api/bookings/${bookingId}/status`)
+                .set('Cookie', adminCookie)
+                .send({ status: 'Confirmed' })
+                .expect(200);
 
             await request(app)
                 .patch(`/api/bookings/${bookingId}/status`)

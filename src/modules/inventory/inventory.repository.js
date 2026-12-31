@@ -104,8 +104,9 @@ class InventoryRepository {
                 baseRate, isActive, ownerId, registration, createdAt,
                 lat, lng, currentZone,
                 organizationId, vehicleType, registrationCase, primaryDriverId, approvalStatus,
-                model, year, color, equipmentChecklist, photosJson, documentsJson
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                model, year, color, equipmentChecklist, photosJson, documentsJson,
+                kycCompleted, isFlashProfile
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 car.id,
                 car.name,
@@ -134,7 +135,9 @@ class InventoryRepository {
                 car.color || null,
                 equipmentStr,
                 photosStr,
-                docsStr
+                docsStr,
+                car.kycCompleted === false || car.kycCompleted === 0 ? 0 : 1,
+                car.isFlashProfile ? 1 : 0
             ]
         );
         return this.findById(car.id);

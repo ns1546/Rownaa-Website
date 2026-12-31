@@ -69,8 +69,12 @@ async function renderPricingAdmin() {
   if (tBodyHourlyGlobals) {
     tBodyHourlyGlobals.innerHTML = `
       <div class="ig-item">
-        <span class="ig-lbl">Included Package Distance (KM)</span>
-        <input type="number" class="f-input" id="hourly-inc-dist" aria-label="Included Package Distance KM" value="${config.hourly.includedDistance ?? 40}">
+        <span class="ig-lbl">4 Hours Package KM Limit</span>
+        <input type="number" class="f-input" id="hourly-inc-dist" aria-label="4 Hours Package Distance KM Limit" value="${config.hourly.includedDistance4h ?? config.hourly.includedDistance ?? 40}">
+      </div>
+      <div class="ig-item">
+        <span class="ig-lbl">10 Hours Package KM Limit</span>
+        <input type="number" class="f-input" id="hourly-inc-dist-10h" aria-label="10 Hours Package Distance KM Limit" value="${config.hourly.includedDistance10h ?? 80}">
       </div>
       <div class="ig-item">
         <span class="ig-lbl">Rounding Policy</span>
@@ -136,14 +140,15 @@ async function renderPricingAdmin() {
           <input type="number" class="f-input" id="ic-maxdist" aria-label="Intercity Max Same-Day Distance" value="${config.intercity.maxSameDayDistance ?? 250}">
         </div>
         <div class="ig-item">
-          <span class="ig-lbl">Daily Waiting Charge (Tk/night)</span>
+          <span class="ig-lbl">Daily / Chauffeur Waiting Charge (Tk/night)</span>
           <input type="number" class="f-input" id="ic-wait" aria-label="Intercity Daily Waiting Charge" value="${config.intercity.dailyWaitingCharge ?? 2000}">
         </div>
       `;
     }
+    window._prevIntercityExtraKmRate = Number(config.intercity.extraKmRate ?? 40);
   }
 
-  // 3. Render Corporate (Fixed Daily Rate Model)
+  // 3. Render Corporate (Fixed Daily Rate Model with ON/OFF)
   const tBodyCorporate = document.getElementById('tb-corporate');
   if (tBodyCorporate && config.corporate?.rates) {
     const corpGlobals = document.getElementById('tb-corporate-globals');
@@ -154,46 +159,101 @@ async function renderPricingAdmin() {
           <input type="number" class="f-input" id="corp-max-days" aria-label="Max Direct Booking Days" value="${config.corporate.maxBookingDays ?? 30}">
         </div>
         <div class="ig-item">
-          <span class="ig-lbl">Model Type</span>
-          <input type="text" class="f-input" aria-label="Corporate Model Type" value="Fixed Daily Rate Model (Admin Set)" disabled style="opacity:0.75">
+          <span class="ig-lbl">Customer Flow Mode</span>
+          <input type="text" class="f-input" aria-label="Corporate Model Type" value="Quote Request Only (No Price Shown to Customer)" disabled style="opacity:0.75">
         </div>
       `;
     }
 
-    const cats = Object.keys(config.corporate.rates);
+    const corpHeadRow = tBodyCorporate.closest('table')?.querySelector('thead tr');
+    if (corpHeadRow) {
+      corpHeadRow.innerHTML = '<th>Category</th><th>1-6 Days (Tk/day)</th><th>7-14 Days (Tk/day)</th><th>15-29 Days (Tk/day)</th><th>30+ Days (Tk/day)</th><th>Status</th>';
+    }
+    const corpActive = config.corporate.categoryActive || {};
+    const hourlyOrder = (config.hourly?.categories || []).map(c => c.id);
+    const cats = [...new Set([...hourlyOrder, ...Object.keys(config.corporate.rates)])].filter(k => config.corporate.rates[k] || hourlyOrder.includes(k));
     tBodyCorporate.innerHTML = cats.map(cat => {
+      if (!config.corporate.rates[cat]) {
+        const hCat = (config.hourly?.categories || []).find(c => c.id === cat);
+        const base = Number(hCat?.rate4h || 3000);
+        config.corporate.rates[cat] = [base, Math.round(base * 0.87), Math.round(base * 0.8), Math.round(base * 0.72)];
+      }
       const vals = config.corporate.rates[cat];
       const safeCat = _escPricingHtml(cat);
-      const catLabel = _escPricingHtml(cat.replace(/_/g, ' ').toUpperCase());
+      const hMatch = (config.hourly?.categories || []).find(c => c.id === cat);
+      const catLabel = _escPricingHtml(hMatch?.name || cat.replace(/_/g, ' ').toUpperCase());
+      const isOn = corpActive[cat] !== false;
       return `
         <tr>
           <td style="font-weight:600">${catLabel}</td>
-          <td><input type="number" class="f-input pricing-cell-input" aria-label="${catLabel} 1-6 Days" data-cat="${safeCat}" data-idx="0" value="${vals[0] ?? 0}" style="min-width:110px;width:100%;"></td>
-          <td><input type="number" class="f-input pricing-cell-input" aria-label="${catLabel} 7-14 Days" data-cat="${safeCat}" data-idx="1" value="${vals[1] ?? 0}" style="min-width:110px;width:100%;"></td>
-          <td><input type="number" class="f-input pricing-cell-input" aria-label="${catLabel} 15-29 Days" data-cat="${safeCat}" data-idx="2" value="${vals[2] ?? 0}" style="min-width:110px;width:100%;"></td>
-          <td><input type="number" class="f-input pricing-cell-input" aria-label="${catLabel} 30+ Days" data-cat="${safeCat}" data-idx="3" value="${vals[3] ?? 0}" style="min-width:110px;width:100%;"></td>
+          <td><input type="number" class="f-input pricing-cell-input" aria-label="${catLabel} 1-6 Days" data-cat="${safeCat}" data-idx="0" value="${vals[0] ?? 0}" style="min-width:100px;width:100%;"></td>
+          <td><input type="number" class="f-input pricing-cell-input" aria-label="${catLabel} 7-14 Days" data-cat="${safeCat}" data-idx="1" value="${vals[1] ?? 0}" style="min-width:100px;width:100%;"></td>
+          <td><input type="number" class="f-input pricing-cell-input" aria-label="${catLabel} 15-29 Days" data-cat="${safeCat}" data-idx="2" value="${vals[2] ?? 0}" style="min-width:100px;width:100%;"></td>
+          <td><input type="number" class="f-input pricing-cell-input" aria-label="${catLabel} 30+ Days" data-cat="${safeCat}" data-idx="3" value="${vals[3] ?? 0}" style="min-width:100px;width:100%;"></td>
+          <td><div class="toggle-switch ${isOn ? 'on' : ''}" data-toggle-corp-cat="${safeCat}"></div></td>
         </tr>
       `;
     }).join('');
+    tBodyCorporate.querySelectorAll('[data-toggle-corp-cat]').forEach(btn => {
+      btn.addEventListener('click', () => toggleServiceCategory('corporate', btn.dataset.toggleCorpCat, btn));
+    });
   }
 
-  // 4. Render Airport (8 Distance Zones)
+  // 4. Render Airport (8 Distance Zones + All Categories + ON/OFF Toggles)
   const tBodyAirport = document.getElementById('tb-airport');
   if (tBodyAirport && config.airport?.zones) {
+    config.airport.categoryActive = config.airport.categoryActive || {};
+    const airCols = (config.hourly?.categories || []).length
+      ? config.hourly.categories.map(c => ({ id: c.id, label: c.name }))
+      : [
+        { id: 'sedan_economy', label: 'Sedan Eco' },
+        { id: 'sedan_standard', label: 'Sedan' },
+        { id: 'sedan_premium', label: 'Sedan Prem' },
+        { id: 'noah', label: 'Noah' },
+        { id: 'chander_gari', label: 'Chander Gari' },
+        { id: 'hiace', label: 'Hiace' },
+        { id: 'luxury_prado', label: 'Luxury' }
+      ];
+
+    const airToggleWrap = document.getElementById('tb-airport-cat-toggles');
+    if (airToggleWrap) {
+      airToggleWrap.innerHTML = airCols.map(c => {
+        const isOn = config.airport.categoryActive[c.id] !== false;
+        const safeId = _escPricingHtml(c.id);
+        return `<div class="ig-item" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <span class="ig-lbl" style="margin:0;">${_escPricingHtml(c.label)}</span>
+          <div class="toggle-switch ${isOn ? 'on' : ''}" data-toggle-air-cat="${safeId}"></div>
+        </div>`;
+      }).join('');
+      airToggleWrap.querySelectorAll('[data-toggle-air-cat]').forEach(btn => {
+        btn.addEventListener('click', () => toggleServiceCategory('airport', btn.dataset.toggleAirCat, btn));
+      });
+    }
+
+    const airHeadRow = tBodyAirport.closest('table')?.querySelector('thead tr');
+    if (airHeadRow) {
+      airHeadRow.innerHTML = `<th>Zone</th>${airCols.map(c => `<th>${_escPricingHtml(c.label)}</th>`).join('')}<th>Zone ON/OFF</th>`;
+    }
     tBodyAirport.innerHTML = config.airport.zones.map(z => {
       const safeZId = _escPricingHtml(z.id);
       const safeZName = _escPricingHtml(z.name);
+      const zoneOn = z.active !== false;
+      const cells = airCols.map(c => {
+        const safeC = _escPricingHtml(c.id);
+        const val = z.rates?.[c.id] ?? (z.rates?.sedan_standard ?? 1500);
+        return `<td><input type="number" class="f-input pricing-cell-input" aria-label="${safeZName} ${_escPricingHtml(c.label)}" data-zone="${safeZId}" data-cat="${safeC}" value="${val}" style="min-width:84px;width:100%;"></td>`;
+      }).join('');
       return `
       <tr>
-        <td style="font-weight:600;font-size:0.85rem">${safeZName}</td>
-        <td><input type="number" class="f-input pricing-cell-input" aria-label="${safeZName} Sedan Economy" data-zone="${safeZId}" data-cat="sedan_economy" value="${z.rates?.sedan_economy ?? 0}" style="min-width:94px;width:100%;"></td>
-        <td><input type="number" class="f-input pricing-cell-input" aria-label="${safeZName} Sedan Standard" data-zone="${safeZId}" data-cat="sedan_standard" value="${z.rates?.sedan_standard ?? 0}" style="min-width:94px;width:100%;"></td>
-        <td><input type="number" class="f-input pricing-cell-input" aria-label="${safeZName} Sedan Premium" data-zone="${safeZId}" data-cat="sedan_premium" value="${z.rates?.sedan_premium ?? 0}" style="min-width:94px;width:100%;"></td>
-        <td><input type="number" class="f-input pricing-cell-input" aria-label="${safeZName} Noah" data-zone="${safeZId}" data-cat="noah" value="${z.rates?.noah ?? 0}" style="min-width:94px;width:100%;"></td>
-        <td><input type="number" class="f-input pricing-cell-input" aria-label="${safeZName} HiAce" data-zone="${safeZId}" data-cat="hiace" value="${z.rates?.hiace ?? 0}" style="min-width:94px;width:100%;"></td>
+        <td style="font-weight:600;font-size:0.84rem">${safeZName}</td>
+        ${cells}
+        <td><div class="toggle-switch ${zoneOn ? 'on' : ''}" data-toggle-air-zone="${safeZId}"></div></td>
       </tr>
     `;
     }).join('');
+    tBodyAirport.querySelectorAll('[data-toggle-air-zone]').forEach(btn => {
+      btn.addEventListener('click', () => toggleAirportZone(btn.dataset.toggleAirZone, btn));
+    });
 
     const airSurcharges = document.getElementById('tb-airport-surcharges');
     if (airSurcharges) {
@@ -226,24 +286,69 @@ async function renderPricingAdmin() {
     }
   }
 
-  // 5. Render Tour
+  // 5. Render Tour (Dynamic Extra Day Charge + Category ON/OFF + Route ON/OFF + All Categories)
   const tBodyTour = document.getElementById('tb-tour');
   if (tBodyTour && config.tour?.routes) {
+    config.tour.categoryActive = config.tour.categoryActive || {};
+    const tourGlobals = document.getElementById('tb-tour-globals');
+    if (tourGlobals) {
+      tourGlobals.innerHTML = `
+        <div class="ig-item">
+          <span class="ig-lbl">Extra Day Charge (Tk / Extra Day)</span>
+          <input type="number" class="f-input" id="tour-extra-day-rate" aria-label="Travel and Tour Extra Day Charge" value="${config.tour.extraDayRate ?? 2800}">
+        </div>
+      `;
+    }
+    const tourCols = (config.hourly?.categories || []).length
+      ? config.hourly.categories.map(c => ({ id: c.id, label: c.name }))
+      : [
+        { id: 'sedan_economy', label: 'Sedan Eco' },
+        { id: 'sedan_standard', label: 'Sedan' },
+        { id: 'sedan_premium', label: 'Sedan Prem' },
+        { id: 'noah', label: 'Noah' },
+        { id: 'chander_gari', label: 'Chander Gari' },
+        { id: 'hiace', label: 'Hiace' },
+        { id: 'luxury_prado', label: 'Luxury' }
+      ];
+    const tourToggleWrap = document.getElementById('tb-tour-cat-toggles');
+    if (tourToggleWrap) {
+      tourToggleWrap.innerHTML = tourCols.map(c => {
+        const isOn = config.tour.categoryActive[c.id] !== false;
+        const safeId = _escPricingHtml(c.id);
+        return `<div class="ig-item" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <span class="ig-lbl" style="margin:0;">${_escPricingHtml(c.label)}</span>
+          <div class="toggle-switch ${isOn ? 'on' : ''}" data-toggle-tour-cat="${safeId}"></div>
+        </div>`;
+      }).join('');
+      tourToggleWrap.querySelectorAll('[data-toggle-tour-cat]').forEach(btn => {
+        btn.addEventListener('click', () => toggleServiceCategory('tour', btn.dataset.toggleTourCat, btn));
+      });
+    }
+    const tourHeadRow = tBodyTour.closest('table')?.querySelector('thead tr');
+    if (tourHeadRow) {
+      tourHeadRow.innerHTML = `<th>Route</th><th>Days</th>${tourCols.map(c => `<th>${_escPricingHtml(c.label)}</th>`).join('')}<th>Active</th>`;
+    }
     tBodyTour.innerHTML = config.tour.routes.map(r => {
       const safeRId = _escPricingHtml(r.id);
       const safeRName = _escPricingHtml(r.name);
+      const routeOn = r.active !== false;
+      const cells = tourCols.map(c => {
+        const safeC = _escPricingHtml(c.id);
+        const val = r.rates?.[c.id] ?? (r.rates?.sedan_standard ?? 20000);
+        return `<td><input type="number" class="f-input pricing-cell-input" aria-label="${safeRName} ${_escPricingHtml(c.label)}" data-route="${safeRId}" data-cat="${safeC}" value="${val}" style="min-width:86px;width:100%;"></td>`;
+      }).join('');
       return `
       <tr>
-        <td><input type="text" class="f-input pricing-cell-input" aria-label="Tour Route Name" data-route="${safeRId}" data-field="name" value="${safeRName}" style="min-width:200px;width:100%;"></td>
-        <td><input type="number" class="f-input pricing-cell-input" aria-label="Tour Days" data-route="${safeRId}" data-field="days" value="${r.days ?? 1}" style="min-width:78px;width:100%;"></td>
-        <td><input type="number" class="f-input pricing-cell-input" aria-label="${safeRName} Sedan Economy" data-route="${safeRId}" data-cat="sedan_economy" value="${r.rates?.sedan_economy ?? 0}" style="min-width:96px;width:100%;"></td>
-        <td><input type="number" class="f-input pricing-cell-input" aria-label="${safeRName} Sedan Standard" data-route="${safeRId}" data-cat="sedan_standard" value="${r.rates?.sedan_standard ?? 0}" style="min-width:96px;width:100%;"></td>
-        <td><input type="number" class="f-input pricing-cell-input" aria-label="${safeRName} Sedan Premium" data-route="${safeRId}" data-cat="sedan_premium" value="${r.rates?.sedan_premium ?? 0}" style="min-width:96px;width:100%;"></td>
-        <td><input type="number" class="f-input pricing-cell-input" aria-label="${safeRName} Noah" data-route="${safeRId}" data-cat="noah" value="${r.rates?.noah ?? 0}" style="min-width:96px;width:100%;"></td>
-        <td><input type="number" class="f-input pricing-cell-input" aria-label="${safeRName} HiAce" data-route="${safeRId}" data-cat="hiace" value="${r.rates?.hiace ?? 0}" style="min-width:96px;width:100%;"></td>
+        <td><input type="text" class="f-input pricing-cell-input" aria-label="Tour Route Name" data-route="${safeRId}" data-field="name" value="${safeRName}" style="min-width:190px;width:100%;"></td>
+        <td><input type="number" class="f-input pricing-cell-input" aria-label="Tour Days" data-route="${safeRId}" data-field="days" value="${r.days ?? 1}" style="min-width:70px;width:100%;"></td>
+        ${cells}
+        <td><div class="toggle-switch ${routeOn ? 'on' : ''}" data-toggle-tour-route="${safeRId}"></div></td>
       </tr>
     `;
     }).join('');
+    tBodyTour.querySelectorAll('[data-toggle-tour-route]').forEach(btn => {
+      btn.addEventListener('click', () => toggleTourRoute(btn.dataset.toggleTourRoute, btn));
+    });
   }
 
   // 6. Render Ambulance
@@ -492,6 +597,51 @@ async function _commitPricingSave(config, successMsg) {
   return true;
 }
 
+async function toggleServiceCategory(serviceKey, catId, el) {
+  const config = _ensureAdminDefaults(await getPricingConfig());
+  config[serviceKey] = config[serviceKey] || {};
+  config[serviceKey].categoryActive = config[serviceKey].categoryActive || {};
+  const prev = config[serviceKey].categoryActive[catId] !== false;
+  config[serviceKey].categoryActive[catId] = !prev;
+  const saved = await savePricingConfig(config);
+  if (!saved) {
+    config[serviceKey].categoryActive[catId] = prev;
+    alert(window.lastPricingSaveError || 'Failed to toggle category.');
+    return;
+  }
+  if (el) el.classList.toggle('on', !prev);
+}
+
+async function toggleAirportZone(zoneId, el) {
+  const config = _ensureAdminDefaults(await getPricingConfig());
+  const z = (config.airport?.zones || []).find(item => item.id === zoneId);
+  if (!z) return;
+  const prev = z.active !== false;
+  z.active = !prev;
+  const saved = await savePricingConfig(config);
+  if (!saved) {
+    z.active = prev;
+    alert(window.lastPricingSaveError || 'Failed to toggle airport zone.');
+    return;
+  }
+  if (el) el.classList.toggle('on', !prev);
+}
+
+async function toggleTourRoute(routeId, el) {
+  const config = _ensureAdminDefaults(await getPricingConfig());
+  const r = (config.tour?.routes || []).find(item => item.id === routeId);
+  if (!r) return;
+  const prev = r.active !== false;
+  r.active = !prev;
+  const saved = await savePricingConfig(config);
+  if (!saved) {
+    r.active = prev;
+    alert(window.lastPricingSaveError || 'Failed to toggle tour route.');
+    return;
+  }
+  if (el) el.classList.toggle('on', !prev);
+}
+
 async function toggleCat(type, id, el) {
   const config = await getPricingConfig();
   let cat = null;
@@ -701,23 +851,38 @@ async function saveHourlyRates() {
   });
 
   const distInput = document.getElementById('hourly-inc-dist');
+  const dist10Input = document.getElementById('hourly-inc-dist-10h');
   if (distInput) {
-    config.hourly.includedDistance = Math.max(0, _numOrDefault(distInput.value, config.hourly.includedDistance ?? 40));
+    const val4 = Math.max(0, _numOrDefault(distInput.value, config.hourly.includedDistance4h ?? config.hourly.includedDistance ?? 40));
+    config.hourly.includedDistance4h = val4;
+    config.hourly.includedDistance = val4;
+  }
+  if (dist10Input) {
+    config.hourly.includedDistance10h = Math.max(0, _numOrDefault(dist10Input.value, config.hourly.includedDistance10h ?? 80));
   }
 
-  await _commitPricingSave(config, 'Hourly Rental Rates & Included Distance Saved Successfully!');
+  await _commitPricingSave(config, 'Hourly Rental Rates & Included Distances Saved Successfully!');
 }
 
 async function saveIntercityRates() {
   const config = await getPricingConfig();
+  const prevExtraKm = Number(window._prevIntercityExtraKmRate ?? config.intercity.extraKmRate ?? 40);
+  const nextExtraKm = Math.max(0, _numOrDefault(document.getElementById('ic-extrakm')?.value, prevExtraKm));
+  const extraKmDelta = nextExtraKm - prevExtraKm;
   document.querySelectorAll('#tb-intercity input').forEach(inp => {
     const tier = config.intercity.tiers.find(t => t.id === inp.dataset.tier);
     if (tier) {
-      tier[inp.dataset.field] = Math.max(0, _numOrDefault(inp.value, tier[inp.dataset.field] ?? 0));
+      let val = Math.max(0, _numOrDefault(inp.value, tier[inp.dataset.field] ?? 0));
+      if (inp.dataset.field === 'perKm' && extraKmDelta !== 0 && Number(val) === Number(tier.perKm ?? prevExtraKm)) {
+        val = Math.max(0, val + extraKmDelta);
+        inp.value = val;
+      }
+      tier[inp.dataset.field] = val;
     }
   });
 
-  config.intercity.extraKmRate = Math.max(0, _numOrDefault(document.getElementById('ic-extrakm')?.value, config.intercity.extraKmRate ?? 40));
+  config.intercity.extraKmRate = nextExtraKm;
+  window._prevIntercityExtraKmRate = nextExtraKm;
   config.intercity.sameDayReturnChargePercent = Math.max(0, _numOrDefault(document.getElementById('ic-sameday')?.value, config.intercity.sameDayReturnChargePercent ?? 50));
   config.intercity.maxSameDayDistance = Math.max(0, _numOrDefault(document.getElementById('ic-maxdist')?.value, config.intercity.maxSameDayDistance ?? 250));
   config.intercity.dailyWaitingCharge = Math.max(0, _numOrDefault(document.getElementById('ic-wait')?.value, config.intercity.dailyWaitingCharge ?? 2000));
@@ -744,7 +909,8 @@ async function saveAirportRates() {
   const config = await getPricingConfig();
   document.querySelectorAll('#tb-airport input').forEach(inp => {
     const zone = config.airport.zones.find(z => z.id === inp.dataset.zone);
-    if (zone && zone.rates) {
+    if (zone) {
+      zone.rates = zone.rates || {};
       zone.rates[inp.dataset.cat] = Math.max(0, _numOrDefault(inp.value, zone.rates[inp.dataset.cat] ?? 0));
     }
   });
@@ -761,12 +927,17 @@ async function saveAirportRates() {
 
 async function saveTourRates() {
   const config = await getPricingConfig();
+  const extraDayInp = document.getElementById('tour-extra-day-rate');
+  if (extraDayInp) {
+    config.tour.extraDayRate = Math.max(0, _numOrDefault(extraDayInp.value, config.tour.extraDayRate ?? 2800));
+  }
   document.querySelectorAll('#tb-tour tr').forEach(tr => {
     const inputs = tr.querySelectorAll('input');
     if (inputs.length > 0) {
       const routeId = inputs[0].dataset.route;
       const route = config.tour.routes.find(r => r.id === routeId);
       if (route) {
+        route.rates = route.rates || {};
         inputs.forEach(inp => {
           if (inp.dataset.field === 'name') route.name = inp.value;
           else if (inp.dataset.field === 'days') route.days = Math.max(1, _intOrDefault(inp.value, route.days ?? 1));
@@ -781,11 +952,16 @@ async function saveTourRates() {
 async function addTourRoute() {
   const config = await getPricingConfig();
   const newId = 'route_' + Date.now();
+  const rates = { sedan_economy: 12000, sedan_standard: 14000, sedan_premium: 16000, noah: 18000, chander_gari: 20000, hiace: 20000, luxury_prado: 26000 };
+  (config.hourly?.categories || []).forEach(c => {
+    if (rates[c.id] === undefined) rates[c.id] = Math.max(12000, Number(c.rate4h || 3000) * 3);
+  });
   config.tour.routes.push({
     id: newId,
+    active: true,
     name: 'New Custom Package',
     days: 2,
-    rates: { sedan_economy: 12000, sedan_standard: 14000, sedan_premium: 16000, noah: 18000, hiace: 20000 }
+    rates
   });
   if (await _commitPricingSave(config)) {
     renderPricingAdmin();
@@ -796,6 +972,9 @@ window.switchPricingTab = switchPricingTab;
 window.renderPricingAdmin = renderPricingAdmin;
 window.toggleCat = toggleCat;
 window.toggleTier = toggleTier;
+window.toggleServiceCategory = toggleServiceCategory;
+window.toggleAirportZone = toggleAirportZone;
+window.toggleTourRoute = toggleTourRoute;
 window.toggleAmbulanceCategory = toggleAmbulanceCategory;
 window.addAmbulanceCategory = addAmbulanceCategory;
 window.saveAmbulanceRates = saveAmbulanceRates;

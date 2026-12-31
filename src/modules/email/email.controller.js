@@ -56,6 +56,7 @@ class EmailController {
             const rendered = await emailEngineService.previewTemplate(req.params.id, { ...(req.query || {}), appUrl: reqOrigin }, tplOverrides);
             if (req.query.format === 'html') {
                 res.setHeader('Content-Type', 'text/html; charset=utf-8');
+                res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https: http: data:;");
                 return res.send(rendered.html);
             }
             res.json({ success: true, ...rendered });

@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS users (
     "welcomeEmailSentAt" TEXT,
     "lastMarketingEmailAt" TEXT,
     "emailMarketingOptOut" INTEGER DEFAULT 0,
+    "totpSecret" TEXT,
+    "totpEnabled" INTEGER DEFAULT 0,
+    "totpRecoveryHashesJson" TEXT,
     "createdAt" TEXT
 );
 
@@ -48,6 +51,7 @@ CREATE TABLE IF NOT EXISTS organizations (
     "registrationCase" TEXT DEFAULT 'case_3',
     "serviceDomain" TEXT DEFAULT 'car',
     "approvalStatus" TEXT DEFAULT 'pending',
+    "area" TEXT,
     "registeredByAdminId" TEXT,
     "otpVerified" INTEGER DEFAULT 0,
     "createdAt" TEXT,
@@ -513,6 +517,7 @@ ALTER TABLE drivers ADD COLUMN IF NOT EXISTS "deletedAt" TEXT;
 ALTER TABLE drivers ADD COLUMN IF NOT EXISTS "deletedBy" TEXT;
 ALTER TABLE organizations ADD COLUMN IF NOT EXISTS "deletedAt" TEXT;
 ALTER TABLE organizations ADD COLUMN IF NOT EXISTS "deletedBy" TEXT;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS "area" TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS "deletedAt" TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS "deletedBy" TEXT;
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS "deletedAt" TEXT;
@@ -547,6 +552,27 @@ CREATE TABLE IF NOT EXISTS vehicle_categories (
     "updatedAt" TEXT
 );
 ALTER TABLE inventory ADD COLUMN IF NOT EXISTS "categoryId" TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS "commissionPercent" DOUBLE PRECISION DEFAULT 10;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS "vatPercent" DOUBLE PRECISION DEFAULT 0;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS "vatAmount" DOUBLE PRECISION DEFAULT 0;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS "completedAt" TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS notes TEXT;
+CREATE TABLE IF NOT EXISTS payout_requests (
+    id TEXT PRIMARY KEY,
+    "ownerId" TEXT NOT NULL,
+    "driverId" TEXT,
+    "requesterName" TEXT,
+    "requesterPhone" TEXT,
+    amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+    method TEXT NOT NULL,
+    "accountNumber" TEXT NOT NULL,
+    "accountDetails" TEXT,
+    status TEXT DEFAULT 'Pending',
+    reference TEXT,
+    "paidAt" TEXT,
+    "paidBy" TEXT,
+    "createdAt" TEXT NOT NULL
+);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS "kycCompleted" INTEGER DEFAULT 1;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS "isFlashProfile" INTEGER DEFAULT 0;
 ALTER TABLE drivers ADD COLUMN IF NOT EXISTS "kycCompleted" INTEGER DEFAULT 1;

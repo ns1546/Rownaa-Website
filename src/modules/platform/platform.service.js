@@ -1,18 +1,20 @@
 const fs = require('fs');
 const path = require('path');
-const { randomUUID, randomBytes, createHash } = require('crypto');
+const { randomUUID, randomBytes, randomInt, createHmac, createHash, timingSafeEqual } = require('crypto');
 const bcrypt = require('bcryptjs');
 const platformRepo = require('./platform.repository');
 const db = require('../../config/db');
 const env = require('../../config/env');
 const cache = require('../../infrastructure/cache');
 const { AppError } = require('../../middlewares/errorHandler');
+const { assertValidImageMagicBytes } = require('../../utils/imageSecurity');
 const backupManager = require('../../infrastructure/backupManager');
 const auditLogger = require('../../infrastructure/auditLogger');
 const emailService = require('../../infrastructure/emailService');
 const gatewaysAdapter = require('../payments/gateways.adapter');
 const smsService = require('../sms/sms.service');
 const eventBus = require('../../infrastructure/eventBus');
+const lockManager = require('../../infrastructure/lockManager');
 
 const factoryResetChallenges = new Map();
 const factoryResetLocks = new Map();
@@ -74,7 +76,8 @@ const DEFAULT_SETTINGS = {
         vatPercent: 5,
         vatEnabled: true,
         platformCommissionPercent: 10,
-        advanceBookingPercent: 25
+        advanceBookingPercent: 20,
+        requireAvailableCar: false
     },
     identity: {
         companyName: 'Rownaa Mobility',
@@ -308,7 +311,7 @@ class PlatformService {
                 features: { ...DEFAULT_SETTINGS.maps.features, ...((stored.maps && stored.maps.features) || {}) }
             },
             customerPosters: Array.isArray(stored.customerPosters)
-                ? stored.customerPosters
+                ? stored.customerPosters.filter(p => p && !p.deletedAt)
                 : DEFAULT_SETTINGS.customerPosters
         };
     }
@@ -378,7 +381,11 @@ class PlatformService {
                 nextFin.platformCommissionPercent = Math.min(50, Math.max(0, Number(payload.financials.platformCommissionPercent) || 0));
             }
             if (payload.financials.advanceBookingPercent !== undefined) {
-                nextFin.advanceBookingPercent = Math.min(100, Math.max(5, Number(payload.financials.advanceBookingPercent) || 25));
+                const rawAdv = Number(payload.financials.advanceBookingPercent);
+                nextFin.advanceBookingPercent = Number.isFinite(rawAdv) ? Math.min(100, Math.max(0, rawAdv)) : 20;
+            }
+            if (payload.financials.requireAvailableCar !== undefined) {
+                nextFin.requireAvailableCar = Boolean(payload.financials.requireAvailableCar);
             }
             await platformRepo.setSetting('financials', nextFin, updatedBy);
         }
@@ -447,23 +454,388 @@ class PlatformService {
         return updatedSettings;
     }
 
-    // --- Owner Payouts Settlement ---
+    // --- Owner Payouts Settlement & Withdrawal Requests ---
     async listPayouts(user) {
         const ownerId = (user?.role === 'owner' || user?.role === 'driver') ? user.userId : null;
         return await platformRepo.listPayouts(ownerId);
     }
 
-    async markBookingPaid(bookingId, { method = 'Bank/bKash', reference = '' }, adminUser) {
-        const booking = await db.queryOne('SELECT * FROM bookings WHERE id = ?', [bookingId]);
-        if (!booking) throw new AppError('Booking not found', 404);
+    async _computePartnerEarnings(userId, txOrDb = db) {
+        const settings = await this.getSettings();
+        const finSettings = settings.financials || {};
+        const currentCommPct = finSettings.platformCommissionPercent !== undefined
+            ? Number(finSettings.platformCommissionPercent)
+            : 10;
 
-        const carFare = (booking.carFare !== undefined && booking.carFare !== null)
+        const drvRows = await txOrDb.queryAll('SELECT id FROM drivers WHERE userId = ? AND deletedAt IS NULL', [userId]);
+        const driverIds = drvRows.map(r => r.id).filter(Boolean);
+
+        let completedSql = `
+            SELECT b.*
+            FROM bookings b
+            WHERE b.deletedAt IS NULL
+              AND b.status = 'Completed'
+              AND (
+                b.ownerId = ?
+                OR EXISTS (SELECT 1 FROM booking_assignments ba WHERE ba.bookingId = b.id AND ba.ownerId = ?)
+        `;
+        const params = [userId, userId];
+        if (driverIds.length > 0) {
+            const ph = driverIds.map(() => '?').join(', ');
+            completedSql += ` OR b.driverId IN (${ph}) OR EXISTS (SELECT 1 FROM booking_assignments ba WHERE ba.bookingId = b.id AND ba.driverId IN (${ph}))`;
+            params.push(...driverIds, ...driverIds);
+        }
+        completedSql += `) ORDER BY b.createdAt DESC`;
+
+        const completedBookings = await txOrDb.queryAll(completedSql, params);
+        const bookingIds = completedBookings.map(b => b.id);
+
+        const assignByBooking = new Map();
+        const paidPayoutMap = new Map();
+        if (bookingIds.length > 0) {
+            const ph = bookingIds.map(() => '?').join(', ');
+            const assignRows = await txOrDb.queryAll(
+                `SELECT * FROM booking_assignments WHERE bookingId IN (${ph})`,
+                bookingIds
+            );
+            for (const a of assignRows) {
+                if (!assignByBooking.has(a.bookingId)) assignByBooking.set(a.bookingId, []);
+                assignByBooking.get(a.bookingId).push(a);
+            }
+            const legacyPayouts = await txOrDb.queryAll(
+                `SELECT bookingId, netAmount FROM payouts WHERE bookingId IN (${ph}) AND status = 'Paid'`,
+                bookingIds
+            );
+            for (const p of legacyPayouts) {
+                paidPayoutMap.set(p.bookingId, (paidPayoutMap.get(p.bookingId) || 0) + (Number(p.netAmount) || 0));
+            }
+        }
+
+        let totalEarned = 0;
+        let totalCommission = 0;
+        let netEarned = 0;
+        let unsettledTripPayable = 0;
+        let totalCashCollected = 0;
+        let legacyPaidAmount = 0;
+
+        for (const b of completedBookings) {
+            const assigns = assignByBooking.get(b.id) || [];
+            // Prevent Owner + Employee Driver double-counting / double-withdrawal:
+            // If a fleet owner owns the booking/car (ownerId !== userId), earnings & payout belong to the owner,
+            // not to the employee chauffeur's separate user account.
+            if (assigns.length > 0) {
+                const ownedAssigns = assigns.filter(a => a.ownerId === userId);
+                const unassignedOwnerDriverAssigns = assigns.filter(a => !a.ownerId && a.driverId && driverIds.includes(a.driverId));
+                if (ownedAssigns.length === 0 && unassignedOwnerDriverAssigns.length === 0) {
+                    continue;
+                }
+            } else if (b.ownerId && b.ownerId !== userId) {
+                continue;
+            }
+
+            let carFare = (b.carFare !== undefined && b.carFare !== null)
+                ? Number(b.carFare)
+                : (parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0);
+
+            if (assigns.length > 0) {
+                const myAssigns = assigns.filter(a => a.ownerId === userId || (!a.ownerId && a.driverId && driverIds.includes(a.driverId)));
+                const allOwnerIds = new Set(assigns.map(a => a.ownerId).filter(Boolean));
+                if (myAssigns.length > 0 && (allOwnerIds.size > 1 || myAssigns.length < assigns.length)) {
+                    const rowSum = myAssigns.reduce((s, a) => s + (Number(a.rowCarFare) || 0), 0);
+                    if (rowSum > 0) carFare = rowSum;
+                }
+            }
+
+            const commPct = (b.commissionPercent !== undefined && b.commissionPercent !== null)
+                ? Number(b.commissionPercent)
+                : currentCommPct;
+            const comm = Math.round(carFare * (commPct / 100));
+            const net = Math.max(0, carFare - comm);
+
+            let cashCollected = 0;
+            const fullBookingCarFare = Number(b.carFare || 0);
+            const shareRatio = (assigns.length > 0 && fullBookingCarFare > 0 && carFare < fullBookingCarFare)
+                ? (carFare / fullBookingCarFare)
+                : 1;
+            if (b.driverBalance !== undefined && b.driverBalance !== null && Number(b.driverBalance) > 0) {
+                cashCollected = Math.round(Number(b.driverBalance) * shareRatio);
+            } else if (b.paymentMode === 'cash' && b.paymentStatus !== 'paid') {
+                cashCollected = Math.round(Number(b.customerTotalPrice ?? carFare) * shareRatio);
+            }
+
+            totalEarned += carFare;
+            totalCommission += comm;
+            netEarned += net;
+            totalCashCollected += cashCollected;
+
+            if (!paidPayoutMap.has(b.id)) {
+                unsettledTripPayable += Math.max(0, net - cashCollected);
+            } else {
+                legacyPaidAmount += Number(paidPayoutMap.get(b.id) || net);
+            }
+        }
+
+        const requests = await txOrDb.queryAll(
+            'SELECT * FROM payout_requests WHERE ownerId = ? ORDER BY createdAt DESC',
+            [userId]
+        );
+        const requestedOrPaidTotal = requests
+            .filter(r => r.status === 'Pending' || r.status === 'Paid')
+            .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const pendingRequestsAmount = requests
+            .filter(r => r.status === 'Pending')
+            .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const paidRequestsAmount = requests
+            .filter(r => r.status === 'Paid')
+            .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
+        const pendingPayout = Math.max(0, Math.round(unsettledTripPayable - requestedOrPaidTotal));
+        const totalEarnedFromRowna = Math.round(paidRequestsAmount + legacyPaidAmount);
+
+        return {
+            totalEarned: Math.round(totalEarned),
+            totalCommission: Math.round(totalCommission),
+            netEarned: Math.round(netEarned),
+            totalCashCollected: Math.round(totalCashCollected),
+            pendingPayout,
+            pendingRequestsAmount: Math.round(pendingRequestsAmount),
+            paidRequestsAmount: Math.round(paidRequestsAmount),
+            legacyPaidAmount: Math.round(legacyPaidAmount),
+            totalEarnedFromRowna,
+            currentCommissionPercent: currentCommPct,
+            requests
+        };
+    }
+
+    async getPartnerEarningsSummary(user) {
+        if (!user?.userId) throw new AppError('Authentication required', 401);
+        return await this._computePartnerEarnings(user.userId);
+    }
+
+    async getAdminPayoutOverview() {
+        const owners = await db.queryAll("SELECT id FROM users WHERE role IN ('owner', 'driver') AND deletedAt IS NULL").catch(() => []);
+        let totalPendingPayout = 0;
+        let totalPendingRequests = 0;
+        let totalDisbursedRequests = 0;
+        let totalNetEarned = 0;
+
+        for (const o of owners) {
+            const s = await this._computePartnerEarnings(o.id).catch(() => null);
+            if (!s) continue;
+            totalPendingPayout += Number(s.pendingPayout || 0);
+            totalPendingRequests += Number(s.pendingRequestsAmount || 0);
+            totalDisbursedRequests += Number(s.paidRequestsAmount || 0);
+            totalNetEarned += Number(s.netEarned || 0);
+        }
+
+        // Also include legacy payouts marked Paid that may not tie to a payout_request row
+        const legacyPaidRow = await db.queryOne(
+            "SELECT COALESCE(SUM(netAmount), 0) AS total FROM payouts WHERE status = 'Paid'"
+        ).catch(() => ({ total: 0 }));
+        const totalLegacyPaid = Math.round(Number(legacyPaidRow?.total || 0));
+
+        return {
+            pendingPayout: Math.round(totalPendingPayout),
+            unrequestedPendingPayout: Math.round(totalPendingPayout),
+            pendingRequestsAmount: Math.round(totalPendingRequests),
+            totalEarnedFromRowna: Math.round(totalDisbursedRequests + totalLegacyPaid),
+            paidRequestsAmount: Math.round(totalDisbursedRequests),
+            legacyPaidAmount: totalLegacyPaid,
+            totalPartnerNetEarned: Math.round(totalNetEarned)
+        };
+    }
+
+    async listPayoutRequests(user) {
+        const ownerId = (user?.role === 'owner' || user?.role === 'driver') ? user.userId : null;
+        return await platformRepo.listPayoutRequests(ownerId);
+    }
+
+    async requestPayout({ method, accountNumber }, user) {
+        if (!user?.userId) throw new AppError('Authentication required', 401);
+        const requestedMethod = String(method || '').trim();
+        if (!requestedMethod) throw new AppError('Payment method is required', 400);
+
+        return await lockManager.withLock(`payout_req:${user.userId}`, async () => {
+            const userRow = await db.queryOne(
+                'SELECT id, name, phone, payoutMethodsJson FROM users WHERE id = ? AND deletedAt IS NULL',
+                [user.userId]
+            );
+            if (!userRow) throw new AppError('Account not found', 404);
+
+            let savedMethods = [];
+            try {
+                savedMethods = userRow.payoutMethodsJson ? JSON.parse(userRow.payoutMethodsJson) : [];
+            } catch (_) {
+                savedMethods = [];
+            }
+            if (!Array.isArray(savedMethods)) savedMethods = [];
+
+            const matchedMethod = savedMethods.find(
+                m => String(m.type || '').trim().toLowerCase() === requestedMethod.toLowerCase()
+            );
+            const resolvedAccount = String(matchedMethod?.account || matchedMethod?.accountNumber || accountNumber || '').trim();
+            if (!matchedMethod && !resolvedAccount) {
+                throw new AppError(`Please save your ${requestedMethod} payout details in Profile first before requesting a withdrawal.`, 400);
+            }
+            if (!matchedMethod) {
+                throw new AppError(`Selected payout method '${requestedMethod}' is not saved in your profile.`, 400);
+            }
+
+            const drvRow = await db.queryOne(
+                'SELECT id FROM drivers WHERE userId = ? AND deletedAt IS NULL LIMIT 1',
+                [user.userId]
+            ).catch(() => null);
+
+            const now = new Date().toISOString();
+            const created = await db.transaction(async (tx) => {
+                const summary = await this._computePartnerEarnings(user.userId, tx);
+                if (summary.pendingPayout <= 0) {
+                    throw new AppError('No pending payout balance available to withdraw.', 400);
+                }
+
+                const reqRow = await platformRepo.createPayoutRequest({
+                    id: `preq-${randomUUID().slice(0, 8)}`,
+                    ownerId: user.userId,
+                    driverId: drvRow?.id || null,
+                    requesterName: userRow.name || user.name || 'Partner',
+                    requesterPhone: userRow.phone || null,
+                    amount: summary.pendingPayout,
+                    method: matchedMethod.type || requestedMethod,
+                    accountNumber: resolvedAccount,
+                    accountDetails: matchedMethod.label || null,
+                    status: 'Pending',
+                    createdAt: now
+                }, tx);
+
+                await tx.execute(
+                    `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+                     VALUES (?, 'admin', ?, ?, 'warning', 0, ?)`,
+                    [
+                        `ntf-${randomUUID().slice(0, 8)}`,
+                        'New Payout Withdrawal Request',
+                        `${userRow.name || 'Partner'} requested ৳${summary.pendingPayout.toLocaleString()} via ${matchedMethod.type || requestedMethod} (${resolvedAccount}).`,
+                        now
+                    ]
+                );
+
+                await auditLogger.log({
+                    actorId: user.userId,
+                    actorRole: user.role,
+                    action: 'PAYOUT_REQUESTED',
+                    entityType: 'payout_request',
+                    entityId: reqRow.id,
+                    summary: `Requested payout of ৳${summary.pendingPayout} via ${matchedMethod.type || requestedMethod} (${resolvedAccount})`
+                }, tx);
+
+                return reqRow;
+            });
+
+            eventBus.publish('payout:settled', { requestId: created.id, ownerId: user.userId, status: 'Pending' }, { room: 'admin', broadcastWs: true });
+            const nextSummary = await this._computePartnerEarnings(user.userId);
+            return { request: created, summary: nextSummary };
+        });
+    }
+
+    async markPayoutRequestPaid(requestId, { reference = '' }, adminUser) {
+        const existing = await platformRepo.findPayoutRequestById(requestId);
+        if (!existing) throw new AppError('Payout request not found', 404);
+        if (existing.status === 'Paid') {
+            return existing;
+        }
+
+        const now = new Date().toISOString();
+        const cleanRef = String(reference || `PAY-${requestId.slice(-6).toUpperCase()}`).trim();
+
+        const updated = await db.transaction(async (tx) => {
+            const updateRes = await tx.execute(
+                `UPDATE payout_requests
+                 SET status = 'Paid', reference = ?, paidAt = ?, paidBy = ?
+                 WHERE id = ? AND status = 'Pending'`,
+                [cleanRef, now, adminUser?.userId || 'admin', requestId]
+            );
+            if (!updateRes || Number(updateRes.changes || 0) === 0) {
+                return await tx.queryOne('SELECT * FROM payout_requests WHERE id = ?', [requestId]);
+            }
+            const row = await tx.queryOne('SELECT * FROM payout_requests WHERE id = ?', [requestId]);
+
+            await tx.execute(
+                `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+                 VALUES (?, ?, ?, ?, 'success', 0, ?)`,
+                [
+                    `ntf-${randomUUID().slice(0, 8)}`,
+                    existing.ownerId,
+                    'Payout Request Paid',
+                    `Your payout request of ৳${Number(existing.amount || 0).toLocaleString()} via ${existing.method} (${existing.accountNumber}) has been sent (Ref: ${cleanRef}).`,
+                    now
+                ]
+            );
+
+            await auditLogger.log({
+                actorId: adminUser?.userId || 'admin',
+                actorRole: 'admin',
+                action: 'PAYOUT_REQUEST_PAID',
+                entityType: 'payout_request',
+                entityId: requestId,
+                summary: `Paid ৳${existing.amount} to ${existing.requesterName || existing.ownerId} via ${existing.method} (${existing.accountNumber})`
+            }, tx);
+
+            return row;
+        });
+
+        eventBus.publish('payout:settled', { requestId, ownerId: existing.ownerId, status: 'Paid', request: updated }, { room: `owner_${existing.ownerId}`, broadcastWs: true });
+        eventBus.publish('payout:settled', { requestId, ownerId: existing.ownerId, status: 'Paid', request: updated }, { room: `user_${existing.ownerId}`, broadcastWs: true });
+        eventBus.publish('payout:settled', { requestId, ownerId: existing.ownerId, status: 'Paid', request: updated }, { room: 'admin', broadcastWs: true });
+
+        return updated;
+    }
+
+    async markBookingPaid(bookingId, { method = 'Bank/bKash', reference = '' }, adminUser) {
+        const booking = await db.queryOne('SELECT * FROM bookings WHERE id = ? AND deletedAt IS NULL', [bookingId]);
+        if (!booking) throw new AppError('Booking not found', 404);
+        if (booking.status !== 'Completed') {
+            throw new AppError(`Cannot settle payout for booking with status '${booking.status}'. Only Completed bookings can be settled.`, 400);
+        }
+
+        if (booking.ownerId) {
+            const openReq = await db.queryOne(
+                "SELECT id, amount FROM payout_requests WHERE ownerId = ? AND status = 'Pending' LIMIT 1",
+                [booking.ownerId]
+            );
+            if (openReq) {
+                throw new AppError(`Partner already has an open Pending Payout Request (#${openReq.id.slice(-6)} for ৳${openReq.amount}). Settle via Payout Requests to prevent double payout.`, 409);
+            }
+            const partnerSummary = await this._computePartnerEarnings(booking.ownerId).catch(() => null);
+            const existingLegacy = await db.queryOne("SELECT id FROM payouts WHERE bookingId = ? AND status = 'Paid'", [bookingId]).catch(() => null);
+            if (!existingLegacy && partnerSummary && partnerSummary.paidRequestsAmount > 0 && partnerSummary.pendingPayout <= 0) {
+                throw new AppError('Partner payout balance for completed trips has already been settled via Payout Requests.', 409);
+            }
+        }
+
+        let carFare = (booking.carFare !== undefined && booking.carFare !== null)
             ? Number(booking.carFare)
             : (parseInt(String(booking.price || '0').replace(/[^0-9]/g, ''), 10) || 0);
+        if (booking.ownerId) {
+            const ownerAssigns = await db.queryAll(
+                'SELECT rowCarFare FROM booking_assignments WHERE bookingId = ? AND ownerId = ?',
+                [bookingId, booking.ownerId]
+            );
+            const allAssignCount = await db.queryOne(
+                'SELECT COUNT(*) AS c FROM booking_assignments WHERE bookingId = ?',
+                [bookingId]
+            );
+            if (ownerAssigns.length > 0 && Number(allAssignCount?.c || 0) > ownerAssigns.length) {
+                const scopedFare = ownerAssigns.reduce((s, a) => s + (Number(a.rowCarFare) || 0), 0);
+                if (scopedFare > 0) carFare = scopedFare;
+            }
+        }
         const finSettings = (await this.getSettings()).financials || {};
-        const commPct = finSettings.platformCommissionPercent !== undefined ? Number(finSettings.platformCommissionPercent) : 10;
+        const commPct = (booking.commissionPercent !== undefined && booking.commissionPercent !== null)
+            ? Number(booking.commissionPercent)
+            : (finSettings.platformCommissionPercent !== undefined ? Number(finSettings.platformCommissionPercent) : 10);
         const commission = Math.round(carFare * (commPct / 100));
-        const netAmount = Math.max(0, carFare - commission);
+        const grossNet = Math.max(0, carFare - commission);
+        const driverCashCollected = Number(booking.driverBalance || 0);
+        const netAmount = driverCashCollected > 0 ? Math.max(0, grossNet - driverCashCollected) : grossNet;
         const now = new Date().toISOString();
         const cleanMethod = String(method || 'Bank/bKash').trim();
         const cleanRef = String(reference || `TXN-${bookingId.slice(0, 8).toUpperCase()}`).trim();
@@ -553,6 +925,7 @@ class PlatformService {
                 backupDir: backupManager.getBackupDir(),
                 retentionCount: env.BACKUP_RETENTION_COUNT,
                 intervalMinutes: env.BACKUP_INTERVAL_MINUTES,
+                destinations: backupManager.getBackupDestinationsStatus(),
                 lastBackup,
                 lastRestoreDrill: lastDrill,
                 recentRuns: backups
@@ -575,6 +948,68 @@ class PlatformService {
         } catch (err) {
             throw new AppError(err.message, 400);
         }
+    }
+
+    async buildEmergencyDataExport(adminUser) {
+        const adminRow = await this._assertSuperAdminActive(adminUser);
+        const exportTables = [
+            'users',
+            'organizations',
+            'bookings',
+            'inventory',
+            'vehicle_categories',
+            'drivers',
+            'booking_assignments',
+            'payments',
+            'payouts',
+            'payout_requests',
+            'reviews',
+            'vouchers',
+            'voucher_redemptions',
+            'pricing_config',
+            'platform_settings',
+            'notifications',
+            'staff_members',
+            'audit_logs',
+            'backup_runs'
+        ];
+        const data = {};
+        const tableCounts = {};
+        for (const tbl of exportTables) {
+            try {
+                const rows = await db.queryAll(`SELECT * FROM ${tbl}`);
+                if (tbl === 'users') {
+                    data[tbl] = (rows || []).map(({ password, ...safeUser }) => safeUser);
+                } else {
+                    data[tbl] = rows || [];
+                }
+                tableCounts[tbl] = data[tbl].length;
+            } catch (_) {
+                data[tbl] = [];
+                tableCounts[tbl] = 0;
+            }
+        }
+        const sha256 = createHash('sha256').update(JSON.stringify(data), 'utf8').digest('hex');
+        const exportedAt = new Date().toISOString();
+
+        await auditLogger.log({
+            actorId: adminRow.id,
+            actorRole: 'admin',
+            action: 'EMERGENCY_DATA_EXPORTED',
+            entityType: 'database',
+            entityId: 'full_export',
+            summary: `Super Admin downloaded emergency full-data export (${Object.values(tableCounts).reduce((a, b) => a + b, 0)} rows, sha256:${sha256.slice(0, 12)})`,
+            metadata: { tableCounts, sha256 }
+        }).catch(() => {});
+
+        return {
+            exportedAt,
+            exportedBy: adminRow.username || adminRow.id,
+            engine: db.getEngineName(),
+            tableCounts,
+            sha256,
+            data
+        };
     }
 
     async _assertSuperAdminActive(adminUser) {
@@ -633,7 +1068,7 @@ class PlatformService {
                     entityType: 'database',
                     entityId: 'security_lock',
                     summary: 'Factory reset security locked for 15 minutes after 3 consecutive wrong passwords'
-                }).catch(() => {});
+                }).catch(() => { });
                 throw new AppError('Security lock triggered: 3 failed password attempts. Locked for 15 minutes.', 429);
             }
             throw new AppError(`Admin password is incorrect (${attempts}/3 attempts before 15-min lock).`, 403);
@@ -646,7 +1081,7 @@ class PlatformService {
             await this._assertSuperAdminActive(adminUser);
             const out = await backupManager.restoreFromBackup(backupId, adminUser?.userId || 'admin');
             await cache.delPattern('*');
-            eventBus.publish('system:reloaded', { action: 'restore', backupId }, { broadcastWs: true });
+            eventBus.publish('system:reloaded', { action: 'restore', backupId }, { room: 'admin', broadcastWs: true });
             return out;
         } catch (err) {
             if (err instanceof AppError) throw err;
@@ -659,7 +1094,7 @@ class PlatformService {
             await this._assertSuperAdminActive(adminUser);
             const out = await backupManager.restoreFromUpload({ fileName, fileBase64 }, adminUser?.userId || 'admin');
             await cache.delPattern('*');
-            eventBus.publish('system:reloaded', { action: 'restore_upload', backupId: out?.backupId || null }, { broadcastWs: true });
+            eventBus.publish('system:reloaded', { action: 'restore_upload', backupId: out?.backupId || null }, { room: 'admin', broadcastWs: true });
             return out;
         } catch (err) {
             if (err instanceof AppError) throw err;
@@ -681,6 +1116,7 @@ class PlatformService {
             'otp_codes',
             'email_logs',
             'payouts',
+            'payout_requests',
             'partner_subscriptions',
             'bookings',
             'drivers',
@@ -741,12 +1177,12 @@ class PlatformService {
                         fs.unlinkSync(path.join(postersDir, f));
                     }
                 }
-            } catch (_) {}
+            } catch (_) { }
             eventBus.publish('posters:updated', { posters: [] }, { broadcastWs: true });
         }
 
         await cache.delPattern('*');
-        eventBus.publish('system:reloaded', { action: isFactoryReset ? 'factory_reset' : 'wipe', backupId: preWipeBackup.id }, { broadcastWs: true });
+        eventBus.publish('system:reloaded', { action: isFactoryReset ? 'factory_reset' : 'wipe', backupId: preWipeBackup.id }, { room: 'admin', broadcastWs: true });
         return deletedCounts;
     }
 
@@ -809,8 +1245,8 @@ class PlatformService {
         let emailSentToMasked = null;
 
         if (emailService.isConfigured() && adminRow.email) {
-            const rawOtp = String(Math.floor(100000 + Math.random() * 900000));
-            emailOtpHash = createHash('sha256').update(rawOtp).digest('hex');
+            const rawOtp = String(randomInt(100000, 1000000));
+            emailOtpHash = createHmac('sha256', env.JWT_SECRET).update(`${challengeId}:${rawOtp}`).digest('hex');
             emailOtpRequired = true;
             emailSentToMasked = maskEmail(adminRow.email);
             await emailService.sendMail({
@@ -840,6 +1276,7 @@ class PlatformService {
             challengeCode,
             emailOtpRequired,
             emailOtpHash,
+            attempts: 0,
             minExecuteAfter: now + cooldownMs,
             expiresAt: now + 10 * 60 * 1000,
             used: false
@@ -853,7 +1290,7 @@ class PlatformService {
             entityType: 'database',
             entityId: challengeId,
             summary: `Issued 5-Gate Factory Reset challenge (${scope}) for ${adminRow.username}`
-        }).catch(() => {});
+        }).catch(() => { });
 
         return {
             challengeId,
@@ -886,12 +1323,20 @@ class PlatformService {
             const remainSec = Math.max(1, Math.ceil((challenge.minExecuteAfter - now) / 1000));
             throw new AppError(`Security cooldown active: please wait ${remainSec} more second(s) before confirming destructive reset.`, 400);
         }
+        if (challenge.attempts >= 5) {
+            factoryResetChallenges.delete(challengeId);
+            throw new AppError('Security challenge locked due to too many failed verification attempts.', 429);
+        }
         if (String(challengeCode || '').trim().toUpperCase() !== challenge.challengeCode) {
+            challenge.attempts = (challenge.attempts || 0) + 1;
             throw new AppError('Gate 3 failed: Dynamic security challenge code does not match.', 403);
         }
         if (challenge.emailOtpRequired) {
-            const otpHash = createHash('sha256').update(String(emailOtp || '').trim()).digest('hex');
-            if (!emailOtp || otpHash !== challenge.emailOtpHash) {
+            const otpHash = createHmac('sha256', env.JWT_SECRET).update(`${challengeId}:${String(emailOtp || '').trim()}`).digest('hex');
+            const expectedBuf = Buffer.from(String(challenge.emailOtpHash || ''), 'utf8');
+            const actualBuf = Buffer.from(otpHash, 'utf8');
+            if (!emailOtp || expectedBuf.length !== actualBuf.length || !timingSafeEqual(expectedBuf, actualBuf)) {
+                challenge.attempts = (challenge.attempts || 0) + 1;
                 throw new AppError('Gate 4 failed: Invalid Email OTP verification code.', 403);
             }
         }
@@ -999,7 +1444,7 @@ class PlatformService {
                             }
                         }
                     }
-                } catch (_) {}
+                } catch (_) { }
             }
         }
 
@@ -1067,6 +1512,7 @@ class PlatformService {
             if (!buf.length || buf.length > 10 * 1024 * 1024) {
                 throw new AppError('Image size must be between 1 byte and 10 MB.', 400);
             }
+            assertValidImageMagicBytes(buf, ext);
             const fileName = `${key}-${Date.now()}.${ext}`;
             fs.writeFileSync(path.join(mediaDir, fileName), buf);
             publicUrl = `/assets/site-media/${fileName}`;
@@ -1086,13 +1532,14 @@ class PlatformService {
         if (!buf.length || buf.length > 8 * 1024 * 1024) {
             throw new AppError('Poster image size must be between 1 byte and 8 MB.', 400);
         }
+        assertValidImageMagicBytes(buf, ext);
         const postersDir = path.resolve(__dirname, '../../../assets/posters');
         if (!fs.existsSync(postersDir)) {
             fs.mkdirSync(postersDir, { recursive: true });
         }
         for (const f of fs.readdirSync(postersDir)) {
             if (f.startsWith(`${posterId}-`)) {
-                try { fs.unlinkSync(path.join(postersDir, f)); } catch (_) {}
+                try { fs.unlinkSync(path.join(postersDir, f)); } catch (_) { }
             }
         }
         const fileName = `${posterId}-${Date.now()}.${ext}`;
@@ -1109,7 +1556,7 @@ class PlatformService {
                     fs.unlinkSync(path.join(postersDir, f));
                 }
             }
-        } catch (_) {}
+        } catch (_) { }
     }
 
     async listCustomerPosters({ includeInactive = false, includeTrashed = false } = {}) {

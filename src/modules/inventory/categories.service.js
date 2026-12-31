@@ -8,8 +8,10 @@ const pricingService = require('../pricing/pricing.service');
 const pricingRepo = require('../pricing/pricing.repository');
 const cryptoVault = require('../../utils/cryptoVault');
 const auditLogger = require('../../infrastructure/auditLogger');
+const eventBus = require('../../infrastructure/eventBus');
 const { normalizePhoneTail, buildPhoneVariants } = require('../../utils/phoneUtils');
 const { AppError } = require('../../middlewares/errorHandler');
+const { assertValidImageMagicBytes } = require('../../utils/imageSecurity');
 
 const DEFAULT_CATEGORY_IMAGES = {
     sedan_economy: 'assets/real/toyota-axio.jpg',
@@ -70,6 +72,7 @@ function saveCategoryImageDataUrl(catId, dataUrl) {
     const ext = m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase();
     const buf = Buffer.from(m[2], 'base64');
     if (buf.length > 6 * 1024 * 1024) throw new AppError('Category image must be smaller than 6 MB.', 400);
+    assertValidImageMagicBytes(buf, ext);
     const dir = path.resolve(__dirname, '../../../assets/site-media');
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     const filename = `cat-${catId}-${Date.now()}.${ext}`;
@@ -283,12 +286,21 @@ class CategoriesService {
                 if (idx >= 0) list[idx] = entry;
                 else list.push(entry);
             } else {
+                const rawTagList = Array.isArray(catRow.serviceTags)
+                    ? catRow.serviceTags
+                    : (typeof catRow.serviceTags === 'string' && catRow.serviceTags.trim()
+                        ? (() => { try { const p = JSON.parse(catRow.serviceTags); return Array.isArray(p) ? p : []; } catch (_) { return catRow.serviceTags.split(',').map(s => s.trim()).filter(Boolean); } })()
+                        : []);
+                const tagSet = new Set(rawTagList.map(t => String(t).toLowerCase()));
+                const hasExplicitTags = tagSet.size > 0;
+                const svcActive = (svcKey) => Boolean(catRow.isActive) && (!hasExplicitTags || tagSet.has(svcKey));
+
                 nextCfg.hourly = nextCfg.hourly || { includedDistance: 40, categories: [] };
                 const hList = nextCfg.hourly.categories || [];
                 const hIdx = hList.findIndex(c => c.id === catRow.id);
                 const base = Number(catRow.baseRate || 2000);
                 const hEntry = hIdx >= 0
-                    ? { ...hList[hIdx], name: catRow.name, seats: Number(catRow.seats || 4), rate4h: base, active: Boolean(catRow.isActive) }
+                    ? { ...hList[hIdx], name: catRow.name, seats: Number(catRow.seats || 4), rate4h: base, active: svcActive('hourly') }
                     : {
                         id: catRow.id,
                         name: catRow.name,
@@ -297,7 +309,7 @@ class CategoriesService {
                         rate10h: Math.round(base * 1.75),
                         extraHour: Math.round(base * 0.15),
                         extraKm: 18,
-                        active: Boolean(catRow.isActive)
+                        active: svcActive('hourly')
                     };
                 if (hIdx >= 0) hList[hIdx] = hEntry;
                 else hList.push(hEntry);
@@ -306,14 +318,67 @@ class CategoriesService {
                 const iList = nextCfg.intercity.tiers || [];
                 const iIdx = iList.findIndex(t => t.id === catRow.id);
                 const iEntry = iIdx >= 0
-                    ? { ...iList[iIdx], name: catRow.name, seats: Number(catRow.seats || 4), perKm: Number(catRow.perKmRate || 40), active: Boolean(catRow.isActive) }
-                    : { id: catRow.id, name: catRow.name, seats: Number(catRow.seats || 4), baseFare: Math.max(base, 3000), perKm: Number(catRow.perKmRate || 40), active: Boolean(catRow.isActive) };
+                    ? { ...iList[iIdx], name: catRow.name, seats: Number(catRow.seats || 4), perKm: Number(catRow.perKmRate || 40), active: svcActive('intercity') }
+                    : { id: catRow.id, name: catRow.name, seats: Number(catRow.seats || 4), baseFare: Math.max(base, 3000), perKm: Number(catRow.perKmRate || 40), active: svcActive('intercity') };
                 if (iIdx >= 0) iList[iIdx] = iEntry;
                 else iList.push(iEntry);
+
+                // Sync to Corporate, Airport, Tour & Event/Wedding respecting per-service serviceTags
+                nextCfg.corporate = nextCfg.corporate || { rates: {}, categoryActive: {} };
+                nextCfg.corporate.categoryActive = nextCfg.corporate.categoryActive || {};
+                nextCfg.corporate.categoryActive[catRow.id] = svcActive('corporate');
+                if (!nextCfg.corporate.rates[catRow.id]) {
+                    nextCfg.corporate.rates[catRow.id] = [base, Math.round(base * 0.87), Math.round(base * 0.8), Math.round(base * 0.72)];
+                }
+
+                nextCfg.airport = nextCfg.airport || { zones: [], categoryActive: {} };
+                nextCfg.airport.categoryActive = nextCfg.airport.categoryActive || {};
+                nextCfg.airport.categoryActive[catRow.id] = svcActive('airport');
+                (nextCfg.airport.zones || []).forEach(z => {
+                    z.rates = z.rates || {};
+                    if (z.rates[catRow.id] === undefined) {
+                        z.rates[catRow.id] = Number(z.rates.sedan_standard || base || 1500);
+                    }
+                });
+
+                nextCfg.tour = nextCfg.tour || { routes: [], categoryActive: {} };
+                nextCfg.tour.categoryActive = nextCfg.tour.categoryActive || {};
+                nextCfg.tour.categoryActive[catRow.id] = svcActive('tour');
+                (nextCfg.tour.routes || []).forEach(r => {
+                    r.rates = r.rates || {};
+                    if (r.rates[catRow.id] === undefined) {
+                        r.rates[catRow.id] = Math.max(Number(r.rates.sedan_standard || 14000), base * Math.max(1, Number(r.days || 1)));
+                    }
+                });
+
+                if (nextCfg.eventWedding) {
+                    const ewActive = svcActive('event_wedding');
+                    ['groomInsideDhaka', 'guestInsideDhaka'].forEach(tbl => {
+                        if (nextCfg.eventWedding[tbl]?.tiers) {
+                            const list = nextCfg.eventWedding[tbl].tiers;
+                            const idx = list.findIndex(t => t.id === catRow.id);
+                            const row = idx >= 0
+                                ? { ...list[idx], name: catRow.name, seats: Number(catRow.seats || 4), active: ewActive }
+                                : { id: catRow.id, name: catRow.name, seats: Number(catRow.seats || 4), baseFare: Math.max(base, 4000), perKm: Number(catRow.perKmRate || 40), active: ewActive };
+                            if (idx >= 0) list[idx] = row;
+                            else list.push(row);
+                        }
+                    });
+                    if (nextCfg.eventWedding.eventInsideDhakaHourly?.categories) {
+                        const list = nextCfg.eventWedding.eventInsideDhakaHourly.categories;
+                        const idx = list.findIndex(c => c.id === catRow.id);
+                        const row = idx >= 0
+                            ? { ...list[idx], name: catRow.name, seats: Number(catRow.seats || 4), active: ewActive }
+                            : { id: catRow.id, name: catRow.name, seats: Number(catRow.seats || 4), rate4h: base, rate10h: Math.round(base * 1.75), extraHour: 400, extraKm: 18, active: ewActive };
+                        if (idx >= 0) list[idx] = row;
+                        else list.push(row);
+                    }
+                }
             }
 
             await pricingRepo.saveConfig(nextCfg);
             await cache.del('pricing:master_config');
+            eventBus.publish('pricing:updated', { categoryId: catRow.id, active: Boolean(catRow.isActive) }, { broadcastWs: true });
         } catch (_) {}
     }
 
@@ -367,6 +432,7 @@ class CategoriesService {
             await this._syncCategoryToPricing(created);
         }
         await cache.delPattern('inventory:*');
+        eventBus.publish('inventory:updated', { action: 'category_created', categoryId: id }, { broadcastWs: true });
         await auditLogger.log({
             actorId: adminUser?.userId || 'admin',
             actorRole: 'admin',
@@ -419,6 +485,7 @@ class CategoriesService {
             await this._syncCategoryToPricing(updated);
         }
         await cache.delPattern('inventory:*');
+        eventBus.publish('inventory:updated', { action: 'category_updated', categoryId: id }, { broadcastWs: true });
         await auditLogger.log({
             actorId: adminUser?.userId || 'admin',
             actorRole: 'admin',
@@ -431,14 +498,17 @@ class CategoriesService {
     }
 
     async deleteCategory(id, adminUser) {
-        const existing = await db.queryOne('SELECT id, name FROM vehicle_categories WHERE id = ? AND deletedAt IS NULL', [id]);
+        const existing = await db.queryOne('SELECT id, name, domain FROM vehicle_categories WHERE id = ? AND deletedAt IS NULL', [id]);
         if (!existing) throw new AppError('Vehicle category profile not found', 404);
         const now = new Date().toISOString();
         await db.execute(
             'UPDATE vehicle_categories SET deletedAt = ?, deletedBy = ?, isActive = 0 WHERE id = ?',
             [now, adminUser?.userId || 'admin', id]
         );
+        await this._syncCategoryToPricing({ id, isActive: false, domain: existing.domain || 'car' }).catch(() => {});
         await cache.delPattern('inventory:*');
+        await cache.delPattern('car:*');
+        eventBus.publish('inventory:updated', { action: 'category_deleted', categoryId: id }, { broadcastWs: true });
         return { deletedCategoryId: id };
     }
 
@@ -787,8 +857,8 @@ class CategoriesService {
         if (resolvedUserId && kycCompleted) {
             try {
                 await db.execute(
-                    `INSERT INTO notifications (id, targetRole, targetUserId, title, message, type, createdAt)
-                     VALUES (?, 'driver', ?, ?, ?, 'success', ?)`,
+                    `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+                     VALUES (?, ?, ?, ?, 'success', 0, ?)`,
                     [
                         `notif-${randomUUID().slice(0, 8)}`,
                         resolvedUserId,
@@ -797,7 +867,9 @@ class CategoriesService {
                         new Date().toISOString()
                     ]
                 );
-            } catch (_) { /* ignore non-critical notif error */ }
+            } catch (e) {
+                console.warn('[Categories] Flash verify notification failed:', e?.message);
+            }
         }
 
         await cache.delPattern('*');

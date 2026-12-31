@@ -9,6 +9,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "seed": "node seed.js",
+    "security:audit": "node scripts/security-audit-gate.js",
+    "security:gen-keys": "node scripts/generate-prod-secrets.js",
+    "perf:check": "node scripts/load-benchmark.js",
     "test": "cross-env NODE_ENV=test JWT_SECRET=super_secret_local_dev_key_123 node seed.js && cross-env NODE_ENV=test JWT_SECRET=super_secret_local_dev_key_123 jest --detectOpenHandles --forceExit",
     "postinstall": "prisma skills sync || exit 0"
   },

@@ -29,7 +29,7 @@ describe('Customer Journey, Drop-Off ("Where They Fall") & CRM Outreach Analytic
                 name: 'No Order Rahim',
                 username: `noorder_${Date.now()}`,
                 email: `noorder_${Date.now()}@example.com`,
-                phone: '01799887766',
+                phone: `0178${String(Date.now()).slice(-7)}`,
                 password: 'password123',
                 role: 'customer'
             });

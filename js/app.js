@@ -474,10 +474,34 @@ function initMaskReveals() {
         }
       }
 
-      if (s.identity && s.identity.supportEmail) {
+      if (s.homepage) {
+        if (s.homepage.headline) {
+          const h1 = document.querySelector('.hero-title, [data-cms="headline"]');
+          if (h1 && !h1.children.length) h1.textContent = String(s.homepage.headline);
+        }
+        if (s.homepage.subtext) {
+          const sub = document.querySelector('.hero-sub, .hero-subtitle, [data-cms="subtext"]');
+          if (sub && !sub.children.length) sub.textContent = String(s.homepage.subtext);
+        }
+        if (s.homepage.bannerImage && /^(https?:\/\/|\/|assets\/|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(String(s.homepage.bannerImage).trim())) {
+          const bImg = document.querySelector('[data-cms="bannerImage"]');
+          if (bImg && bImg.tagName === 'IMG') bImg.src = String(s.homepage.bannerImage).trim();
+        }
+      }
+
+      if (s.identity && s.identity.supportEmail && /^[^\s@<>'"]+@[^\s@<>'"]+\.[^\s@<>'"]+$/.test(String(s.identity.supportEmail).trim())) {
+        const safeEmail = String(s.identity.supportEmail).trim();
         document.querySelectorAll('a[href^="mailto:"]').forEach(a => {
-          a.setAttribute('href', `mailto:${s.identity.supportEmail}`);
+          a.setAttribute('href', `mailto:${safeEmail}`);
         });
+      }
+      if (s.identity && s.identity.whatsappNumber) {
+        const waDigits = String(s.identity.whatsappNumber).replace(/\D/g, '');
+        if (waDigits.length >= 8) {
+          document.querySelectorAll('a[href*="wa.me"], a[href*="whatsapp.com"]').forEach(a => {
+            a.setAttribute('href', `https://wa.me/${waDigits}`);
+          });
+        }
       }
     } catch (_) { }
   }

@@ -3,6 +3,7 @@ const inventoryRepo = require('./inventory.repository');
 const categoriesService = require('./categories.service');
 const { AppError } = require('../../middlewares/errorHandler');
 const cache = require('../../infrastructure/cache');
+const eventBus = require('../../infrastructure/eventBus');
 
 const INVENTORY_SENSITIVE_FIELDS = [
     'ownerNidNumber',
@@ -90,6 +91,8 @@ class InventoryService {
             delete safeData.approvalStatus;
             delete safeData.organizationId;
             delete safeData.adminCategoryOverride;
+            delete safeData.kycCompleted;
+            delete safeData.isFlashProfile;
         }
 
         // Force Admin approval gate in production for owner-submitted vehicles
@@ -121,6 +124,7 @@ class InventoryService {
         });
 
         await cache.delPattern('inventory:*');
+        eventBus.publish('inventory:updated', { vehicleId: id, action: 'created' }, { broadcastWs: true });
         return redactInventoryForRole(created, user);
     }
 
@@ -138,6 +142,8 @@ class InventoryService {
             delete safeUpdates.adminCategoryOverride;
             delete safeUpdates.ownerId;
             delete safeUpdates.organizationId;
+            delete safeUpdates.kycCompleted;
+            delete safeUpdates.isFlashProfile;
         }
 
         const updated = await inventoryRepo.update(id, safeUpdates);
@@ -145,6 +151,7 @@ class InventoryService {
         await cache.del(`car:${id}`);
         await cache.delPattern('inventory:*');
         await cache.delPattern('categories:*');
+        eventBus.publish('inventory:updated', { vehicleId: id, action: 'updated' }, { broadcastWs: true });
         return redactInventoryForRole(updated, user);
     }
 
@@ -175,6 +182,7 @@ class InventoryService {
         await cache.del(`car:${id}`);
         await cache.delPattern('inventory:*');
         await cache.delPattern('categories:*');
+        eventBus.publish('inventory:updated', { vehicleId: id, action: 'deleted' }, { broadcastWs: true });
         return { success: true };
     }
 

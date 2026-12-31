@@ -17,7 +17,7 @@
   <script src="js/subnav.js?v=4" defer></script>
   <script src="js/site-media.js" defer></script>
   <link rel="icon" type="image/png" href="/assets/rownaa-logo.XXdoLoq1.png" />
-  <link rel="stylesheet" crossorigin href="/assets/mobile-app.CuDMtuzf.css">
+  <link rel="stylesheet" crossorigin href="/assets/mobile-app.CDWZ1y6c.css">
   <link rel="stylesheet" crossorigin href="/assets/uber-theme.DKtrsHYR.css">
 </head>
 <body class="uber-theme">
@@ -466,6 +466,7 @@
         c.isActive !== false && c.isActive !== 0 &&
         (!c.approvalStatus || c.approvalStatus === 'approved')
       );
+      window._fcAllCars = cars;
       liveCategories = Array.isArray(cats) ? cats.filter(c => c.isActive !== false && c.showInPublic !== false) : [];
     } catch (err) {
       console.warn('[FindCars] Inventory fetch error:', err);
@@ -600,11 +601,19 @@
       if (car.year || car.modelYear) featItems.unshift(`Model ${car.year || car.modelYear}`);
       const featuresDisplay = escFcHtml(featItems.length > 0 ? featItems.slice(0, 4).join(' · ') : (car.hasAc ? 'AC · Chauffeur included' : 'Chauffeur included'));
 
+      const carPhotos = [photo.src, ...(Array.isArray(car.photos) ? car.photos : [])]
+        .map(u => String(u || '').trim())
+        .filter((u, i, arr) => u && arr.indexOf(u) === i);
+      const photoBadgeHtml = carPhotos.length > 1
+        ? `<div class="cc-badge" style="left:auto;right:12px;background:rgba(17,19,21,0.82);color:#fff;">${carPhotos.length} Photos</div>`
+        : '';
+
       html += `
       <div class="car-card">
-        <div class="cc-img">
+        <div class="cc-img" style="cursor:pointer;" data-car-id="${escFcHtml(car.id || '')}" data-car-name="${safeName}" onclick="openFcCarGallery(this.dataset.carId, this.dataset.carName)" title="View all car photos">
           <img src="${photo.src}" alt="${safeName}" loading="lazy" onerror="this.onerror=null;this.src='${photo.fallback}'" />
           <div class="cc-badge">${safeCat}</div>
+          ${photoBadgeHtml}
         </div>
         <div class="cc-body">
           <h3 class="cc-title">${safeName}</h3>
@@ -771,9 +780,85 @@
     if (e.key === 'Escape') {
       window.toggleMobileFilters(false);
       closeModal();
+      closeFcCarGallery();
     }
   });
+
+  window._fcGalleryPhotos = [];
+  window._fcGalleryIdx = 0;
+  window._fcGalleryCarName = '';
+  let _fcTouchStartX = 0;
+
+  window.openFcCarGallery = function(carId, carName) {
+    const cars = window._cachedCars || window._fcAllCars || [];
+    const car = cars.find(c => (carId && c.id === carId) || (carName && c.name === carName)) || { name: carName };
+    const photoObj = resolveModelPhoto(car.name || carName, car.category, car.image);
+    const list = [photoObj.src, ...(Array.isArray(car.photos) ? car.photos : [])]
+      .map(u => String(u || '').trim())
+      .filter((u, i, arr) => u && arr.indexOf(u) === i);
+    if (list.length === 0) list.push(photoObj.fallback);
+    window._fcGalleryPhotos = list;
+    window._fcGalleryIdx = 0;
+    window._fcGalleryCarName = car.name || carName || 'Vehicle';
+    const modal = document.getElementById('fc-car-gallery-modal');
+    if (!modal) return;
+    document.getElementById('fc-gal-title').textContent = window._fcGalleryCarName;
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    renderFcCarGallerySlide();
+  };
+
+  window.closeFcCarGallery = function() {
+    const modal = document.getElementById('fc-car-gallery-modal');
+    if (modal) modal.style.display = 'none';
+    document.body.style.overflow = '';
+  };
+
+  window.shiftFcCarGallery = function(delta) {
+    const len = (window._fcGalleryPhotos || []).length;
+    if (len <= 1) return;
+    window._fcGalleryIdx = (window._fcGalleryIdx + delta + len) % len;
+    renderFcCarGallerySlide();
+  };
+
+  function renderFcCarGallerySlide() {
+    const list = window._fcGalleryPhotos || [];
+    const idx = window._fcGalleryIdx || 0;
+    const imgEl = document.getElementById('fc-gal-main-img');
+    const countEl = document.getElementById('fc-gal-counter');
+    const thumbsEl = document.getElementById('fc-gal-thumbs');
+    if (imgEl && list[idx]) imgEl.src = list[idx];
+    if (countEl) countEl.textContent = `${idx + 1} / ${list.length}`;
+    if (thumbsEl) {
+      thumbsEl.innerHTML = list.map((src, i) => `
+        <button type="button" onclick="window._fcGalleryIdx=${i};renderFcCarGallerySlide();" style="padding:0;border:2px solid ${i === idx ? '#0a6847' : 'rgba(255,255,255,0.2)'};border-radius:8px;overflow:hidden;width:62px;height:44px;cursor:pointer;background:#111;">
+          <img src="${escFcHtml(src)}" alt="Photo ${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;" />
+        </button>
+      `).join('');
+    }
+  }
 </script>
+
+<div id="fc-car-gallery-modal" onclick="if(event.target===this) closeFcCarGallery()" style="display:none;position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,0.88);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#14161a;color:#fff;border:1px solid rgba(255,255,255,0.14);border-radius:16px;max-width:680px;width:100%;padding:18px;position:relative;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div>
+        <strong id="fc-gal-title" style="font-size:1.08rem;">Vehicle Photos</strong>
+        <span id="fc-gal-counter" style="margin-left:10px;font-size:0.8rem;color:#94a3b8;">1 / 1</span>
+      </div>
+      <button type="button" onclick="closeFcCarGallery()" aria-label="Close photo gallery" style="background:rgba(255,255,255,0.1);color:#fff;border:none;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:1rem;">✕</button>
+    </div>
+    <div ontouchstart="_fcTouchStartX=event.touches[0].clientX" ontouchend="const dx=event.changedTouches[0].clientX-_fcTouchStartX;if(Math.abs(dx)>40)shiftFcCarGallery(dx<0?1:-1);" style="position:relative;border-radius:12px;overflow:hidden;background:#0a0b0e;height:340px;display:flex;align-items:center;justify-content:center;">
+      <img id="fc-gal-main-img" src="" alt="Vehicle gallery preview" style="width:100%;height:100%;object-fit:contain;" />
+      <button type="button" onclick="shiftFcCarGallery(-1)" aria-label="Previous photo" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,0.65);color:#fff;border:1px solid rgba(255,255,255,0.25);cursor:pointer;font-size:1.1rem;">‹</button>
+      <button type="button" onclick="shiftFcCarGallery(1)" aria-label="Next photo" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,0.65);color:#fff;border:1px solid rgba(255,255,255,0.25);cursor:pointer;font-size:1.1rem;">›</button>
+    </div>
+    <div id="fc-gal-thumbs" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+      <button type="button" onclick="const n=window._fcGalleryCarName;closeFcCarGallery();openModal(n);" style="background:#0a6847;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:700;cursor:pointer;">Select This Vehicle</button>
+    </div>
+  </div>
+</div>
 
 
   <footer class="site-footer">

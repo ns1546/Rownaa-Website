@@ -49,21 +49,39 @@ class BusinessManager {
     }
 
     async updateStatus(id, newStatus) {
+        const item = this.cache.find(b => b.id === id);
         if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
-            const item = this.cache.find(b => b.id === id);
             if (item) item.status = newStatus;
             return true;
         }
         try {
-            const res = await fetch(`/api/users/${encodeURIComponent(id)}/status`, {
-                method: 'PUT',
+            let url = `/api/users/${encodeURIComponent(id)}/status`;
+            let method = 'PUT';
+            let payload = { status: newStatus };
+
+            const isOrg = item?.entitySource === 'organization' || String(id).startsWith('org-');
+            const isVeh = item?.entitySource === 'vehicle' || String(id).startsWith('reg-veh-');
+
+            if (isOrg) {
+                const orgId = item?.organizationId || id;
+                url = `/api/fleet-registry/organizations/${encodeURIComponent(orgId)}/approve`;
+                method = 'PATCH';
+                payload = { approvalStatus: newStatus };
+            } else if (isVeh) {
+                const vehId = item?.vehicleId || String(id).replace(/^reg-veh-/, '');
+                url = `/api/fleet-registry/vehicles/${encodeURIComponent(vehId)}/approve`;
+                method = 'PATCH';
+                payload = { approvalStatus: newStatus };
+            }
+
+            const res = await fetch(url, {
+                method,
                 headers: getBizAuthHeaders(true),
                 credentials: 'include',
-                body: JSON.stringify({ status: newStatus })
+                body: JSON.stringify(payload)
             });
             const data = await res.json();
             if (res.ok && data.success) {
-                const item = this.cache.find(b => b.id === id);
                 if (item) item.status = newStatus;
                 return true;
             }

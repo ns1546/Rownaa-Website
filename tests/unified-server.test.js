@@ -147,11 +147,14 @@ describe('Unified Enterprise Backend Core Test Suite', () => {
         });
 
         it('POST /api/bookings should prevent double-booking for the exact vehicle and time', async () => {
+            const invRes = await request(app).get('/api/inventory');
+            const axio = (invRes.body.data || []).find(v => v.name === 'Toyota Axio');
             const res = await request(app)
                 .post('/api/bookings')
                 .set('Cookie', customerCookie)
                 .send({
                     vehicle: 'Toyota Axio',
+                    vehicleId: axio ? axio.id : undefined,
                     service: 'Airport Transfer',
                     dateTime: uniqueTime
                 });

@@ -17,30 +17,71 @@
     try {
       const tok = localStorage.getItem('rownaa_token') || localStorage.getItem('rownaa_session_token');
       if (tok && !tok.startsWith('demo-token-')) h['Authorization'] = `Bearer ${tok}`;
-    } catch (_) {}
+    } catch (_) { }
     return h;
   }
 
-  function filterByDashTimeframe(list) {
+  function getBookingCalendarDate(b, preferCompleted = false) {
+    const pad2 = n => String(n).padStart(2, '0');
+    const parseToDateStr = (rawVal) => {
+      const raw = rawVal ? String(rawVal).trim() : '';
+      if (!raw) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+      const d = new Date(raw);
+      if (!Number.isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      }
+      const m = raw.match(/(\d{4}-\d{2}-\d{2})/);
+      return m ? m[1] : '';
+    };
+    if (preferCompleted) {
+      return parseToDateStr(b.completedAt) || parseToDateStr(b.updatedAt) || parseToDateStr(b.createdAt) || parseToDateStr(b.dateTime);
+    }
+    return parseToDateStr(b.createdAt) || parseToDateStr(b.dateTime);
+  }
+
+  function filterByDashTimeframe(list, preferCompleted = false) {
     const filter = document.getElementById('admin-dash-time-filter')?.value || 'all';
     const active = (list || []).filter(b => !b.deletedAt);
+    const pad2 = n => String(n).padStart(2, '0');
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    const monthStr = todayStr.slice(0, 7);
     if (filter === 'today') {
-      const todayStr = new Date().toISOString().slice(0, 10);
-      return active.filter(b => String(b.dateTime || b.createdAt || '').startsWith(todayStr));
+      return active.filter(b => getBookingCalendarDate(b, preferCompleted) === todayStr);
     }
     if (filter === 'month') {
-      const monthStr = new Date().toISOString().slice(0, 7);
-      return active.filter(b => String(b.dateTime || b.createdAt || '').startsWith(monthStr));
+      return active.filter(b => getBookingCalendarDate(b, preferCompleted).startsWith(monthStr));
     }
     return active;
   }
 
+  function getCurrentCommPct() {
+    return Number(
+      window._adminCurrentCommPct
+      ?? window.platformSettingsCache?.financials?.platformCommissionPercent
+      ?? 10
+    );
+  }
+
   function parseFare(b) {
-    const carFare = (b.carFare !== undefined && b.carFare !== null)
-      ? Number(b.carFare)
-      : (parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0);
+    let baseCarFare = 0;
+    if (b.carFare !== undefined && b.carFare !== null && !Number.isNaN(Number(b.carFare))) {
+      baseCarFare = Number(b.carFare);
+    } else {
+      const custTotal = (b.customerTotalPrice !== undefined && b.customerTotalPrice !== null)
+        ? Number(b.customerTotalPrice)
+        : (parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0);
+      const vatAmt = Number(b.vatAmount || 0);
+      baseCarFare = Math.max(0, custTotal - vatAmt);
+    }
     const dec = Number(b.decorationCharge || 0);
-    return { carFare, dec, total: carFare + dec };
+    const vat = Number(b.vatAmount || 0);
+    const baseExclVat = Math.max(0, baseCarFare + dec);
+    const commPct = (b.commissionPercent !== undefined && b.commissionPercent !== null)
+      ? Number(b.commissionPercent)
+      : getCurrentCommPct();
+    return { carFare: baseCarFare, dec, vat, total: baseExclVat, commPct };
   }
 
   function kpiMiniBox(label, val, accentColor = 'var(--text-primary)') {
@@ -123,12 +164,12 @@
           <div style="padding:14px; border-radius:12px; background:var(--bg-elevated); border:1px solid var(--border-subtle);">
             <div style="font-weight:700; font-size:0.84rem; margin-bottom:10px;">Top Service Channels</div>
             ${rows.length ? rows.map(([name, cnt]) => {
-              const pct = Math.max(8, Math.round((cnt / Math.max(1, counts.total)) * 100));
-              return `<div style="margin-bottom:8px;">
+          const pct = Math.max(8, Math.round((cnt / Math.max(1, counts.total)) * 100));
+          return `<div style="margin-bottom:8px;">
                 <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:3px;"><span>${esc(name)}</span><strong>${cnt} (${pct}%)</strong></div>
                 <div style="height:6px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;"><div style="width:${pct}%;height:100%;background:var(--accent);"></div></div>
               </div>`;
-            }).join('') : '<div style="font-size:0.8rem;color:var(--text-tertiary);">No channel data yet.</div>'}
+        }).join('') : '<div style="font-size:0.8rem;color:var(--text-tertiary);">No channel data yet.</div>'}
           </div>
           <div style="padding:14px; border-radius:12px; background:var(--bg-elevated); border:1px solid var(--border-subtle); display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
             <div>
@@ -169,30 +210,36 @@
     }
 
     if (type === 'revenue') {
-      const confirmed = scopedBookings.filter(b => b.status === 'Completed' || b.status === 'Confirmed');
+      const completed = filterByDashTimeframe(allBookingsRaw, true).filter(b => b.status === 'Completed');
       let gross = 0;
       let commission = 0;
       let ownerNet = 0;
+      let vatCollected = 0;
       const byServiceRev = new Map();
 
-      confirmed.forEach(b => {
-        const { carFare, dec, total } = parseFare(b);
-        const comm = Math.round(carFare * 0.10) + dec;
+      completed.forEach(b => {
+        const { carFare, dec, vat, total, commPct } = parseFare(b);
+        const comm = Math.round(carFare * (commPct / 100)) + dec;
         const net = Math.max(0, total - comm);
         gross += total;
         commission += comm;
         ownerNet += net;
+        vatCollected += vat;
         const svc = String(b.serviceType || b.service || 'Standard').split('-')[0].trim();
         byServiceRev.set(svc, (byServiceRev.get(svc) || 0) + total);
       });
 
+      const netPct = gross > 0 ? Math.round((ownerNet / gross) * 1000) / 10 : Math.round((100 - getCurrentCommPct()) * 10) / 10;
+      const commSharePct = gross > 0 ? Math.round((commission / gross) * 1000) / 10 : getCurrentCommPct();
+
       const kpiWrap = document.getElementById('uni-revenue-kpis');
       if (kpiWrap) {
         kpiWrap.innerHTML = [
-          kpiMiniBox('Confirmed Gross Revenue', `৳ ${gross.toLocaleString()}`, 'var(--success)'),
-          kpiMiniBox('Partner Net Share (90%)', `৳ ${ownerNet.toLocaleString()}`),
-          kpiMiniBox('Platform Commission', `৳ ${commission.toLocaleString()}`, 'var(--accent)'),
-          kpiMiniBox('Billable Trips', confirmed.length)
+          kpiMiniBox('Completed Gross Revenue', `৳ ${gross.toLocaleString()}`, 'var(--success)'),
+          kpiMiniBox(`Partner Net Share (${netPct}%)`, `৳ ${ownerNet.toLocaleString()}`),
+          kpiMiniBox(`Platform Commission (${commSharePct}%)`, `৳ ${commission.toLocaleString()}`, 'var(--accent)'),
+          kpiMiniBox('VAT Collected (Excluded)', `৳ ${vatCollected.toLocaleString()}`),
+          kpiMiniBox('Completed Trips', completed.length)
         ].join('');
       }
 
@@ -201,37 +248,37 @@
         const rows = Array.from(byServiceRev.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6);
         brkWrap.innerHTML = `
           <div style="padding:14px; border-radius:12px; background:var(--bg-elevated); border:1px solid var(--border-subtle);">
-            <div style="font-weight:700; font-size:0.84rem; margin-bottom:10px;">Revenue Contribution by Service</div>
+            <div style="font-weight:700; font-size:0.84rem; margin-bottom:10px;">Completed Revenue Contribution by Service (Excl. VAT)</div>
             ${rows.length ? rows.map(([svc, amt]) => {
-              const pct = Math.max(6, Math.round((amt / Math.max(1, gross)) * 100));
-              return `<div style="margin-bottom:8px;">
+          const pct = Math.max(6, Math.round((amt / Math.max(1, gross)) * 100));
+          return `<div style="margin-bottom:8px;">
                 <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:3px;"><span>${esc(svc)}</span><strong>৳ ${amt.toLocaleString()} (${pct}%)</strong></div>
                 <div style="height:6px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;"><div style="width:${pct}%;height:100%;background:var(--success);"></div></div>
               </div>`;
-            }).join('') : '<div style="font-size:0.8rem;color:var(--text-tertiary);">No confirmed revenue recorded in this window.</div>'}
+        }).join('') : '<div style="font-size:0.8rem;color:var(--text-tertiary);">No completed revenue recorded in this window.</div>'}
           </div>
         `;
       }
 
       const tbody = document.getElementById('uni-revenue-tbody');
       if (tbody) {
-        if (!confirmed.length) {
-          tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-tertiary);padding:24px;">No confirmed or completed trips found for revenue reporting.</td></tr>';
+        if (!completed.length) {
+          tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-tertiary);padding:24px;">No completed trips found for revenue reporting.</td></tr>';
         } else {
-          tbody.innerHTML = confirmed.slice(0, 120).map(b => {
-            const { carFare, dec, total } = parseFare(b);
-            const comm = Math.round(carFare * 0.10) + dec;
+          tbody.innerHTML = completed.slice(0, 120).map(b => {
+            const { carFare, dec, vat, total, commPct } = parseFare(b);
+            const comm = Math.round(carFare * (commPct / 100)) + dec;
             const share = Math.max(0, total - comm);
             return `
               <tr>
-                <td style="font-size:0.78rem;">${esc(String(b.dateTime || b.createdAt || '').slice(0, 10))}</td>
+                <td style="font-size:0.78rem;">${esc(getBookingCalendarDate(b, true) || String(b.dateTime || '').slice(0, 10))}</td>
                 <td style="font-family:monospace;font-size:0.78rem;">#${esc(String(b.id || '').slice(0, 8))}</td>
                 <td>${esc(b.customerName || 'Guest')}</td>
                 <td>${esc(b.serviceType || b.service || 'Ride')}</td>
                 <td>${esc(b.vehicle || 'Standard')}</td>
-                <td style="font-weight:700;">৳ ${total.toLocaleString()}</td>
+                <td style="font-weight:700;">৳ ${total.toLocaleString()}${vat > 0 ? ` <span style="font-size:0.68rem;color:var(--text-tertiary);">(+৳${vat} VAT)</span>` : ''}</td>
                 <td style="color:var(--success);font-weight:700;">৳ ${share.toLocaleString()}</td>
-                <td style="color:var(--accent);font-weight:700;">৳ ${comm.toLocaleString()}</td>
+                <td style="color:var(--accent);font-weight:700;">৳ ${comm.toLocaleString()} (${commPct}%)</td>
                 <td>${statusBadge(b.status)}</td>
               </tr>
             `;
@@ -242,7 +289,7 @@
     }
 
     if (type === 'commission') {
-      const confirmed = scopedBookings.filter(b => b.status === 'Completed' || b.status === 'Confirmed');
+      const completed = filterByDashTimeframe(allBookingsRaw, true).filter(b => b.status === 'Completed');
       let payouts = [];
       try {
         const res = await fetch('/api/payouts', { credentials: 'include', headers: getAuthHeaders() });
@@ -250,15 +297,15 @@
           const data = await res.json();
           payouts = data.payouts || [];
         }
-      } catch (_) {}
+      } catch (_) { }
 
       const paidByBooking = new Set(payouts.filter(p => String(p.status || '').toLowerCase() === 'paid').map(p => p.bookingId));
       const partnerMap = new Map();
       let totalGross = 0, totalComm = 0, totalNet = 0, totalSettled = 0;
 
-      confirmed.forEach(b => {
-        const { carFare, dec, total } = parseFare(b);
-        const comm = Math.round(carFare * 0.10) + dec;
+      completed.forEach(b => {
+        const { carFare, dec, total, commPct } = parseFare(b);
+        const comm = Math.round(carFare * (commPct / 100)) + dec;
         const net = Math.max(0, total - comm);
         const isPaid = paidByBooking.has(b.id) || String(b.payoutStatus || '').toLowerCase() === 'paid';
         totalGross += total;
@@ -276,11 +323,12 @@
         partnerMap.set(key, cur);
       });
 
+      const curPct = getCurrentCommPct();
       const kpiWrap = document.getElementById('uni-commission-kpis');
       if (kpiWrap) {
         kpiWrap.innerHTML = [
-          kpiMiniBox('Gross Billable Fare', `৳ ${totalGross.toLocaleString()}`),
-          kpiMiniBox('Rownaa Commission (10%)', `৳ ${totalComm.toLocaleString()}`, 'var(--accent)'),
+          kpiMiniBox('Completed Gross Fare (Excl. VAT)', `৳ ${totalGross.toLocaleString()}`),
+          kpiMiniBox(`Rownaa Commission (${curPct}% Base)`, `৳ ${totalComm.toLocaleString()}`, 'var(--accent)'),
           kpiMiniBox('Partner Net Share', `৳ ${totalNet.toLocaleString()}`, 'var(--success)'),
           kpiMiniBox('Already Settled', `৳ ${totalSettled.toLocaleString()}`)
         ].join('');
@@ -305,22 +353,22 @@
 
       const tripBody = document.getElementById('uni-commission-trips-tbody');
       if (tripBody) {
-        tripBody.innerHTML = confirmed.length
-          ? confirmed.slice(0, 100).map(b => {
-              const { carFare, dec, total } = parseFare(b);
-              const comm = Math.round(carFare * 0.10) + dec;
-              return `
+        tripBody.innerHTML = completed.length
+          ? completed.slice(0, 100).map(b => {
+            const { carFare, dec, total, commPct } = parseFare(b);
+            const comm = Math.round(carFare * (commPct / 100)) + dec;
+            return `
                 <tr>
                   <td style="font-family:monospace;font-size:0.78rem;">#${esc(String(b.id || '').slice(0, 8))}</td>
                   <td>${esc(b.service || 'Ride')} · ${esc(b.vehicle || 'Standard')}</td>
                   <td>${esc(b.customerName || 'Guest')}</td>
                   <td>৳ ${total.toLocaleString()}</td>
-                  <td style="color:var(--accent);font-weight:700;">৳ ${comm.toLocaleString()}</td>
+                  <td style="color:var(--accent);font-weight:700;">৳ ${comm.toLocaleString()} (${commPct}%)</td>
                   <td>${statusBadge(b.status)}</td>
                 </tr>
               `;
-            }).join('')
-          : '<tr><td colspan="6" style="text-align:center;color:var(--text-tertiary);padding:20px;">No billable trip commissions recorded yet.</td></tr>';
+          }).join('')
+          : '<tr><td colspan="6" style="text-align:center;color:var(--text-tertiary);padding:20px;">No completed trip commissions recorded yet.</td></tr>';
       }
       return;
     }
@@ -338,17 +386,17 @@
         ]);
         if (ownRes.ok) {
           const d = await ownRes.json();
-          pendingOwners = (d.owners || []).filter(o => String(o.status || '').toLowerCase() === 'pending');
+          pendingOwners = filterByDashTimeframe((d.owners || []).filter(o => String(o.status || '').toLowerCase() === 'pending'));
         }
         if (vehRes.ok) {
           const d = await vehRes.json();
-          pendingVehicles = d.vehicles || [];
+          pendingVehicles = filterByDashTimeframe(d.vehicles || []);
         }
         if (drvRes.ok) {
           const d = await drvRes.json();
-          pendingDrivers = d.drivers || [];
+          pendingDrivers = filterByDashTimeframe(d.drivers || []);
         }
-      } catch (_) {}
+      } catch (_) { }
 
       const kpiWrap = document.getElementById('uni-pending-kpis');
       if (kpiWrap) {
@@ -460,7 +508,8 @@
     body.innerHTML = '<div style="text-align:center; padding:32px; color:var(--text-tertiary);"><i class="ph ph-spinner ph-spin"></i> Calculating live Dispatch SLA metrics...</div>';
 
     try {
-      const res = await fetch('/api/dispatch/metrics', { credentials: 'include', headers: getAuthHeaders() });
+      const tf = document.getElementById('admin-dash-time-filter')?.value || 'all';
+      const res = await fetch(`/api/dispatch/metrics?timeframe=${encodeURIComponent(tf)}`, { credentials: 'include', headers: getAuthHeaders() });
       const data = await res.json();
       if (!res.ok || !data.success) {
         body.innerHTML = `<div style="color:var(--danger); padding:20px;">Could not load live dispatch metrics (${esc(data.error || res.status)}).</div>`;

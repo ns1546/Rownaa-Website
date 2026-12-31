@@ -413,6 +413,18 @@ function resolveNotificationTarget(n) {
     const hay = `${n?.title || ''} ${n?.message || ''} ${raw}`.toLowerCase();
     const path = (typeof window !== 'undefined' && window.location) ? window.location.pathname.toLowerCase() : '';
 
+    if (path.includes('owner-panel')) {
+        if (/review|rating|feedback|sentiment|response/.test(hay)) return { tab: 'earnings', panelId: 'owner-feedback-section' };
+        if (/payout|settlement|earning|bkash|nagad|rocket|paid|payment/.test(hay)) return { tab: 'earnings', panelId: 'pnl-earnings' };
+        if (/driver/.test(hay)) return { tab: 'drivers', panelId: 'pnl-drivers' };
+        if (/car|vehicle|fleet|garage|inventory/.test(hay)) return { tab: 'fleet', panelId: 'pnl-fleet' };
+        if (/booking|trip|ride|dispatch/.test(hay)) return { tab: 'bookings', panelId: 'pnl-bookings' };
+        return { tab: 'home', panelId: 'pnl-home' };
+    }
+    if (path.includes('driver-panel')) {
+        if (/review|rating|feedback|sentiment|response/.test(hay)) return { tab: 'feedback', panelId: 'drv-feedback-section' };
+        return { tab: 'trips', panelId: 'drv-trips-section' };
+    }
     if (path.includes('owner-dashboard')) {
         if (/payout|settlement|earning|bkash|nagad|rocket|paid|payment/.test(hay)) return { tab: 'payouts', panelId: 'pnl-payouts' };
         if (/car|vehicle|fleet|garage|inventory/.test(hay)) return { tab: 'inventory', panelId: 'pnl-inventory' };

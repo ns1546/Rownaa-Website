@@ -14,16 +14,24 @@ const services = [
     { name: 'Users', path: 'services/users/server.js', port: 3005 }
 ];
 
+const { JWT_SECRET } = require('./src/config/env');
+
 services.forEach(svc => {
     const child = spawn('node', [path.join(__dirname, svc.path)], {
-        env: { ...process.env, PORT: svc.port, JWT_SECRET: 'super_secret_local_dev_key_123' },
+        env: { ...process.env, PORT: svc.port, JWT_SECRET },
         stdio: 'inherit'
     });
     console.log(`[Gateway] Started ${svc.name} service on port ${svc.port}`);
 });
 
 const cors = require('cors');
-app.use(cors({ origin: true, credentials: true }));
+app.use(cors({
+    origin: (origin, cb) => {
+        if (!origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return cb(null, true);
+        return cb(new Error('CORS origin not allowed'));
+    },
+    credentials: true
+}));
 
 // Setup Proxies
 const authProxy = createProxyMiddleware({ 
@@ -62,8 +70,16 @@ app.use('/api/users', createProxyMiddleware({
 // Proxy socket.io traffic to the booking service
 app.use('/socket.io', createProxyMiddleware({ target: 'http://127.0.0.1:3002', changeOrigin: true, ws: true }));
 
-// Serve static frontend assets
-app.use(express.static(__dirname));
+// Zero-trust deny-list for legacy dev-server static serving
+app.use((req, res, next) => {
+    const p = decodeURIComponent(req.path || '').toLowerCase();
+    if (p.includes('..') || /^\/(\.env|\.git|src|tests|backups|uploads|services|node_modules|scratch|docs|prisma)(\/|$)/i.test(p) || /\.(db|env|log|bak|enc|sql|pdf|zip|json)$/i.test(p)) {
+        return res.status(403).json({ error: 'Forbidden' });
+    }
+    next();
+});
+// Serve static frontend assets (dotfiles denied)
+app.use(express.static(__dirname, { dotfiles: 'deny' }));
 
 app.listen(3000, () => {
     console.log('[Gateway] API Gateway running on port 3000');

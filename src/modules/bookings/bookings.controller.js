@@ -5,7 +5,8 @@ class BookingsController {
         try {
             const { page, limit, status, search, includeDeleted, ownerId, customerId } = req.query;
             const clampedPage = Math.max(1, parseInt(page, 10) || 1);
-            const clampedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 50));
+            const maxLimit = req.user?.role === 'admin' ? 2000 : 100;
+            const clampedLimit = Math.min(maxLimit, Math.max(1, parseInt(limit, 10) || 50));
             const result = await bookingsService.getBookings({
                 user: req.user,
                 page: clampedPage,
@@ -68,6 +69,15 @@ class BookingsController {
                 message: 'Driver swapped successfully',
                 booking: updated
             });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async applyOvertime(req, res, next) {
+        try {
+            const result = await bookingsService.applyOvertime(req.params.id, req.body, req.user);
+            res.json(result);
         } catch (err) {
             next(err);
         }

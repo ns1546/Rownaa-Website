@@ -28,8 +28,13 @@ class ReviewsService {
         if (!linkedBooking || linkedBooking.deletedAt) {
             throw new AppError('Referenced booking not found.', 404);
         }
-        if (user?.role !== 'admin' && linkedBooking.customerId && linkedBooking.customerId !== user?.userId) {
-            throw new AppError('Forbidden: You can only review your own booking.', 403);
+        if (user?.role !== 'admin') {
+            if (linkedBooking.customerId && linkedBooking.customerId !== user?.userId) {
+                throw new AppError('Forbidden: You can only review your own booking.', 403);
+            }
+            if (!linkedBooking.customerId) {
+                throw new AppError('Forbidden: Guest bookings cannot be claimed for review by another account.', 403);
+            }
         }
 
         const existing = await reviewsRepo.findByBookingId(bookingId);
@@ -76,7 +81,7 @@ class ReviewsService {
             customerId: finalCustomerId,
             rating: parsedRating,
             sentiment: derivedSentiment,
-            userFeeling: userFeeling || comment || ''
+            userFeeling: cleanFeeling
         }, { room: 'admin', broadcastWs: true });
 
         await customerActivityService.recordActivity({
@@ -84,7 +89,7 @@ class ReviewsService {
             bookingId,
             activityType: parsedRating <= 2 ? 'COMPLAINT_SUBMITTED' : 'REVIEW_SUBMITTED',
             title: `${parsedRating}-Star ${parsedRating <= 2 ? 'Complaint / Feedback' : 'Trip Review'} Submitted`,
-            description: userFeeling || comment || `Rated ${parsedRating}/5 (${derivedSentiment})`,
+            description: cleanFeeling || `Rated ${parsedRating}/5 (${derivedSentiment})`,
             status: derivedSentiment,
             actorId: finalCustomerId,
             actorRole: 'customer',
@@ -113,33 +118,82 @@ class ReviewsService {
             actionTaken: actionTaken.trim()
         });
 
+        const recipients = { customer: false, driver: false, driverName: null, customerName: null };
+
         // Send real-time notification to the customer
         if (existing.customerId) {
+            recipients.customer = true;
             await notificationsService.createNotification({
                 userId: existing.customerId,
                 title: 'Official Response to Your Trip Feedback',
                 message: `Admin (${adminName}) replied to your trip feedback: "${adminResponse.trim()}"`,
                 type: 'success'
             }).catch(() => {});
-        }
 
-        // Publish to customer's own room and admin channel
-        if (existing.customerId) {
             eventBus.publish('user_experience:responded', {
                 reviewId: id,
+                bookingId: existing.bookingId || null,
                 customerId: existing.customerId,
                 adminResponse: adminResponse.trim(),
                 status,
-                actionTaken
+                actionTaken,
+                targetRole: 'customer'
             }, { room: `user_${existing.customerId}`, broadcastWs: true });
         }
+
+        // Also notify the assigned Driver / Partner Owner so drivers can see Admin responses on trip feedback
+        if (existing.bookingId) {
+            try {
+                const db = require('../../config/db');
+                const bk = await db.queryOne('SELECT id, driverId, ownerId, driverName FROM bookings WHERE id = ?', [existing.bookingId]);
+                const drvTargets = new Set();
+                if (bk?.driverId) {
+                    const drvRow = await db.queryOne('SELECT id, userId, ownerId, name FROM drivers WHERE id = ?', [bk.driverId]).catch(() => null);
+                    if (drvRow?.userId) drvTargets.add(drvRow.userId);
+                    if (drvRow?.ownerId) drvTargets.add(drvRow.ownerId);
+                    recipients.driverName = drvRow?.name || bk.driverName || null;
+                }
+                if (bk?.ownerId) drvTargets.add(bk.ownerId);
+                for (const targetUid of drvTargets) {
+                    if (targetUid === existing.customerId) continue;
+                    recipients.driver = true;
+                    await notificationsService.createNotification({
+                        userId: targetUid,
+                        title: 'Admin Feedback Response (Trip Review)',
+                        message: `Admin (${adminName}) responded to trip #${String(existing.bookingId).slice(0, 8)} feedback: "${adminResponse.trim()}"${actionTaken ? ' · Action: ' + actionTaken.trim() : ''}`,
+                        type: 'info'
+                    }).catch(() => {});
+                    eventBus.publish('user_experience:responded', {
+                        reviewId: id,
+                        bookingId: existing.bookingId,
+                        driverId: bk?.driverId || null,
+                        adminResponse: adminResponse.trim(),
+                        status,
+                        actionTaken,
+                        targetRole: 'driver'
+                    }, { room: `user_${targetUid}`, broadcastWs: true });
+                    eventBus.publish('user_experience:responded', {
+                        reviewId: id,
+                        bookingId: existing.bookingId,
+                        driverId: bk?.driverId || null,
+                        adminResponse: adminResponse.trim(),
+                        status,
+                        actionTaken,
+                        targetRole: 'driver'
+                    }, { room: `owner_${targetUid}`, broadcastWs: true });
+                }
+            } catch (_) {}
+        }
+
         eventBus.publish('user_experience:responded', {
             reviewId: id,
+            bookingId: existing.bookingId || null,
             status,
-            actionTaken
+            actionTaken,
+            recipients
         }, { room: 'admin', broadcastWs: true });
 
-        return updated;
+        return { ...updated, recipients };
     }
 
     async getExperienceMetrics() {

@@ -180,14 +180,21 @@ describe('Dashboard Dispatch SLA, Unified Trash/Undo, 5-Gate Factory Reset & Sec
             expect(subChallenge.status).toBe(403);
         });
 
-        test('F-06: /api/email/view/:id sets sandbox CSP and strips XSS payloads', async () => {
+        test('F-06: /api/email/view/:id sets sandbox CSP and strips or WAF-blocks XSS payloads', async () => {
             const res = await request(app)
                 .get('/api/email/view/welcome?name=' + encodeURIComponent('<script>alert(1)</script><svg onload="alert(2)"></svg>'))
                 .set('Cookie', adminCookie);
-            expect(res.status).toBe(200);
-            expect(String(res.headers['content-security-policy'] || '')).toContain('sandbox');
-            expect(res.text).not.toMatch(/<script/i);
-            expect(res.text).not.toMatch(/<svg/i);
+            expect([200, 403]).toContain(res.status);
+            if (res.status === 200) {
+                expect(String(res.headers['content-security-policy'] || '')).toContain('sandbox');
+                expect(res.text).not.toMatch(/<script/i);
+                expect(res.text).not.toMatch(/<svg/i);
+            }
+            const cleanRes = await request(app)
+                .get('/api/email/view/welcome?name=Faisal')
+                .set('Cookie', adminCookie);
+            expect(cleanRes.status).toBe(200);
+            expect(String(cleanRes.headers['content-security-policy'] || '')).toContain('sandbox');
         });
     });
 

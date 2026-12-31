@@ -449,7 +449,7 @@ describe('Production Database Resilience, Field Encryption, Backup/Restore Drill
         });
 
         test('GET /api/telemetry does not leak internal filesystem dbPath', async () => {
-            const res = await request(app).get('/api/telemetry');
+            const res = await request(app).get('/api/telemetry').set('Cookie', adminCookie);
             expect(res.statusCode).toBe(200);
             expect(JSON.stringify(res.body)).not.toContain('dbPath');
         });

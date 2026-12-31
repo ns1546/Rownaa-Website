@@ -46,8 +46,11 @@ function redactBookingForRole(booking, role, requesterUserId = null, isCustomerO
         delete out.decorationCharge;
         delete out.customerTotalPrice;
         delete out.advanceAmount;
+        delete out.vatAmount;
+        delete out.vatPercent;
         if (role !== 'driver' && role !== 'owner') {
             delete out.driverBalance;
+            delete out.commissionPercent;
         }
         delete out.advancePercent;
 
@@ -72,7 +75,7 @@ function redactBookingForRole(booking, role, requesterUserId = null, isCustomerO
         if ((role === 'owner' || role === 'driver') && requesterUserId && Array.isArray(out.assignments)) {
             const allOwnerIds = new Set(booking.assignments.map(a => a.ownerId).filter(Boolean));
             const firstAssign = booking.assignments[0];
-            if (firstAssign && firstAssign.ownerId && firstAssign.ownerId !== requesterUserId) {
+            if (role === 'owner' && firstAssign && firstAssign.ownerId && firstAssign.ownerId !== requesterUserId) {
                 delete out.driverName;
                 delete out.driverPhone;
                 delete out.driverLicense;
@@ -80,14 +83,35 @@ function redactBookingForRole(booking, role, requesterUserId = null, isCustomerO
                 delete out.vehicleId;
                 delete out.vehicleRegistration;
             }
-            out.assignments = out.assignments.filter(a => a.ownerId && a.ownerId === requesterUserId);
+            out.assignments = out.assignments.filter(a =>
+                (a.ownerId && a.ownerId === requesterUserId)
+                || (role === 'driver' && out.driverId && a.driverId === out.driverId)
+            );
             if (out.assignments.length > 0 && (allOwnerIds.size > 1 || out.assignments.length < booking.assignments.length)) {
                 const ownerFareSum = out.assignments.reduce((sum, a) => sum + (Number(a.rowCarFare) || 0), 0);
                 if (ownerFareSum > 0) {
+                    const origFare = Number(booking.carFare || 0);
+                    if (origFare > 0 && out.driverBalance !== undefined && out.driverBalance !== null) {
+                        out.driverBalance = Math.round(Number(out.driverBalance) * (ownerFareSum / origFare));
+                    }
                     out.carFare = ownerFareSum;
                     out.price = `৳${ownerFareSum}`;
                 }
             }
+        }
+    }
+
+    if (role === 'customer') {
+        const hasAssignedDriver = Boolean(
+            out.driverId ||
+            (Array.isArray(out.assignments) && out.assignments.some(a => Boolean(a.driverId)))
+        );
+        if (!hasAssignedDriver) {
+            delete out.driverName;
+            delete out.driverPhone;
+            delete out.driverPhoto;
+            delete out.driverLicense;
+            delete out.vehicleRegistration;
         }
     }
 
@@ -344,8 +368,14 @@ class BookingsService {
         }
         if (!vehicleName) vehicleName = 'Toyota Axio';
 
+        const allFinSettings = await platformRepo.getAllSettings().catch(() => ({}));
+        const finCfg = allFinSettings.financials || {};
+        const requireAvailableCar = finCfg.requireAvailableCar === true;
+        const hasExplicitVehicleId = Boolean(bookingData.vehicleId);
+
         let car = null;
-        if (bookingData.vehicleId) {
+        let matchedByCategoryFallback = false;
+        if (hasExplicitVehicleId) {
             car = await db.queryOne('SELECT * FROM inventory WHERE id = ? AND deletedAt IS NULL', [bookingData.vehicleId]);
         } else {
             car = await db.queryOne(
@@ -364,23 +394,30 @@ class BookingsService {
                         "SELECT * FROM inventory WHERE category LIKE ? AND deletedAt IS NULL AND (approvalStatus = 'approved' OR approvalStatus IS NULL) AND (isActive IS NULL OR isActive = 1) ORDER BY id ASC LIMIT 1",
                         [catHint]
                     );
+                    if (car) matchedByCategoryFallback = true;
                 }
             }
         }
 
-        if (!car) {
-            throw new AppError(`Vehicle '${vehicleName}' is currently not available in our fleet.`, 404);
+        if (!car && requireAvailableCar) {
+            throw new AppError(`Car not available: '${vehicleName}' is currently not available in our fleet.`, 400);
         }
-        if (car.approvalStatus && car.approvalStatus !== 'approved') {
+        if (car && hasExplicitVehicleId && car.approvalStatus && car.approvalStatus !== 'approved') {
             throw new AppError(`Vehicle '${car.name}' is pending approval and cannot be booked yet.`, 400);
         }
+        if (car && !hasExplicitVehicleId && car.approvalStatus && car.approvalStatus !== 'approved') {
+            car = null;
+        }
 
-        const lockKey = `booking:${car.name}:${targetDateTime}`;
+        const effectiveVehicleName = car ? car.name : (vehicleName || bookingData.category || 'Standard Sedan');
+        const lockKey = `booking:${effectiveVehicleName}:${targetDateTime}`;
 
         return await lockManager.withLock(lockKey, async () => {
-            const conflicting = await bookingsRepo.findConflictingBooking(car.name, targetDateTime);
-            if (conflicting) {
-                throw new AppError('Double booking detected: This vehicle is already reserved for the selected date and time.', 409);
+            if (car && (hasExplicitVehicleId || requireAvailableCar)) {
+                const conflicting = await bookingsRepo.findConflictingBooking(car.name, targetDateTime);
+                if (conflicting) {
+                    throw new AppError('Double booking detected: This vehicle is already reserved for the selected date and time.', 409);
+                }
             }
 
             const pickupGeo = (bookingData.pickupLat && bookingData.pickupLng)
@@ -416,18 +453,31 @@ class BookingsService {
             const surgeMultiplier = surgeData.multiplier || 1.0;
 
             const id = randomUUID();
-            let numericPrice = Number(car.baseRate) || 0;
+            const commPct = finCfg.platformCommissionPercent !== undefined ? Number(finCfg.platformCommissionPercent) : 10;
+            const advPctCfg = finCfg.advanceBookingPercent !== undefined ? Number(finCfg.advanceBookingPercent) : 20;
+            const vatEnabled = finCfg.vatEnabled !== false;
+            const vatPctCfg = vatEnabled ? (Number(finCfg.vatPercent) >= 0 ? Number(finCfg.vatPercent) : 5) : 0;
+
+            let baseFareExclVat = (car && Number(car.baseRate) > 0)
+                ? Number(car.baseRate)
+                : (parseInt(String(bookingData.price || '0').replace(/[^0-9]/g, ''), 10) || 2000);
+            let vatAmount = vatEnabled ? Math.round(baseFareExclVat * (vatPctCfg / 100)) : 0;
+            let usedVatPct = vatPctCfg;
+            let customerTotalPrice = baseFareExclVat + vatAmount;
             let appliedPromoCode = null;
             let appliedDiscountAmount = 0;
             const serviceLower = String(bookingData.service || '').toLowerCase();
             const hasPricingParams = Boolean(
+                !car ||
                 bookingData.zone ||
                 bookingData.distance !== undefined ||
                 bookingData.distanceKm !== undefined ||
                 bookingData.promoCode ||
                 bookingData.is10Hour !== undefined ||
                 bookingData.days !== undefined ||
-                bookingData.routeId
+                bookingData.routeId ||
+                bookingData.flightType ||
+                bookingData.extraWaitHours !== undefined
             );
             if (hasPricingParams) {
                 let pricingSvc = null;
@@ -440,8 +490,10 @@ class BookingsService {
                 if (pricingSvc) {
                     const calc = await pricingService.calculate({
                         service: pricingSvc,
-                        category: bookingData.category || car.category,
+                        category: bookingData.category || car?.category || vehicleName,
                         zone: bookingData.zone,
+                        pickupLocation: bookingData.pickupLocation,
+                        dropoffLocation: bookingData.dropoffLocation,
                         distance: Number(distanceKm || 0),
                         is10Hour: Boolean(bookingData.is10Hour),
                         extraHours: Math.min(48, Math.max(0, Number(bookingData.extraHours || 0) || 0)),
@@ -450,13 +502,18 @@ class BookingsService {
                         days: Math.max(1, parseInt(bookingData.days, 10) || 1),
                         direction: bookingData.direction,
                         isLateNight: Boolean(bookingData.isLateNight),
+                        flightType: bookingData.flightType,
+                        extraWaitHours: Math.min(24, Math.max(0, Number(bookingData.extraWaitHours || 0) || 0)),
                         routeId: bookingData.routeId,
                         extraDays: Math.max(0, parseInt(bookingData.extraDays, 10) || 0),
                         promoCode: bookingData.promoCode,
                         userId: customerId
                     });
-                    if (calc && calc.netPayable !== undefined && calc.netPayable !== null) {
-                        numericPrice = Number(calc.netPayable) || numericPrice;
+                    if (calc && calc.total !== undefined && calc.total !== null) {
+                        baseFareExclVat = Math.max(0, Number(calc.total || 0) - Number(calc.discount || 0));
+                        vatAmount = Number(calc.vat || 0);
+                        usedVatPct = Number(calc.vatPercent ?? vatPctCfg);
+                        customerTotalPrice = Number(calc.netPayable ?? (baseFareExclVat + vatAmount));
                     }
                     if (calc && calc.appliedVoucher && calc.discount > 0) {
                         appliedPromoCode = calc.appliedVoucher.code;
@@ -471,26 +528,42 @@ class BookingsService {
                     }
                 }
             }
-            const authenticPrice = `৳${numericPrice}`;
-            const serviceString = bookingData.service ? (bookingData.service.includes(car.name) ? bookingData.service : `${bookingData.service} - ${car.name}`) : `Standard Rental - ${car.name}`;
+            const isCorporateQuote = serviceLower.includes('corporate') || Boolean(bookingData.quoteRequired);
+            const resolvedPayMode = bookingData.paymentMode || (String(bookingData.paymentMethod || '').toLowerCase().includes('cash') ? 'cash' : null);
+            const isCashMode = resolvedPayMode === 'cash';
+            const finalBaseExclVat = isCorporateQuote ? 0 : baseFareExclVat;
+            const finalVatAmt = isCorporateQuote ? 0 : vatAmount;
+            const finalVatPct = isCorporateQuote ? 0 : usedVatPct;
+            const finalCustTotal = isCorporateQuote ? 0 : customerTotalPrice;
+            const advancePercent = (isCashMode || isCorporateQuote) ? 0 : advPctCfg;
+            const advanceAmount = (isCashMode || isCorporateQuote) ? 0 : Math.round(finalCustTotal * (advancePercent / 100));
+            const driverBalance = isCorporateQuote ? 0 : Math.max(0, finalCustTotal - advanceAmount);
+            const authenticPrice = isCorporateQuote ? 'Awaiting Quote' : `৳${finalCustTotal}`;
+            const serviceString = bookingData.service ? (bookingData.service.includes(effectiveVehicleName) ? bookingData.service : `${bookingData.service} - ${effectiveVehicleName}`) : `Standard Rental - ${effectiveVehicleName}`;
 
             const newBooking = {
                 id,
                 service: serviceString,
-                serviceType: detectedType,
-                vehicle: car.name,
-                vehicleId: car.id,
-                organizationId: car.organizationId || null,
+                serviceType: detectedType || (isCorporateQuote ? 'corporate' : null),
+                vehicle: (matchedByCategoryFallback && !hasExplicitVehicleId) ? (vehicleName || bookingData.category || 'Standard Sedan') : effectiveVehicleName,
+                vehicleId: (hasExplicitVehicleId && car) ? car.id : null,
+                organizationId: (hasExplicitVehicleId && car) ? (car.organizationId || null) : null,
                 customerName,
                 customerId,
                 customerPhone: bookingData.customerPhone || '',
                 pickupLocation: bookingData.pickupLocation || 'Dhaka',
                 dropoffLocation: bookingData.dropoffLocation || 'Destination',
-                ownerId: car.ownerId || null,
+                ownerId: (hasExplicitVehicleId && car) ? (car.ownerId || null) : (!matchedByCategoryFallback && car ? (car.ownerId || null) : null),
                 price: authenticPrice,
-                carFare: numericPrice,
-                customerTotalPrice: numericPrice,
-                quoteStatus: 'priced',
+                carFare: finalBaseExclVat,
+                customerTotalPrice: finalCustTotal,
+                vatPercent: finalVatPct,
+                vatAmount: finalVatAmt,
+                commissionPercent: commPct,
+                advancePercent,
+                advanceAmount,
+                driverBalance,
+                quoteStatus: isCorporateQuote ? 'awaiting_quote' : 'priced',
                 status: 'Pending',
                 dateTime: targetDateTime,
                 createdAt: new Date().toISOString(),
@@ -502,15 +575,23 @@ class BookingsService {
                 estimatedMinutes: estimatedMinutes || null,
                 surgeMultiplier,
                 linkedBookingId: bookingData.linkedBookingId || null,
-                metadataJson: appliedPromoCode ? JSON.stringify({ promoCode: appliedPromoCode, discountAmount: appliedDiscountAmount }) : null,
+                metadataJson: (appliedPromoCode || isCorporateQuote) ? JSON.stringify({
+                    ...(appliedPromoCode ? { promoCode: appliedPromoCode, discountAmount: appliedDiscountAmount } : {}),
+                    ...(isCorporateQuote ? {
+                        companyName: bookingData.companyName || bookingData.notes || null,
+                        durationType: bookingData.durationType || 'fixed_days',
+                        days: Number(bookingData.days) || 1
+                    } : {})
+                }) : null,
                 paymentMethod: bookingData.paymentMethod || null,
                 transactionRef: bookingData.transactionRef || null,
                 paymentStatus: 'unpaid',
-                paymentMode: bookingData.paymentMode || (String(bookingData.paymentMethod || '').toLowerCase().includes('cash') ? 'cash' : null)
+                paymentMode: resolvedPayMode,
+                notes: bookingData.notes ? String(bookingData.notes).trim().slice(0, 1000) : null
             };
 
             const created = await bookingsRepo.create(newBooking);
-            await this._emitCreatedSideEffects(created, car.name, customerName, newBooking.customerPhone, newBooking.pickupLocation, newBooking.dropoffLocation, targetDateTime);
+            await this._emitCreatedSideEffects(created, effectiveVehicleName, customerName, newBooking.customerPhone, newBooking.pickupLocation, newBooking.dropoffLocation, targetDateTime);
             return redactBookingForRole(created, user?.role || 'customer', customerId);
         });
     }
@@ -528,6 +609,11 @@ class BookingsService {
         const clampedExtraHours = Math.min(48, Math.max(0, Number(bookingData.extraHours || 0) || 0));
         const distanceKm = clampedDistance ||
             (pickupGeo.lat && dropoffGeo.lat ? geospatial.haversineDistance(pickupGeo.lat, pickupGeo.lng, dropoffGeo.lat, dropoffGeo.lng) : 0);
+
+        const allFinSettings = await platformRepo.getAllSettings().catch(() => ({}));
+        const finCfg = allFinSettings.financials || {};
+        const commPct = finCfg.platformCommissionPercent !== undefined ? Number(finCfg.platformCommissionPercent) : 10;
+        const advPctCfg = finCfg.advanceBookingPercent !== undefined ? Number(finCfg.advanceBookingPercent) : 20;
 
         let newBooking = {
             id,
@@ -549,12 +635,16 @@ class BookingsService {
             dropoffLng: dropoffGeo.lng || null,
             distanceKm: distanceKm || null,
             surgeMultiplier: 1.0,
+            commissionPercent: commPct,
+            vatPercent: 0,
+            vatAmount: 0,
             linkedBookingId: bookingData.linkedBookingId || null,
             approximateGuestCount: bookingData.approximateGuestCount !== undefined ? Number(bookingData.approximateGuestCount) : null,
             paymentMethod: bookingData.paymentMethod || null,
             transactionRef: bookingData.transactionRef || null,
             paymentStatus: 'unpaid',
-            paymentMode: bookingData.paymentMode || (String(bookingData.paymentMethod || '').toLowerCase().includes('cash') ? 'cash' : null)
+            paymentMode: bookingData.paymentMode || (String(bookingData.paymentMethod || '').toLowerCase().includes('cash') ? 'cash' : null),
+            notes: bookingData.notes ? String(bookingData.notes).trim().slice(0, 1000) : null
         };
 
         let assignmentsToInsert = [];
@@ -581,6 +671,11 @@ class BookingsService {
                 }).catch(() => { });
             }
 
+            const isAmbCash = newBooking.paymentMode === 'cash';
+            const ambAdvPct = isAmbCash ? 0 : advPctCfg;
+            const ambAdvAmt = isAmbCash ? 0 : Math.round(Number(calc.netPayable || 0) * (ambAdvPct / 100));
+            const ambDriverBal = Math.max(0, Number(calc.netPayable || 0) - ambAdvAmt);
+
             newBooking = {
                 ...newBooking,
                 service: bookingData.service || `Ambulance Service - ${calc.category}`,
@@ -589,6 +684,9 @@ class BookingsService {
                 quoteStatus: 'priced',
                 carFare: calc.netPayable,
                 customerTotalPrice: calc.netPayable,
+                advancePercent: ambAdvPct,
+                advanceAmount: ambAdvAmt,
+                driverBalance: ambDriverBal,
                 price: `৳${calc.netPayable}`,
                 totalCars: 1,
                 metadataJson: JSON.stringify({
@@ -744,18 +842,21 @@ class BookingsService {
 
     async _emitCreatedSideEffects(created, vehicleLabel, customerName, customerPhone, pickupLocation, dropoffLocation, targetDateTime) {
         const custPhone = customerPhone || '';
-        await db.execute(
-            `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
-             VALUES (?, ?, ?, ?, ?, 0, ?)`,
-            [
-                `notif-${randomUUID().slice(0, 8)}`,
-                'admin',
-                'New Booking Received',
-                `Booking #${created.id.slice(0, 8)} for ${vehicleLabel} by ${customerName} (${custPhone}).`,
-                'success',
-                new Date().toISOString()
-            ]
-        );
+        const notifSettings = (await platformRepo.getAllSettings().catch(() => ({})))?.notifications || {};
+        if (notifSettings.adminNewBookingEmail !== false) {
+            await db.execute(
+                `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+                 VALUES (?, ?, ?, ?, ?, 0, ?)`,
+                [
+                    `notif-${randomUUID().slice(0, 8)}`,
+                    'admin',
+                    'New Booking Received',
+                    `Booking #${created.id.slice(0, 8)} for ${vehicleLabel} by ${customerName} (${custPhone}).`,
+                    'success',
+                    new Date().toISOString()
+                ]
+            );
+        }
 
         await customerActivityService.recordActivity({
             customerId: created.customerId,
@@ -809,7 +910,10 @@ class BookingsService {
 
     async assignBooking(bookingId, { vehicleId, driverId, assignmentId, rowIndex, slotIndex, rowCarFare }, user) {
         const existing = await bookingsRepo.findById(bookingId);
-        if (!existing) throw new AppError('Booking not found', 404);
+        if (!existing || existing.deletedAt) throw new AppError('Booking not found', 404);
+        if (['Cancelled', 'Completed'].includes(existing.status)) {
+            throw new AppError(`Cannot assign vehicle/driver to a ${existing.status} booking.`, 409);
+        }
 
         const { vehicle, driver, isReplacementDriver } = await this.validateVehicleAndDriverAssignment(vehicleId, driverId);
         const now = new Date().toISOString();
@@ -876,6 +980,20 @@ class BookingsService {
         }
 
         await this._emitDispatchNotifications(updated, vehicle, driver, isReplacementDriver, false);
+        if (existing.driverId && driver && existing.driverId !== driver.id) {
+            const prevDrv = await db.queryOne('SELECT userId, name FROM drivers WHERE id = ?', [existing.driverId]).catch(() => null);
+            const prevTarget = prevDrv?.userId || existing.driverId;
+            await db.execute(
+                `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt) VALUES (?, ?, ?, ?, 'warning', 0, ?)`,
+                [`notif-${randomUUID().slice(0, 8)}`, prevTarget, 'Trip Reassigned', `Booking #${bookingId.slice(0, 8)} has been reassigned to another driver/vehicle by Dispatch.`, now]
+            ).catch(() => {});
+        }
+        if (existing.ownerId && vehicle.ownerId && existing.ownerId !== vehicle.ownerId) {
+            await db.execute(
+                `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt) VALUES (?, ?, ?, ?, 'warning', 0, ?)`,
+                [`notif-${randomUUID().slice(0, 8)}`, existing.ownerId, 'Trip Reassigned', `Booking #${bookingId.slice(0, 8)} has been reassigned to another fleet partner by Dispatch.`, now]
+            ).catch(() => {});
+        }
         await customerActivityService.recordActivity({
             customerId: updated.customerId,
             bookingId: updated.id,
@@ -1033,7 +1151,13 @@ class BookingsService {
 
     async quoteBooking(bookingId, { carFare, decorationCharge, decorationTier, advancePercent }, user) {
         const existing = await bookingsRepo.findById(bookingId);
-        if (!existing) throw new AppError('Booking not found', 404);
+        if (!existing || existing.deletedAt) throw new AppError('Booking not found', 404);
+        if (['Cancelled', 'Completed'].includes(existing.status)) {
+            throw new AppError(`Cannot update quote on a ${existing.status} booking.`, 409);
+        }
+        if (existing.paymentStatus === 'paid') {
+            throw new AppError('Cannot overwrite fare on a booking that already has a verified payment.', 409);
+        }
 
         const decCharge = decorationCharge !== undefined ? Number(decorationCharge) : Number(existing.decorationCharge || 0);
         if (decCharge > 0 && existing.subType !== 'wedding_groom') {
@@ -1041,12 +1165,19 @@ class BookingsService {
         }
 
         const config = await pricingService.getConfig();
-        const advPct = Number(advancePercent ?? existing.advancePercent ?? config.eventWedding?.carAdvancePercent ?? 25);
+        const allFinSettings = await platformRepo.getAllSettings().catch(() => ({}));
+        const finCfg = allFinSettings.financials || {};
+        const defaultAdvPct = finCfg.advanceBookingPercent !== undefined ? Number(finCfg.advanceBookingPercent) : 20;
+        const advPct = Number(advancePercent ?? (Number(existing.advancePercent) > 0 ? existing.advancePercent : undefined) ?? config.eventWedding?.carAdvancePercent ?? defaultAdvPct);
         const carAdvance = Math.round(carFare * (advPct / 100));
         const advanceAmount = carAdvance + decCharge;
         const driverBalance = Math.max(0, carFare - carAdvance);
         const customerTotalPrice = carFare + decCharge;
         const decTier = decorationTier || (decCharge > 0 ? (existing.decorationTier || 'standard') : (existing.decorationTier || 'none'));
+
+        const commPct = existing.commissionPercent !== undefined && existing.commissionPercent !== null
+            ? Number(existing.commissionPercent)
+            : (finCfg.platformCommissionPercent !== undefined ? Number(finCfg.platformCommissionPercent) : 10);
 
         const updated = await bookingsRepo.updateFields(bookingId, {
             quoteStatus: 'quoted',
@@ -1057,6 +1188,7 @@ class BookingsService {
             advanceAmount,
             driverBalance,
             customerTotalPrice,
+            commissionPercent: commPct,
             price: `৳${carFare}`
         });
 
@@ -1101,16 +1233,22 @@ class BookingsService {
 
     async confirmQuote(bookingId, payload, user) {
         const existing = await bookingsRepo.findById(bookingId);
-        if (!existing) throw new AppError('Booking not found', 404);
+        if (!existing || existing.deletedAt) throw new AppError('Booking not found', 404);
 
         if (user.role !== 'admin' && existing.customerId !== user.userId) {
             throw new AppError('Forbidden: You can only confirm your own quotes', 403);
+        }
+        if (['Cancelled', 'Completed'].includes(existing.status)) {
+            throw new AppError(`Cannot confirm quote on a ${existing.status} booking.`, 409);
         }
         if (existing.quoteStatus === 'awaiting_quote') {
             throw new AppError('Quote has not been priced by admin yet', 400);
         }
         if (existing.quoteStatus === 'confirmed') {
             return redactBookingForRole(existing, user.role, user.userId);
+        }
+        if (user.role !== 'admin' && existing.quoteStatus !== 'quoted' && existing.paymentStatus !== 'paid' && existing.paymentMode !== 'cash') {
+            throw new AppError('Quote confirmation requires an issued admin quote or verified payment.', 400);
         }
 
         const updatePayload = {
@@ -1218,9 +1356,12 @@ class BookingsService {
         if (user.role === 'customer' && statusStr !== 'Cancelled') {
             throw new AppError('Forbidden: Customers can only cancel their own bookings.', 403);
         }
+        if (user.role === 'customer' && ['Ongoing', 'In Progress', 'Completed'].includes(existing.status)) {
+            throw new AppError(`Cannot cancel a trip that is already ${existing.status}.`, 409);
+        }
 
         const allowedTransitions = {
-            'Pending': ['Pending', 'Confirmed', 'In Progress', 'Ongoing', 'Completed', 'Cancelled'],
+            'Pending': ['Pending', 'Confirmed', 'In Progress', 'Ongoing', 'Cancelled'],
             'Confirmed': ['Confirmed', 'In Progress', 'Ongoing', 'Completed', 'Cancelled'],
             'In Progress': ['In Progress', 'Ongoing', 'Completed', 'Cancelled'],
             'Ongoing': ['Ongoing', 'In Progress', 'Completed', 'Cancelled'],
@@ -1235,12 +1376,13 @@ class BookingsService {
 
         let updatePayload;
         if (user.role !== 'admin') {
-            updatePayload = { status: statusStr };
+            updatePayload = { status: statusStr, ...(statusStr === 'Completed' ? { completedAt: new Date().toISOString() } : {}) };
         } else if (isObjectPayload && (newStatus.vehicleId || newStatus.driverId)) {
             const targetVehicleId = newStatus.vehicleId || existing.vehicleId;
             const { vehicle, driver, isReplacementDriver } = await this.validateVehicleAndDriverAssignment(targetVehicleId, newStatus.driverId);
             updatePayload = {
                 status: statusStr,
+                ...(statusStr === 'Completed' ? { completedAt: new Date().toISOString() } : {}),
                 vehicleId: vehicle.id,
                 vehicle: vehicle.name,
                 organizationId: vehicle.organizationId || null,
@@ -1253,27 +1395,40 @@ class BookingsService {
                 } : {})
             };
         } else {
-            updatePayload = { status: statusStr };
+            updatePayload = { status: statusStr, ...(statusStr === 'Completed' ? { completedAt: new Date().toISOString() } : {}) };
         }
 
         const updated = await bookingsRepo.updateStatus(id, updatePayload);
+        if (statusStr === 'Cancelled' && currentStatus !== 'Cancelled') {
+            try {
+                const vouchersRepo = require('../vouchers/vouchers.repository');
+                await vouchersRepo.rollbackRedemptionByBooking(id);
+            } catch (e) {
+                console.warn('[Bookings] Voucher rollback on cancel failed:', e?.message);
+            }
+        }
 
         if (existing.customerId) {
-            const driverInfo = typeof updatePayload === 'object' && updatePayload.driverName
-                ? ` Assigned Driver: ${updatePayload.driverName} (${updatePayload.driverPhone || 'Contact assigned'}).`
-                : '';
-            await db.execute(
-                `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
-                 VALUES (?, ?, ?, ?, ?, 0, ?)`,
-                [
-                    `notif-${randomUUID().slice(0, 8)}`,
-                    existing.customerId,
-                    `Trip Status Updated: ${statusStr}`,
-                    `Your booking for ${existing.vehicle || existing.service} is now marked as ${statusStr}.${driverInfo}`,
-                    statusStr === 'Confirmed' ? 'success' : 'info',
-                    new Date().toISOString()
-                ]
-            );
+            const notifCfg = (await platformRepo.getAllSettings().catch(() => ({})))?.notifications || {};
+            const skipConfirmNotif = statusStr === 'Confirmed' && notifCfg.smsCustomerConfirm === false;
+            const skipStartNotif = (statusStr === 'Ongoing' || statusStr === 'In Progress') && notifCfg.smsTripStarted === false;
+            if (!skipConfirmNotif && !skipStartNotif) {
+                const driverInfo = typeof updatePayload === 'object' && updatePayload.driverName
+                    ? ` Assigned Driver: ${updatePayload.driverName} (${updatePayload.driverPhone || 'Contact assigned'}).`
+                    : '';
+                await db.execute(
+                    `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+                     VALUES (?, ?, ?, ?, ?, 0, ?)`,
+                    [
+                        `notif-${randomUUID().slice(0, 8)}`,
+                        existing.customerId,
+                        `Trip Status Updated: ${statusStr}`,
+                        `Your booking for ${existing.vehicle || existing.service} is now marked as ${statusStr}.${driverInfo}`,
+                        statusStr === 'Confirmed' ? 'success' : 'info',
+                        new Date().toISOString()
+                    ]
+                );
+            }
         }
 
         if (typeof updatePayload === 'object' && updatePayload.driverName) {
@@ -1371,6 +1526,98 @@ class BookingsService {
             throw new AppError('Booking not found', 404);
         }
         return redactBookingForRole(restored, user.role, user.userId);
+    }
+
+    async applyOvertime(bookingId, { extraHours = 0, extraKm = 0 } = {}, user) {
+        if (!user || user.role !== 'admin') {
+            throw new AppError('Forbidden: Only administrators can apply overtime charges.', 403);
+        }
+        const booking = await bookingsRepo.findById(bookingId);
+        if (!booking || booking.deletedAt) {
+            throw new AppError('Booking not found', 404);
+        }
+
+        const safeExtraHours = Math.min(48, Math.max(0, Math.ceil(Number(extraHours || 0) || 0)));
+        const safeExtraKm = Math.min(2000, Math.max(0, Number(extraKm || 0) || 0));
+
+        const cfg = await pricingService.getConfig().catch(() => ({}));
+        const hourlyCats = Array.isArray(cfg?.hourly?.categories) ? cfg.hourly.categories : [];
+        const rawCat = String(booking.category || booking.vehicle || '').toLowerCase();
+        let matchedCat = hourlyCats.find(c => {
+            const cid = String(c.id || '').toLowerCase();
+            const cname = String(c.name || '').toLowerCase();
+            return cid === rawCat || cname === rawCat || (cid && rawCat.includes(cid.replace(/_/g, ' '))) || (cid && rawCat.includes(cid));
+        });
+        if (!matchedCat) {
+            matchedCat = hourlyCats.find(c => c.id === 'sedan_standard') || hourlyCats[0] || { id: 'sedan_standard', name: 'Standard', extraHour: 300, extraKm: 15 };
+        }
+        const hrRate = Number(matchedCat.extraHour ?? 300);
+        const kmRate = Number(matchedCat.extraKm ?? 15);
+        const overtimeCharge = Math.round(safeExtraHours * hrRate + safeExtraKm * kmRate);
+
+        if (overtimeCharge <= 0) {
+            throw new AppError('Extra hours or extra KM must produce a positive overtime charge.', 400);
+        }
+
+        const baseCarFare = (booking.carFare !== undefined && booking.carFare !== null && !Number.isNaN(Number(booking.carFare)))
+            ? Number(booking.carFare)
+            : Math.max(0, (parseInt(String(booking.price || '0').replace(/[^0-9]/g, ''), 10) || 0) - Number(booking.vatAmount || 0) - Number(booking.decorationCharge || 0));
+
+        const newCarFare = Math.round(baseCarFare + overtimeCharge);
+        const usedVatPct = Number(booking.vatPercent || 0);
+        const newVatAmount = Math.round(newCarFare * (usedVatPct / 100));
+        const decCharge = Number(booking.decorationCharge || 0);
+        const newCustomerTotal = Math.round(newCarFare + newVatAmount + decCharge);
+        const paidRow = await db.queryOne(
+            "SELECT COALESCE(SUM(amount), 0) AS totalPaid FROM payments WHERE bookingId = ? AND status = 'paid' AND deletedAt IS NULL",
+            [bookingId]
+        ).catch(() => null);
+        const paidAmount = Math.max(Number(booking.paidAmount || 0), Number(paidRow?.totalPaid || 0));
+        const newDriverBalance = Math.max(0, Math.round(newCustomerTotal - paidAmount));
+
+        const existingMeta = safeParseJson(booking.metadataJson, {}) || {};
+        const overtimeLog = Array.isArray(existingMeta.overtimeHistory) ? existingMeta.overtimeHistory : [];
+        overtimeLog.push({
+            extraHours: safeExtraHours,
+            extraKm: safeExtraKm,
+            hrRate,
+            kmRate,
+            overtimeCharge,
+            appliedBy: user.username || user.userId || 'admin',
+            appliedAt: new Date().toISOString()
+        });
+        existingMeta.overtimeHistory = overtimeLog;
+        existingMeta.totalOvertimeCharge = (Number(existingMeta.totalOvertimeCharge || 0)) + overtimeCharge;
+
+        const now = new Date().toISOString();
+        const updated = await bookingsRepo.updateFields(bookingId, {
+            carFare: newCarFare,
+            vatAmount: newVatAmount,
+            customerTotalPrice: newCustomerTotal,
+            price: `৳${newCustomerTotal.toLocaleString()}`,
+            driverBalance: newDriverBalance,
+            metadataJson: JSON.stringify(existingMeta),
+            updatedAt: now
+        });
+
+        try {
+            eventBus.emit('booking:updated', updated);
+        } catch (_) { }
+        if (this.io) {
+            this.io.to('admin').emit('booking_updated', { id: updated.id, status: updated.status, price: updated.price });
+            if (updated.customerId) this.io.to(`user_${updated.customerId}`).emit('booking_updated', redactBookingForRole(updated, 'customer', updated.customerId));
+            if (updated.ownerId) this.io.to(`owner_${updated.ownerId}`).emit('booking_updated', redactBookingForRole(updated, 'owner', updated.ownerId));
+        }
+
+        return {
+            success: true,
+            overtimeCharge,
+            extraHours: safeExtraHours,
+            extraKm: safeExtraKm,
+            hrRate,
+            kmRate,
+            booking: redactBookingForRole(updated, user.role, user.userId)
+        };
     }
 }
 

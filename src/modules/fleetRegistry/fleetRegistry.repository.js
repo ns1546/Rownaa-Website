@@ -52,17 +52,18 @@ class FleetRegistryRepository {
         const exec = tx || db;
         await exec.execute(
             `INSERT INTO organizations (
-                id, name, address, ownerName, ownerPhoto, phone, altPhone,
+                id, name, address, area, ownerName, ownerPhoto, phone, altPhone,
                 ownerPermanentAddress, ownerPresentAddress,
                 tradeLicenseNumber, tradeLicensePhoto, tradeLicenseExpiry,
                 ownerNidNumber, ownerNidFront, ownerNidBack, ownerTin,
                 payoutMethod, payoutDetailsJson, registrationCase, serviceDomain,
                 approvalStatus, registeredByAdminId, otpVerified, createdAt, updatedAt
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 org.id,
                 org.name,
                 org.address || null,
+                org.area || org.zone || null,
                 org.ownerName,
                 org.ownerPhoto || null,
                 org.phone,
@@ -164,14 +165,14 @@ class FleetRegistryRepository {
         await exec.execute(
             `INSERT INTO inventory (
                 id, name, category, categoryId, image, seats, bags, hasAc, serviceTags,
-                baseRate, isActive, ownerId, registration, createdAt,
+                baseRate, isActive, ownerId, registration, currentZone, createdAt,
                 organizationId, vehicleType, registrationCase, primaryDriverId, approvalStatus,
                 adminCategoryOverride, model, year, color,
                 equipmentChecklist, photosJson, documentsJson,
                 ownerName, ownerPhone, ownerPhoto, ownerPermanentAddress, ownerPresentAddress,
                 ownerNidNumber, ownerNidFront, ownerNidBack, ownerTin,
                 payoutMethod, payoutDetailsJson, registeredByAdminId
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 veh.id,
                 veh.name,
@@ -186,6 +187,7 @@ class FleetRegistryRepository {
                 veh.isActive !== false ? 1 : 0,
                 veh.ownerId || null,
                 veh.registration || 'DHAKA METRO',
+                veh.currentZone || veh.area || veh.ownerPresentAddress || null,
                 veh.createdAt,
                 veh.organizationId || null,
                 veh.vehicleType || 'car',
@@ -225,16 +227,19 @@ class FleetRegistryRepository {
     }
 
     async findVehicles({ approvalStatus, vehicleType, registrationCase, organizationId, ownerId, userOrgId, driverIds }) {
+        const aggExpr = db.isPostgres() ? "STRING_AGG(od.name, ', ')" : "GROUP_CONCAT(od.name, ', ')";
         let sql = `
             SELECT i.*,
                    o.name AS organizationName,
                    o.ownerName AS orgOwnerName,
                    o.phone AS orgPhone,
+                   o.area AS organizationArea,
                    d.name AS primaryDriverName,
                    d.phone AS primaryDriverPhone,
                    d.approvalStatus AS primaryDriverApprovalStatus,
                    d.licenseNumber AS primaryDriverLicense,
-                   d.photo AS primaryDriverPhoto
+                   d.photo AS primaryDriverPhoto,
+                   (SELECT ${aggExpr} FROM drivers od WHERE od.organizationId = i.organizationId AND od.deletedAt IS NULL) AS orgDriverNames
             FROM inventory i
             LEFT JOIN organizations o ON o.id = i.organizationId
             LEFT JOIN drivers d ON d.id = i.primaryDriverId
@@ -397,8 +402,8 @@ class FleetRegistryRepository {
     async createOwnerUser(tx, user) {
         const exec = tx || db;
         await exec.execute(
-            `INSERT INTO users (id, name, username, email, emailVerified, password, role, status, phone, organizationId, payoutMethodsJson, createdAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO users (id, name, username, email, emailVerified, password, role, status, phone, zones, organizationId, payoutMethodsJson, createdAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 user.id,
                 user.name,
@@ -409,13 +414,14 @@ class FleetRegistryRepository {
                 user.role || 'owner',
                 user.status || 'pending',
                 user.phone || null,
+                user.zones || 'Dhaka',
                 user.organizationId || null,
                 user.payoutMethodsJson || null,
                 user.createdAt
             ]
         );
         return await exec.queryOne(
-            'SELECT id, name, username, email, emailVerified, role, status, phone, organizationId, payoutMethodsJson, createdAt FROM users WHERE id = ?',
+            'SELECT id, name, username, email, emailVerified, role, status, phone, zones, organizationId, payoutMethodsJson, createdAt FROM users WHERE id = ?',
             [user.id]
         );
     }

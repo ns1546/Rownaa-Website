@@ -37,6 +37,15 @@ class PaymentsController {
         }
     }
 
+    async settleBalance(req, res, next) {
+        try {
+            const result = await paymentsService.settleRemainingBalance(req.params.bookingId, req.body || {}, req.user);
+            res.json({ success: true, ...result });
+        } catch (err) {
+            next(err);
+        }
+    }
+
     async initGateway(req, res, next) {
         try {
             const clientIp = req.ip || '127.0.0.1';

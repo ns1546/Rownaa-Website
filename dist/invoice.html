@@ -11,7 +11,7 @@
   <script src="js/mobile-ux.js?v=4" defer></script>
   <style>body.uber-theme.inv-body{color:#111315;background:#f7f7f5;justify-content:center;padding:32px 20px 80px;display:flex}.invoice-card{background:#fff;border:1px solid #1113151a;border-radius:16px;width:100%;max-width:780px;padding:36px;position:relative;box-shadow:0 6px 24px #1113150a}.inv-header{border-bottom:1px solid #11131517;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:24px;padding-bottom:20px;display:flex}.inv-brand{font-family:var(--font-display);letter-spacing:-.03em;color:#111315;font-size:1.5rem;font-weight:600}.inv-status{font-family:var(--font-mono);color:#0a6847;background:#0a684717;border-radius:6px;padding:4px 10px;font-size:.75rem;font-weight:500;display:inline-block}.meta-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-bottom:28px;display:grid}.meta-block h4{color:#6e747c;margin-bottom:6px;font-size:.75rem;font-weight:500}.meta-block p{color:#111315;font-size:.9375rem;line-height:1.5}.table-scroll-wrap{width:100%;margin-bottom:24px;overflow-x:auto}.inv-table{border-collapse:collapse;width:100%}.inv-table th{text-align:left;color:#6e747c;border-bottom:1px solid #1113151a;padding:10px 12px;font-size:.75rem;font-weight:500}.inv-table td{font-variant-numeric:tabular-nums;border-bottom:1px solid #11131512;padding:14px 12px;font-size:.875rem}.summary{width:280px;margin-left:auto}.sum-row{color:#4a4f56;font-variant-numeric:tabular-nums;justify-content:space-between;padding:6px 0;font-size:.875rem;display:flex}.sum-total{color:#111315;border-top:1px solid #1113151f;margin-top:8px;padding-top:12px;font-size:1.125rem;font-weight:600}.btn-print{color:#fff;cursor:pointer;background:#111315;border:none;border-radius:8px;align-items:center;gap:6px;height:36px;padding:0 14px;font-size:.8125rem;font-weight:500;display:inline-flex}.btn-print:hover{background:#0a6847}.inv-mobile-bar{display:none}.inv-lookup-row{flex-wrap:wrap;gap:8px;max-width:400px;margin:0 auto;display:flex}.inv-lookup-row input{flex:200px;min-width:0;height:42px;font-size:16px}.inv-lookup-row button{flex:none;height:42px}@media (width<=768px){body.uber-theme.inv-body{padding:14px 14px calc(86px + env(safe-area-inset-bottom))}.invoice-card{padding:20px 16px}.btn-print{display:none}.summary{width:100%;margin-left:0}.meta-grid{grid-template-columns:1fr;gap:14px}.inv-mobile-bar{z-index:940;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #1113151a;gap:10px;position:fixed;bottom:0;left:0;right:0;display:flex!important}.inv-mobile-btn{border-radius:8px;flex:1;justify-content:center;align-items:center;gap:6px;height:44px;font-size:.875rem;font-weight:500;display:inline-flex}.inv-mobile-btn.back{color:#111315;background:#f2f2ef;border:1px solid #1113151a}.inv-mobile-btn.print{color:#fff;background:#0a6847;border:none}}@media print{body.uber-theme.inv-body{background:#fff;padding:0}.invoice-card{box-shadow:none;border:none;padding:0}.btn-print,.inv-mobile-bar{display:none!important}}</style>
   <link rel="icon" type="image/png" href="/assets/rownaa-logo.XXdoLoq1.png" />
-  <link rel="stylesheet" crossorigin href="/assets/mobile-app.CuDMtuzf.css">
+  <link rel="stylesheet" crossorigin href="/assets/mobile-app.CDWZ1y6c.css">
   <link rel="stylesheet" crossorigin href="/assets/uber-theme.DKtrsHYR.css">
 </head>
 <body class="uber-theme inv-body">
@@ -20,7 +20,7 @@
   <div class="inv-header">
     <div>
       <h1 class="inv-brand">Rownaa</h1>
-      <div style="color:#4a4f56; font-size:0.875rem; margin-top:2px;">Official trip receipt</div>
+      <div id="inv-doc-subtitle" style="color:#4a4f56; font-size:0.875rem; margin-top:2px;">Official trip receipt</div>
     </div>
     <div style="display:flex; align-items:center; gap:12px;">
       <div style="text-align:right">
@@ -33,7 +33,7 @@
 
   <div class="meta-grid">
     <div class="meta-block">
-      <h4>Billed to</h4>
+      <h4 id="inv-billed-label">Billed to</h4>
       <p id="inv-customer">Name<br>Contact</p>
     </div>
     <div class="meta-block">
@@ -48,14 +48,14 @@
         <tr>
           <th>Description</th>
           <th>Date and time</th>
-          <th>Amount</th>
+          <th id="inv-amount-col-head">Amount</th>
         </tr>
       </thead>
       <tbody id="inv-items"></tbody>
     </table>
   </div>
 
-  <div class="summary">
+  <div class="summary" id="inv-summary-box">
     <div class="sum-row">
       <span>Subtotal</span>
       <span id="inv-subtotal">৳0</span>
@@ -142,21 +142,23 @@
       return;
     }
 
-    document.getElementById('inv-date').textContent = new Date().toLocaleDateString();
-    document.getElementById('inv-customer').innerHTML = `<b>${escHtml(b.customerName || 'Valued Customer')}</b><br>${escHtml(b.customerPhone || b.customerEmail || 'Contact on file')}`;
-    const payMetaLine = b.paymentMethod
-      ? `<br><span style="color:#4a4f56;font-size:0.78rem;">Method: ${escHtml(b.paymentMethod)}${b.transactionRef ? ' · Ref: ' + escHtml(b.transactionRef) : ''}</span>`
-      : '';
-    document.getElementById('inv-ref').innerHTML = `<b>${escHtml(String(b.id || '').slice(0, 8).toUpperCase())}</b><br>${escHtml((b.service || 'Rental').toUpperCase())}${payMetaLine}`;
-
-    if (b.quoteStatus === 'awaiting_quote') document.getElementById('inv-status').textContent = 'AWAITING QUOTE';
-    else if (b.paymentStatus === 'paid') document.getElementById('inv-status').textContent = 'PAID';
-    else if (b.paymentStatus === 'pending_verification') document.getElementById('inv-status').textContent = 'PENDING VERIFICATION';
-    else if (b.paymentStatus === 'rejected') document.getElementById('inv-status').textContent = 'PAYMENT REJECTED';
-    else if (b.status === 'Cancelled') document.getElementById('inv-status').textContent = 'CANCELLED';
-    else if (b.paymentMode === 'cash' || String(b.paymentMethod || '').toLowerCase().includes('cash')) document.getElementById('inv-status').textContent = 'CASH ON COMPLETION';
-    else if (b.status === 'Pending' || (b.paymentStatus || 'unpaid') === 'unpaid') document.getElementById('inv-status').textContent = 'PAYMENT DUE';
-    else document.getElementById('inv-status').textContent = 'CONFIRMED';
+    let meUser = null;
+    try {
+      const meRes = await fetch('/api/auth/me', { credentials: 'include' });
+      if (meRes.ok) {
+        const meData = await meRes.json();
+        meUser = meData?.user || null;
+      }
+    } catch (_) {}
+    if (!meUser) {
+      try {
+        const rawU = localStorage.getItem('rownaa_user');
+        if (rawU) meUser = JSON.parse(rawU);
+      } catch (_) {}
+    }
+    const userRole = String(meUser?.role || '').toLowerCase();
+    const isDriverView = (userRole === 'driver' || userRole === 'owner')
+      || (urlParams.get('view') === 'driver' && userRole !== 'customer');
 
     const isAmbulance = b.serviceType === 'ambulance' || String(b.service || '').toLowerCase().includes('ambulance');
     const isEventWedding = b.serviceType === 'event_wedding' || String(b.service || '').toLowerCase().includes('event') || String(b.service || '').toLowerCase().includes('wedding');
@@ -168,6 +170,124 @@
     if (hasExplicitCustomerTotal) total = Number(b.customerTotalPrice);
     else if (hasExplicitCarFare) total = Number(b.carFare) + decCharge;
     else total = parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0;
+
+    const explicitPaid = Number(b.paidAmount || 0);
+    const advPctInv = Number(b.advancePercent ?? 0);
+    const inferredAdvancePaid = (b.paymentStatus === 'paid')
+      ? (explicitPaid > 0
+        ? explicitPaid
+        : ((Number(b.advanceAmount) > 0 && Number(b.driverBalance) > 0) ? Number(b.advanceAmount) : total))
+      : 0;
+    const dueAfterTripInv = b.quoteStatus === 'awaiting_quote'
+      ? 0
+      : Math.max(0, total - inferredAdvancePaid);
+
+    document.getElementById('inv-date').textContent = new Date().toLocaleDateString();
+    document.getElementById('inv-customer').innerHTML = `<b>${escHtml(b.customerName || 'Valued Customer')}</b><br>${escHtml(b.customerPhone || b.customerEmail || 'Contact on file')}`;
+    const payMetaLine = (!isDriverView && b.paymentMethod)
+      ? `<br><span style="color:#4a4f56;font-size:0.78rem;">Method: ${escHtml(b.paymentMethod)}${b.transactionRef ? ' · Ref: ' + escHtml(b.transactionRef) : ''}</span>`
+      : '';
+    document.getElementById('inv-ref').innerHTML = `<b>${escHtml(String(b.id || '').slice(0, 8).toUpperCase())}</b><br>${escHtml((b.service || 'Rental').toUpperCase())}${payMetaLine}`;
+
+    if (b.quoteStatus === 'awaiting_quote') document.getElementById('inv-status').textContent = 'AWAITING QUOTE';
+    else if (isDriverView) document.getElementById('inv-status').textContent = String(b.status || 'CONFIRMED').toUpperCase();
+    else if (b.status === 'Cancelled') document.getElementById('inv-status').textContent = 'CANCELLED';
+    else if (b.status === 'Completed' && b.paymentStatus === 'paid' && dueAfterTripInv <= 0) document.getElementById('inv-status').textContent = 'PAID';
+    else if (b.paymentStatus === 'paid') document.getElementById('inv-status').textContent = dueAfterTripInv > 0 ? 'ADVANCE PAID' : 'ADVANCE PAID · PENDING COMPLETION';
+    else if (b.paymentStatus === 'pending_verification') document.getElementById('inv-status').textContent = 'VERIFICATION PENDING';
+    else if (b.paymentStatus === 'rejected') document.getElementById('inv-status').textContent = 'PAYMENT REJECTED';
+    else if (b.paymentMode === 'cash' || String(b.paymentMethod || '').toLowerCase().includes('cash')) document.getElementById('inv-status').textContent = 'PAYMENT DETAILS';
+    else if (b.status === 'Pending' || (b.paymentStatus || 'unpaid') === 'unpaid') document.getElementById('inv-status').textContent = 'PAYMENT DUE';
+    else document.getElementById('inv-status').textContent = 'CONFIRMED';
+
+    let commPctDefault = 10;
+    let vatPctSetting = 5;
+    let vatEnabledSetting = true;
+    try {
+      const sr = await fetch('/api/settings');
+      if (sr.ok) {
+        const sd = await sr.json();
+        const fin = sd?.settings?.financials;
+        if (fin) {
+          vatEnabledSetting = fin.vatEnabled !== false;
+          vatPctSetting = vatEnabledSetting ? Number(fin.vatPercent ?? 5) : 0;
+          commPctDefault = Number(fin.platformCommissionPercent ?? 10);
+        }
+        const idt = sd?.settings?.identity;
+        const footerEl = document.getElementById('inv-footer-identity');
+        if (footerEl && idt) {
+          const parts = [idt.companyName || 'Rownaa Mobility'];
+          if (idt.supportEmail) parts.push(`Support: ${idt.supportEmail}`);
+          if (idt.supportPhone) parts.push(idt.supportPhone);
+          footerEl.textContent = parts.join(' · ');
+        }
+      }
+    } catch (_) {}
+
+    if (isDriverView) {
+      const subEl = document.getElementById('inv-doc-subtitle');
+      if (subEl) subEl.textContent = 'Official trip receipt · Driver copy';
+      const footerElDrv = document.getElementById('inv-footer-identity');
+      if (footerElDrv && /Tax Invoice/i.test(footerElDrv.textContent || '')) {
+        footerElDrv.textContent = 'Rownaa Mobility · Partner Trip Statement';
+      }
+      const billedEl = document.getElementById('inv-billed-label');
+      if (billedEl) billedEl.textContent = 'Customer';
+      const amtCol = document.getElementById('inv-amount-col-head');
+      if (amtCol) amtCol.textContent = 'Trip Fare';
+      const backLink = document.querySelector('#inv-mobile-bar a.inv-mobile-btn.back');
+      if (backLink) backLink.href = 'owner-panel.html';
+
+      const hasExplicitCarFare = b.carFare !== undefined && b.carFare !== null && !isNaN(Number(b.carFare));
+      const tripFare = hasExplicitCarFare
+        ? Number(b.carFare)
+        : (parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0);
+      const commPct = (b.commissionPercent !== undefined && b.commissionPercent !== null)
+        ? Number(b.commissionPercent)
+        : commPctDefault;
+      const commAmt = Math.round(tripFare * (commPct / 100));
+      const netEarn = Math.max(0, tripFare - commAmt);
+      const hasExplicitDrvBal = b.driverBalance !== undefined && b.driverBalance !== null && !isNaN(Number(b.driverBalance));
+      const collectFromCustomer = (b.quoteStatus === 'awaiting_quote' && tripFare === 0)
+        ? 0
+        : (hasExplicitDrvBal && Number(b.driverBalance) > 0
+          ? Number(b.driverBalance)
+          : ((b.paymentStatus !== 'paid') ? tripFare : 0));
+
+      const zoneDesc = b.pickupLocation ? `Route: ${escHtml(b.pickupLocation)} → ${escHtml(b.dropoffLocation || 'Destination')}` : `Zone: ${escHtml(b.zone || 'Dhaka')}`;
+      document.getElementById('inv-items').innerHTML = `
+        <tr>
+          <td><b>${escHtml(b.vehicle || b.service || 'Assigned Vehicle')}</b><br><span style="color:#4a4f56;font-size:0.8125rem">${zoneDesc}</span></td>
+          <td>${escHtml(b.dateTime || '')}</td>
+          <td>${b.quoteStatus === 'awaiting_quote' ? 'Pending quote' : '৳' + tripFare.toLocaleString()}</td>
+        </tr>`;
+
+      const sumBox = document.getElementById('inv-summary-box');
+      if (sumBox) {
+        if (b.quoteStatus === 'awaiting_quote') {
+          sumBox.innerHTML = `<div class="sum-row sum-total"><span>Trip Fare</span><span>Pending quote</span></div>`;
+        } else {
+          sumBox.innerHTML = `
+            <div class="sum-row">
+              <span>Trip Fare</span>
+              <span>৳${tripFare.toLocaleString()}</span>
+            </div>
+            <div class="sum-row">
+              <span>Platform Commission (${commPct}%)</span>
+              <span>-৳${commAmt.toLocaleString()}</span>
+            </div>
+            <div class="sum-row sum-total">
+              <span>Your Net Earning</span>
+              <span>৳${netEarn.toLocaleString()}</span>
+            </div>
+            <div class="sum-row" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(10,104,71,0.08);color:#0a6847;font-weight:600;">
+              <span>Collect from Customer</span>
+              <span>৳${collectFromCustomer.toLocaleString()}</span>
+            </div>`;
+        }
+      }
+      return;
+    }
 
     const vatLabelEl = document.getElementById('inv-vat-label');
     let base = total;
@@ -195,26 +315,18 @@
         }
       }
     } else {
-      let vatPct = 5;
-      try {
-        const sr = await fetch('/api/settings');
-        if (sr.ok) {
-          const sd = await sr.json();
-          const fin = sd?.settings?.financials;
-          if (fin) vatPct = fin.vatEnabled === false ? 0 : Number(fin.vatPercent ?? 5);
-          const idt = sd?.settings?.identity;
-          const footerEl = document.getElementById('inv-footer-identity');
-          if (footerEl && idt) {
-            const parts = [idt.companyName || 'Rownaa Mobility'];
-            if (idt.supportEmail) parts.push(`Support: ${idt.supportEmail}`);
-            if (idt.supportPhone) parts.push(idt.supportPhone);
-            footerEl.textContent = parts.join(' · ');
-          }
-        }
-      } catch (_) {}
+      const hasExplicitVat = b.vatAmount !== undefined && b.vatAmount !== null && !isNaN(Number(b.vatAmount)) && Number(b.vatAmount) > 0;
+      const vatPct = (b.vatPercent !== undefined && b.vatPercent !== null && (hasExplicitVat || hasExplicitCarFare))
+        ? Number(b.vatPercent)
+        : vatPctSetting;
       if (vatLabelEl) vatLabelEl.textContent = `VAT (${vatPct}%)`;
-      base = vatPct > 0 ? Math.round(total / (1 + vatPct / 100)) : total;
-      vat = total - base;
+      if (hasExplicitCarFare && hasExplicitCustomerTotal && Number(b.customerTotalPrice) > Number(b.carFare)) {
+        base = Number(b.carFare);
+        vat = hasExplicitVat ? Number(b.vatAmount) : (total - base);
+      } else {
+        base = vatPct > 0 ? Math.round(total / (1 + vatPct / 100)) : total;
+        vat = total - base;
+      }
       itemsHtml = `<tr><td><b>${escHtml(b.vehicle || 'Assigned Vehicle')}</b><br><span style="color:#4a4f56;font-size:0.8125rem">Zone: ${escHtml(b.zone || b.pickupLocation || 'Dhaka')}</span></td><td>${escHtml(b.dateTime || '')}</td><td>${total > 0 ? '৳' + base.toLocaleString() : 'Pending fare'}</td></tr>`;
     }
 
@@ -222,6 +334,35 @@
     document.getElementById('inv-subtotal').textContent = b.quoteStatus === 'awaiting_quote' ? 'Pending quote' : `৳${base.toLocaleString()}`;
     document.getElementById('inv-vat').textContent = b.quoteStatus === 'awaiting_quote' ? 'Pending quote' : `৳${vat.toLocaleString()}`;
     document.getElementById('inv-total').textContent = b.quoteStatus === 'awaiting_quote' ? 'Pending quote' : `৳${total.toLocaleString()}`;
+
+    const custSumBox = document.getElementById('inv-summary-box');
+    if (custSumBox && b.quoteStatus !== 'awaiting_quote' && total > 0) {
+      const advRowLabel = b.paymentStatus === 'paid'
+        ? `Advance Paid${advPctInv > 0 ? ' (' + advPctInv + '%)' : ''}`
+        : (b.paymentStatus === 'pending_verification'
+          ? `Advance Submitted${advPctInv > 0 ? ' (' + advPctInv + '%)' : ''}`
+          : `Advance Due${advPctInv > 0 ? ' (' + advPctInv + '%)' : ''}`);
+      const advDisplayAmt = b.paymentStatus === 'paid'
+        ? inferredAdvancePaid
+        : (Number(b.advanceAmount) > 0 ? Number(b.advanceAmount) : 0);
+      const dueDisplayAmt = b.paymentStatus === 'paid'
+        ? dueAfterTripInv
+        : Math.max(0, total - advDisplayAmt);
+      const splitWrap = document.createElement('div');
+      splitWrap.id = 'inv-payment-split-rows';
+      splitWrap.style.marginTop = '8px';
+      splitWrap.innerHTML = `
+        <div class="sum-row" style="color:${b.paymentStatus === 'paid' ? '#0a6847' : '#4a4f56'};font-weight:600;">
+          <span>${escHtml(advRowLabel)}</span>
+          <span>৳${Number(advDisplayAmt).toLocaleString()}</span>
+        </div>
+        <div class="sum-row" style="color:${dueDisplayAmt > 0 ? '#b91c1c' : '#0a6847'};font-weight:700;">
+          <span>Due After Trip Completion</span>
+          <span>৳${Number(dueDisplayAmt).toLocaleString()}</span>
+        </div>
+      `;
+      custSumBox.appendChild(splitWrap);
+    }
   });
 </script>
 

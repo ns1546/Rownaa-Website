@@ -1,4 +1,5 @@
 const reviewsService = require('./reviews.service');
+const db = require('../../config/db');
 
 function redactReview(r, req) {
     if (!r) return r;
@@ -6,14 +7,23 @@ function redactReview(r, req) {
     if (isAdmin) return r;
     const isAuthor = req?.user?.userId && r.customerId && r.customerId === req.user.userId;
     if (isAuthor) return r;
-    const { customerId: _cid, adminRespondedBy: _arb, userFeeling: _uf, ...safe } = r;
+    const { customerId: _cid, adminRespondedBy: _arb, userFeeling: _uf, bookingOwnerId: _boid, bookingDriverId: _bdid, ...safe } = r;
     return safe;
 }
 
 class ReviewsController {
     async getAll(req, res, next) {
         try {
-            const reviews = (await reviewsService.getAll()).map(r => redactReview(r, req));
+            let list = await reviewsService.getAll();
+            if (req.user && (req.user.role === 'owner' || req.user.role === 'driver')) {
+                const drvRows = await db.queryAll('SELECT id FROM drivers WHERE userId = ? AND deletedAt IS NULL', [req.user.userId]).catch(() => []);
+                const myDriverIds = new Set([req.user.userId, ...drvRows.map(d => d.id)]);
+                list = list.filter(r =>
+                    (r.bookingOwnerId && r.bookingOwnerId === req.user.userId)
+                    || (r.bookingDriverId && myDriverIds.has(r.bookingDriverId))
+                );
+            }
+            const reviews = list.map(r => redactReview(r, req));
             res.json({ success: true, count: reviews.length, reviews });
         } catch (err) {
             next(err);

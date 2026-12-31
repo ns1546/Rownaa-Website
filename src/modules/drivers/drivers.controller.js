@@ -82,6 +82,31 @@ class DriversController {
             next(err);
         }
     }
+
+    async update(req, res, next) {
+        try {
+            const updated = await driversService.updateDriver(req.params.id, req.body, req.user);
+            res.json({
+                success: true,
+                message: 'Driver details updated successfully',
+                driver: updated
+            });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async remove(req, res, next) {
+        try {
+            await driversService.deleteDriver(req.params.id, req.user);
+            res.json({
+                success: true,
+                message: 'Driver removed successfully'
+            });
+        } catch (err) {
+            next(err);
+        }
+    }
 }
 
 module.exports = new DriversController();

@@ -119,6 +119,55 @@ class PlatformRepository {
         );
         return this.findPayoutByBookingId(p.bookingId);
     }
+
+    // --- Driver / Partner Withdrawal Requests ---
+    async listPayoutRequests(ownerId = null) {
+        if (ownerId) {
+            return await db.queryAll('SELECT * FROM payout_requests WHERE ownerId = ? ORDER BY createdAt DESC', [ownerId]);
+        }
+        return await db.queryAll('SELECT * FROM payout_requests ORDER BY createdAt DESC');
+    }
+
+    async findPayoutRequestById(id, tx = null) {
+        const exec = tx || db;
+        return await exec.queryOne('SELECT * FROM payout_requests WHERE id = ?', [id]);
+    }
+
+    async createPayoutRequest(reqRow, tx = null) {
+        const exec = tx || db;
+        await exec.execute(
+            `INSERT INTO payout_requests (
+                id, ownerId, driverId, requesterName, requesterPhone,
+                amount, method, accountNumber, accountDetails, status, reference, paidAt, paidBy, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                reqRow.id,
+                reqRow.ownerId,
+                reqRow.driverId || null,
+                reqRow.requesterName || null,
+                reqRow.requesterPhone || null,
+                reqRow.amount,
+                reqRow.method,
+                reqRow.accountNumber,
+                reqRow.accountDetails || null,
+                reqRow.status || 'Pending',
+                reqRow.reference || null,
+                reqRow.paidAt || null,
+                reqRow.paidBy || null,
+                reqRow.createdAt
+            ]
+        );
+        return this.findPayoutRequestById(reqRow.id, tx);
+    }
+
+    async markPayoutRequestPaid(id, { reference, paidAt, paidBy }, tx = null) {
+        const exec = tx || db;
+        await exec.execute(
+            `UPDATE payout_requests SET status = 'Paid', reference = ?, paidAt = ?, paidBy = ? WHERE id = ?`,
+            [reference || null, paidAt, paidBy || null, id]
+        );
+        return this.findPayoutRequestById(id, tx);
+    }
 }
 
 module.exports = new PlatformRepository();

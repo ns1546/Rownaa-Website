@@ -22,7 +22,7 @@
   <script src="js/mobile-ux.js?v=6" defer></script>
   <link rel="icon" type="image/png" href="/assets/rownaa-logo.XXdoLoq1.png" />
   <link rel="stylesheet" crossorigin href="/assets/main.DmUKweBO.css">
-  <link rel="stylesheet" crossorigin href="/assets/mobile-app.CuDMtuzf.css">
+  <link rel="stylesheet" crossorigin href="/assets/mobile-app.CDWZ1y6c.css">
 </head>
 
 <body class="uber-theme">
@@ -447,11 +447,8 @@
                         <div class="bf-field">
                           <label for="hf-duration">Duration</label>
                           <select id="hf-duration">
-                            <option>2 Hours</option>
-                            <option>4 Hours</option>
-                            <option>6 Hours</option>
-                            <option>8 Hours</option>
-                            <option>Full Day</option>
+                            <option value="4">4 Hours (40 km)</option>
+                            <option value="10">10 Hours (100 km)</option>
                           </select>
                         </div>
                         <div class="bf-field">
@@ -481,11 +478,11 @@
                       <div class="bf-row">
                         <div class="bf-field">
                           <label for="ic-from">From</label>
-                          <input type="text" id="ic-from" value="Dhaka" placeholder="Origin city or street address" />
+                          <input type="text" id="ic-from" value="" placeholder="Origin city or street address" />
                         </div>
                         <div class="bf-field">
                           <label for="ic-to">To</label>
-                          <input type="text" id="ic-to" value="Chittagong" placeholder="Any city, upazila, or landmark" />
+                          <input type="text" id="ic-to" value="" placeholder="Any city, upazila, or landmark" />
                         </div>
                         <div class="bf-field">
                           <label for="ic-date">Date</label>
@@ -519,7 +516,7 @@
                       <div class="bf-row">
                         <div class="bf-field">
                           <label for="tf-from">From</label>
-                          <input type="text" id="tf-from" value="Dhaka" placeholder="Starting city or pickup area" />
+                          <input type="text" id="tf-from" value="" placeholder="Starting city or pickup area" />
                         </div>
                         <div class="bf-field">
                           <label for="tf-duration">Duration</label>

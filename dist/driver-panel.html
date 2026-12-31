@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -12,7 +13,9 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet" />
   <script>
     if (window.location.protocol !== 'file:') {
       const s = document.createElement('script');
@@ -36,7 +39,7 @@
         return true;
       }
       if (window.hydrateStatePromise) {
-        try { await window.hydrateStatePromise; } catch (_) {}
+        try { await window.hydrateStatePromise; } catch (_) { }
       }
       const user = (window.AppState && window.AppState.user) || window.rownaaSession;
       if (!user || (user.role !== 'driver' && user.role !== 'owner' && user.role !== 'admin')) {
@@ -48,7 +51,7 @@
         try {
           window.location.replace('owner-panel.html' + (window.location.search || '') + (window.location.hash || ''));
           return false;
-        } catch (_) {}
+        } catch (_) { }
       }
       document.documentElement.classList.remove('auth-checking');
       return true;
@@ -57,12 +60,13 @@
   </script>
   <script src="js/bookings.js"></script>
   <script src="js/notifications.js"></script>
-  <style>:root{--bg:#090a0d;--card:#12141a;--elevated:#1a1d24;--accent:#d4ff00;--text:#f5f5f7;--muted:#9ca3af;--border:#ffffff1a;--success:#10b981;--warning:#f59e0b}*{box-sizing:border-box}body{background:var(--bg);color:var(--text);min-height:100vh;margin:0;font-family:Inter,sans-serif}.drv-header{background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 24px;display:flex}.drv-brand{align-items:center;gap:10px;font-family:Plus Jakarta Sans,sans-serif;font-size:1.1rem;font-weight:800;display:flex}.drv-actions{align-items:center;gap:10px;display:flex}.btn{cursor:pointer;border:1px solid var(--border);background:var(--elevated);color:var(--text);border-radius:8px;align-items:center;gap:6px;padding:9px 14px;font-size:.84rem;font-weight:600;text-decoration:none;display:inline-flex}.btn-primary{background:var(--accent);color:#090a0d;border:none}.btn-success{background:var(--success);color:#fff;border:none}.wrap{max-width:1100px;margin:0 auto;padding:24px 18px 80px}.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:24px;display:grid}.kpi-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px}.kpi-val{color:var(--accent);margin-top:4px;font-size:1.65rem;font-weight:800}.trip-card{background:var(--card);border:1px solid var(--border);border-radius:14px;flex-direction:column;gap:12px;margin-bottom:14px;padding:18px;display:flex}.trip-top{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;display:flex}.badge{color:var(--accent);background:#d4ff0024;border-radius:999px;padding:4px 10px;font-size:.75rem;font-weight:700}.badge-ok{color:var(--success);background:#10b98129}.badge-warn{color:var(--warning);background:#f59e0b29}@media (width<=640px){.drv-header{gap:10px;padding:12px 14px}.drv-brand{font-size:.96rem}.drv-actions{justify-content:space-between;gap:8px;width:100%}.drv-actions .btn{padding:7px 10px;font-size:.76rem}.wrap{padding:16px 12px 72px}.kpi-grid{gap:8px;margin-bottom:16px}.kpi-card{text-align:center;padding:12px 10px}.kpi-val{font-size:1.35rem}.drv-pass-btn{justify-content:center;width:100%}}</style>
+  <style>:root{--bg:#090a0d;--card:#12141a;--elevated:#1a1d24;--accent:#d4ff00;--text:#f5f5f7;--muted:#9ca3af;--border:#ffffff1a;--success:#10b981;--warning:#f59e0b}*{box-sizing:border-box}body{background:var(--bg);color:var(--text);min-height:100vh;margin:0;font-family:Inter,sans-serif}.drv-header{background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 24px;display:flex}.drv-brand{align-items:center;gap:10px;font-family:Plus Jakarta Sans,sans-serif;font-size:1.1rem;font-weight:800;display:flex}.drv-actions{align-items:center;gap:10px;display:flex}.btn{cursor:pointer;border:1px solid var(--border);background:var(--elevated);color:var(--text);border-radius:8px;align-items:center;gap:6px;padding:9px 14px;font-size:.84rem;font-weight:600;text-decoration:none;display:inline-flex}.btn-primary{background:var(--accent);color:#090a0d;border:none}.btn-success{background:var(--success);color:#fff;border:none}.wrap{max-width:1100px;margin:0 auto;padding:24px 18px 80px}.kpi-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px;margin-bottom:24px;display:grid}.kpi-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px}.kpi-val{color:var(--accent);margin-top:4px;font-size:1.65rem;font-weight:800}.trip-card{background:var(--card);border:1px solid var(--border);border-radius:14px;flex-direction:column;gap:12px;margin-bottom:14px;padding:18px;display:flex}.trip-top{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;display:flex}.badge{color:var(--accent);background:#d4ff0024;border-radius:999px;padding:4px 10px;font-size:.75rem;font-weight:700}.badge-ok{color:var(--success);background:#10b98129}.badge-warn{color:var(--warning);background:#f59e0b29}@media (width<=640px){.drv-header{gap:10px;padding:12px 14px}.drv-brand{font-size:.96rem}.drv-actions{justify-content:space-between;gap:8px;width:100%}.drv-actions .btn{padding:7px 10px;font-size:.76rem}.wrap{padding:16px 12px 72px}.kpi-grid{gap:8px;margin-bottom:16px}.kpi-card{text-align:center;padding:12px 10px}.kpi-val{font-size:1.35rem}.drv-pass-btn{justify-content:center;width:100%}}</style>
   <link rel="icon" type="image/png" href="/assets/rownaa-logo.XXdoLoq1.png" />
   <script src="js/portal-theme.js?v=4"></script>
-  <script type="module" crossorigin src="/assets/modulepreload-polyfill.axk1WA_r.js"></script>
+  <script type="module" crossorigin src="/assets/modulepreload-polyfill.CXA_5Xbc.js"></script>
   <link rel="stylesheet" crossorigin href="/assets/portal-bw-theme.IgteXCFj.css">
 </head>
+
 <body>
   <header class="drv-header">
     <div class="drv-brand">
@@ -77,10 +81,12 @@
   </header>
 
   <main class="wrap">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+    <div
+      style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
       <div>
         <h1 style="margin:0;font-size:1.5rem;">Assigned Dispatch Schedule</h1>
-        <p style="margin:4px 0 0;color:var(--muted);font-size:0.88rem;">View live bookings assigned to you, start trips on pickup, and mark completion cleanly.</p>
+        <p style="margin:4px 0 0;color:var(--muted);font-size:0.88rem;">View live bookings assigned to you, start trips
+          on pickup, and mark completion cleanly.</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <label for="drv-filter-status" style="font-size:0.82rem;color:var(--muted);">Filter:</label>
@@ -90,7 +96,8 @@
           <option value="In Progress">In Progress</option>
           <option value="Completed">Completed</option>
         </select>
-        <button type="button" class="btn btn-primary" onclick="loadDriverTrips()"><i class="ph ph-arrows-clockwise"></i> Refresh</button>
+        <button type="button" class="btn btn-primary" onclick="loadDriverTrips()"><i class="ph ph-arrows-clockwise"></i>
+          Refresh</button>
       </div>
     </div>
 
@@ -107,24 +114,78 @@
         <div style="font-size:0.8rem;color:var(--muted);">Completed Trips</div>
         <div class="kpi-val" id="drv-kpi-completed" style="color:var(--success);">0</div>
       </div>
+      <div class="kpi-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div style="font-size:0.8rem;color:var(--muted);">Pending Payout</div>
+          <button type="button" id="drv-btn-withdraw" class="btn btn-primary" style="padding:4px 10px;font-size:0.74rem;" disabled onclick="openDriverWithdrawModal()">Withdraw</button>
+        </div>
+        <div class="kpi-val" id="drv-kpi-pending-payout" style="color:#fbbf24;">৳ 0</div>
+      </div>
+      <div class="kpi-card">
+        <div style="font-size:0.8rem;color:var(--muted);">Total Earned from Rowna</div>
+        <div class="kpi-val" id="drv-kpi-earned-rowna" style="color:var(--accent);">৳ 0</div>
+      </div>
     </div>
 
     <section id="drv-trips-container" aria-live="polite" style="margin-bottom:28px;">
       <div style="color:var(--muted);padding:24px;text-align:center;">Loading assigned trips...</div>
     </section>
 
+    <section class="trip-card" id="drv-payout-requests-section" aria-label="Payout Requests" style="margin-bottom:28px;">
+      <div class="trip-top">
+        <div>
+          <strong style="font-size:1rem;"><i class="ph-fill ph-wallet" style="color:var(--accent);"></i> Payout Requests</strong>
+          <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">Track Pending and Paid withdrawals to your saved bKash, Nagad, or Bank account</div>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="loadDriverFeedbackAndPayouts()"><i class="ph ph-arrows-clockwise"></i> Refresh</button>
+      </div>
+      <div id="drv-payout-requests-list" style="font-size:0.86rem;color:#d4d4d8;">No payout requests yet.</div>
+    </section>
+
+    <div id="drv-withdraw-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.72);align-items:center;justify-content:center;padding:16px;">
+      <div style="width:100%;max-width:440px;background:var(--surface,#141417);border:1px solid var(--border);border-radius:14px;padding:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <strong style="font-size:1.05rem;">Request Payout Withdrawal</strong>
+          <button type="button" class="btn" style="padding:4px 8px;" onclick="closeDriverWithdrawModal()">✕</button>
+        </div>
+        <div style="font-size:0.84rem;color:var(--muted);margin-bottom:12px;">Available Pending Payout: <strong id="drv-withdraw-avail" style="color:#fbbf24;">৳ 0</strong></div>
+        <div id="drv-withdraw-methods" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="btn" onclick="closeDriverWithdrawModal()">Cancel</button>
+          <button type="button" id="drv-btn-submit-withdraw" class="btn btn-primary" onclick="submitDriverWithdraw()">Submit Request</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="trip-card" id="drv-feedback-section" aria-label="Trip Feedback and Admin Responses" style="margin-bottom:28px;">
+      <div class="trip-top">
+        <div>
+          <strong style="font-size:1rem;"><i class="ph-fill ph-chats-circle" style="color:var(--accent);"></i> Trip Feedback &amp; Official Admin Responses</strong>
+          <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">Customer feedback and Admin resolutions related to your trips</div>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="loadDriverFeedbackAndPayouts()"><i class="ph ph-arrows-clockwise"></i> Refresh</button>
+      </div>
+      <div id="drv-feedback-list" style="font-size:0.86rem;color:#d4d4d8;">Loading feedback...</div>
+    </section>
+
     <section class="trip-card" id="drv-live-map-section" aria-label="Live Car GPS and Customer Route Map">
       <div class="trip-top">
         <div>
-          <strong style="font-size:1rem;"><i class="ph-fill ph-navigation-arrow" style="color:var(--accent);"></i> Live Car GPS &amp; Customer Location Map</strong>
-          <div id="drv-gps-status" style="font-size:0.78rem;color:var(--muted);margin-top:2px;">Click "Broadcast Live Car GPS" to update your car position for Customers &amp; Admin.</div>
+          <strong style="font-size:1rem;"><i class="ph-fill ph-navigation-arrow" style="color:var(--accent);"></i> Live
+            Car GPS &amp; Customer Location Map</strong>
+          <div id="drv-gps-status" style="font-size:0.78rem;color:var(--muted);margin-top:2px;">Click "Broadcast Live
+            Car GPS" to update your car position for Customers &amp; Admin.</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" onclick="broadcastDriverGpsPing(true)"><i class="ph-bold ph-crosshair"></i> Broadcast Live Car GPS</button>
-          <button type="button" class="btn" onclick="refreshDriverLiveMap()"><i class="ph ph-arrows-clockwise"></i> Refresh Map</button>
+          <button type="button" class="btn btn-primary" onclick="broadcastDriverGpsPing(true)"><i
+              class="ph-bold ph-crosshair"></i> Broadcast Live Car GPS</button>
+          <button type="button" class="btn" onclick="refreshDriverLiveMap()"><i class="ph ph-arrows-clockwise"></i>
+            Refresh Map</button>
         </div>
       </div>
-      <div id="drv-map-canvas" style="width:100%;height:300px;border-radius:12px;overflow:hidden;border:1px solid var(--border);background:#090b10;"></div>
+      <div id="drv-map-canvas"
+        style="width:100%;height:300px;border-radius:12px;overflow:hidden;border:1px solid var(--border);background:#090b10;">
+      </div>
     </section>
 
     <section class="trip-card" id="drv-password-section" aria-label="Security & Password">
@@ -133,21 +194,26 @@
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:10px;">
         <div>
-          <label for="drv-curr-pass" style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;">Current Password</label>
+          <label for="drv-curr-pass"
+            style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;">Current Password</label>
           <input id="drv-curr-pass" type="password" class="btn" style="width:100%;" placeholder="Current password" />
         </div>
         <div>
-          <label for="drv-new-pass" style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;">New Password (min 6 chars)</label>
+          <label for="drv-new-pass" style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;">New
+            Password (min 6 chars)</label>
           <input id="drv-new-pass" type="password" class="btn" style="width:100%;" placeholder="New password" />
         </div>
         <div>
-          <label for="drv-confirm-pass" style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;">Confirm New Password</label>
-          <input id="drv-confirm-pass" type="password" class="btn" style="width:100%;" placeholder="Confirm new password" />
+          <label for="drv-confirm-pass"
+            style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;">Confirm New Password</label>
+          <input id="drv-confirm-pass" type="password" class="btn" style="width:100%;"
+            placeholder="Confirm new password" />
         </div>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <span id="drv-pass-msg" style="font-size:0.82rem;color:var(--muted);"></span>
-        <button type="button" class="btn btn-primary drv-pass-btn" onclick="updateDriverPassword(this)">Update Password</button>
+        <button type="button" class="btn btn-primary drv-pass-btn" onclick="updateDriverPassword(this)">Update
+          Password</button>
       </div>
     </section>
   </main>
@@ -163,7 +229,7 @@
       try {
         const tok = localStorage.getItem('rownaa_token') || localStorage.getItem('rownaa_session_token');
         if (tok && !tok.startsWith('demo-token-')) hdrs['Authorization'] = `Bearer ${tok}`;
-      } catch (_) {}
+      } catch (_) { }
       return hdrs;
     }
 
@@ -246,6 +312,7 @@
         }
         const data = await res.json();
         const bookings = Array.isArray(data.data) ? data.data : (Array.isArray(data.bookings) ? data.bookings : (Array.isArray(data) ? data : []));
+        window._drvBookingsCache = bookings;
         const statusFilter = document.getElementById('drv-filter-status')?.value || '';
 
         const total = bookings.length;
@@ -290,9 +357,12 @@
                 <div><strong>Dropoff:</strong> ${escHtml(b.dropoffLocation || 'As Directed')}</div>
                 <div><strong>Vehicle:</strong> ${escHtml(b.vehicle || 'Assigned Fleet')}</div>
                 <div><strong>Rider:</strong> ${escHtml(b.customerName || 'Rider')} (${escHtml(b.customerPhone || 'Contact via ops')})</div>
-                <div><strong>Fare / Driver Collects:</strong> ${Number(b.driverBalance) > 0 ? '৳' + Number(b.driverBalance).toLocaleString() : escHtml(b.price || 'Paid / Scheduled')}</div>
+                <div><strong>Trip Fare:</strong> ${escHtml('৳' + (Number(b.carFare) || parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0).toLocaleString())}</div>
+                <div><strong>Collect from Customer:</strong> ৳${Number(b.driverBalance || 0).toLocaleString()}</div>
+                <div><strong>Your Net Earning:</strong> ৳${Math.max(0, (Number(b.carFare) || parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0) - Math.round((Number(b.carFare) || parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0) * ((Number(b.commissionPercent ?? window._drvCurrentCommPct ?? 10)) / 100))).toLocaleString()}</div>
               </div>
               <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+                <a class="btn" href="invoice.html?id=${encodeURIComponent(b.id)}&amp;view=driver" target="_blank" rel="noopener"><i class="ph ph-receipt"></i> Invoice</a>
                 ${actionsHtml}
               </div>
             </article>
@@ -391,7 +461,7 @@
             headers: getDriverAuthHeaders(),
             credentials: 'include',
             body: JSON.stringify({ vehicleId: drvActiveVehicleId, lat, lng, speed: pos.coords.speed || 0, heading: pos.coords.heading || 0 })
-          }).catch(() => {});
+          }).catch(() => { });
         }
         refreshDriverLiveMap();
       }, () => {
@@ -399,6 +469,151 @@
       }, { enableHighAccuracy: true, timeout: 6000 });
     }
 
+    async function loadDriverFeedbackAndPayouts() {
+      if (window.location.protocol === 'file:') return;
+      try {
+        const sumRes = await fetch('/api/payouts/summary', { credentials: 'include', headers: getDriverAuthHeaders() });
+        if (sumRes.ok) {
+          const s = await sumRes.json();
+          const pendingAmt = Number(s.pendingPayout || 0);
+          window._drvPendingPayoutAmt = pendingAmt;
+          const pendEl = document.getElementById('drv-kpi-pending-payout');
+          const earnedEl = document.getElementById('drv-kpi-earned-rowna');
+          const wdBtn = document.getElementById('drv-btn-withdraw');
+          if (pendEl) pendEl.textContent = '৳ ' + pendingAmt.toLocaleString();
+          if (earnedEl) earnedEl.textContent = '৳ ' + Number(s.totalEarnedFromRowna ?? s.paidRequestsAmount ?? 0).toLocaleString();
+          if (wdBtn) wdBtn.disabled = pendingAmt <= 0;
+
+          const reqBox = document.getElementById('drv-payout-requests-list');
+          if (reqBox) {
+            const reqs = Array.isArray(s.requests) ? s.requests : [];
+            if (reqs.length === 0) {
+              reqBox.innerHTML = '<div style="color:var(--muted);">No payout requests submitted yet.</div>';
+            } else {
+              reqBox.innerHTML = reqs.map(r => {
+                const isPaid = String(r.status || '').toLowerCase() === 'paid';
+                return `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.02);margin-bottom:8px;flex-wrap:wrap;">
+                    <div>
+                      <strong>৳ ${Number(r.amount || 0).toLocaleString()}</strong> · ${escHtml(r.method || 'bKash')}
+                      <div style="font-size:0.76rem;color:var(--muted);">${escHtml(r.account || r.accountNumber || '')} ${r.createdAt ? '· ' + escHtml(String(r.createdAt).slice(0, 10)) : ''}</div>
+                    </div>
+                    <span class="badge ${isPaid ? 'badge-ok' : 'badge-warn'}">${escHtml(r.status || 'Pending')}</span>
+                  </div>
+                `;
+              }).join('');
+            }
+          }
+        }
+      } catch (_) {}
+
+      const fbBox = document.getElementById('drv-feedback-list');
+      if (!fbBox) return;
+      try {
+        const [revRes, notifRes] = await Promise.all([
+          fetch('/api/reviews', { credentials: 'include', headers: getDriverAuthHeaders() }).catch(() => null),
+          fetch('/api/notifications?limit=20', { credentials: 'include', headers: getDriverAuthHeaders() }).catch(() => null)
+        ]);
+        const reviews = (revRes && revRes.ok) ? ((await revRes.json()).reviews || []) : [];
+        const notifs = (notifRes && notifRes.ok) ? ((await notifRes.json()).notifications || []) : [];
+        const myBookingIds = new Set((window._drvBookingsCache || []).map(b => b.id));
+        const myReviews = reviews.filter(r => myBookingIds.has(r.bookingId));
+        const feedbackNotifs = notifs.filter(n => /feedback|response|review/i.test(`${n.title || ''} ${n.message || ''}`));
+
+        if (myReviews.length === 0 && feedbackNotifs.length === 0) {
+          fbBox.innerHTML = '<div style="color:var(--muted);">No customer feedback or Admin responses on your trips yet.</div>';
+          return;
+        }
+        const cards = myReviews.map(r => `
+          <div style="padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.02);margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;gap:8px;">
+              <strong>Trip #${escHtml(String(r.bookingId || '').slice(0, 8))} · ★${Number(r.rating || 5)}/5</strong>
+              <span style="font-size:0.74rem;color:var(--muted);">${escHtml(r.sentiment || '')}</span>
+            </div>
+            <div style="margin-top:4px;font-style:italic;">"${escHtml(r.userFeeling || r.comment || 'No comment')}"</div>
+            ${r.adminResponse ? `<div style="margin-top:6px;padding:6px 8px;border-left:2px solid var(--accent);background:rgba(212,255,0,0.06);border-radius:4px;"><strong style="color:var(--accent);">Admin Response (${escHtml(r.adminRespondedBy || 'Admin')}):</strong> ${escHtml(r.adminResponse)}${r.actionTaken ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">Action: ${escHtml(r.actionTaken)}</div>` : ''}</div>` : `<div style="margin-top:4px;font-size:0.76rem;color:var(--muted);">Awaiting Admin response</div>`}
+          </div>
+        `).join('');
+        const notifHtml = feedbackNotifs.slice(0, 5).map(n => `
+          <div style="padding:8px 10px;border-radius:8px;border:1px dashed var(--border);margin-bottom:6px;font-size:0.8rem;">
+            <strong>${escHtml(n.title || 'Update')}:</strong> ${escHtml(n.message || '')}
+          </div>
+        `).join('');
+        fbBox.innerHTML = cards || notifHtml;
+      } catch (_) {
+        fbBox.innerHTML = '<div style="color:var(--muted);">Unable to load trip feedback right now.</div>';
+      }
+    }
+
+    async function openDriverWithdrawModal() {
+      const avail = Number(window._drvPendingPayoutAmt || 0);
+      if (avail <= 0) return alert('No pending payout balance available to withdraw.');
+      const modal = document.getElementById('drv-withdraw-modal');
+      const availEl = document.getElementById('drv-withdraw-avail');
+      const listEl = document.getElementById('drv-withdraw-methods');
+      const submitBtn = document.getElementById('drv-btn-submit-withdraw');
+      if (!modal || !listEl) return;
+      if (availEl) availEl.textContent = '৳ ' + avail.toLocaleString();
+      listEl.innerHTML = '<div style="color:var(--muted);font-size:0.84rem;">Loading saved payout methods...</div>';
+      modal.style.display = 'flex';
+      let methods = [];
+      try {
+        const meRes = await fetch('/api/me', { credentials: 'include', headers: getDriverAuthHeaders() });
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          const u = meData.user || meData;
+          if (Array.isArray(u?.payoutMethods)) methods = u.payoutMethods;
+        }
+      } catch (_) {}
+      if (methods.length === 0) {
+        listEl.innerHTML = '<div style="padding:12px;border-radius:8px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);color:#fbbf24;font-size:0.82rem;">No saved payout method found. Please add bKash, Nagad, or Bank details in your Partner Portal profile first.</div>';
+        if (submitBtn) submitBtn.disabled = true;
+      } else {
+        if (submitBtn) submitBtn.disabled = false;
+        listEl.innerHTML = methods.map((m, i) => `
+          <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.03);cursor:pointer;">
+            <input type="radio" name="drvWithdrawMethod" value="${escHtml(m.type)}" ${i === 0 ? 'checked' : ''} />
+            <span><strong>${escHtml(m.type)}</strong> <span style="color:var(--muted);font-size:0.8rem;font-family:monospace;">${escHtml(m.account || m.accountNumber || '')}</span></span>
+          </label>
+        `).join('');
+      }
+    }
+
+    function closeDriverWithdrawModal() {
+      const modal = document.getElementById('drv-withdraw-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function submitDriverWithdraw() {
+      const chosen = document.querySelector('input[name="drvWithdrawMethod"]:checked')?.value || '';
+      if (!chosen) return alert('Please select a saved payout method.');
+      const btn = document.getElementById('drv-btn-submit-withdraw');
+      if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+      try {
+        const res = await fetch('/api/payouts/request', {
+          method: 'POST',
+          credentials: 'include',
+          headers: getDriverAuthHeaders(),
+          body: JSON.stringify({ method: chosen })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          return alert(data.error || 'Could not submit payout request.');
+        }
+        closeDriverWithdrawModal();
+        await loadDriverFeedbackAndPayouts();
+        alert('Payout request submitted! Status is now Pending Admin transfer.');
+      } catch (_) {
+        alert('Network error submitting payout request.');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit Request'; }
+      }
+    }
+
+    window.openDriverWithdrawModal = openDriverWithdrawModal;
+    window.closeDriverWithdrawModal = closeDriverWithdrawModal;
+    window.submitDriverWithdraw = submitDriverWithdraw;
+    window.loadDriverFeedbackAndPayouts = loadDriverFeedbackAndPayouts;
     window.broadcastDriverGpsPing = broadcastDriverGpsPing;
     window.refreshDriverLiveMap = refreshDriverLiveMap;
     window.updateDriverTripStatus = updateDriverTripStatus;
@@ -409,12 +624,14 @@
         if (!ok && !window._IS_TEST_ENV) return;
       }
       await loadDriverTrips();
+      await loadDriverFeedbackAndPayouts();
       refreshDriverLiveMap();
     });
-    ['bookingUpdated', 'driverSwapped', 'driverUpdated'].forEach((evtName) => {
-      window.addEventListener(evtName, () => loadDriverTrips());
+    ['bookingUpdated', 'driverSwapped', 'driverUpdated', 'reviewUpdated', 'payoutSettled'].forEach((evtName) => {
+      window.addEventListener(evtName, () => { loadDriverTrips(); loadDriverFeedbackAndPayouts(); });
     });
     window.addEventListener('systemReloaded', () => window.location.reload());
   </script>
 </body>
+
 </html>

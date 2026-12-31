@@ -195,10 +195,12 @@ class VouchersService {
         }
 
         const svcKey = normalizeServiceKey(service);
-        if (Array.isArray(voucher.applicableServices) && voucher.applicableServices.length > 0 && svcKey) {
+        if (Array.isArray(voucher.applicableServices) && voucher.applicableServices.length > 0) {
             const allowed = voucher.applicableServices.map(normalizeServiceKey);
-            if (!allowed.includes(svcKey) && !allowed.includes('all')) {
-                return { valid: false, discountAmount: 0, error: `Voucher ${code} is not valid for ${svcKey} rides.` };
+            if (!allowed.includes('all')) {
+                if (!svcKey || !allowed.includes(svcKey)) {
+                    return { valid: false, discountAmount: 0, error: `Voucher ${code} is not valid for ${svcKey || 'unspecified'} rides.` };
+                }
             }
         }
 

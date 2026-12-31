@@ -8,6 +8,8 @@ const helmet = require('helmet');
 const { ALLOWED_ORIGINS, NODE_ENV, COOKIE_SECRET, TRUST_PROXY, APP_URL } = require('./config/env');
 const db = require('./config/db');
 const { errorHandler } = require('./middlewares/errorHandler');
+const wafShield = require('./middlewares/wafShield');
+const metricsCollector = require('./infrastructure/metricsCollector');
 const authRoutes = require('./modules/auth/auth.routes');
 const bookingsRoutes = require('./modules/bookings/bookings.routes');
 const inventoryRoutes = require('./modules/inventory/inventory.routes');
@@ -35,10 +37,34 @@ const {
 } = require('./modules/platform/platform.routes');
 
 const app = express();
+app.disable('x-powered-by');
 app.locals.clearAuthBuckets = () => authBuckets.clear();
+app.locals.resetWaf = () => wafShield.resetState();
 
 if (TRUST_PROXY) {
-    app.set('trust proxy', 1);
+    app.set('trust proxy', typeof TRUST_PROXY === 'number' ? TRUST_PROXY : 1);
+}
+
+function getClientIpKey(req) {
+    if (TRUST_PROXY) {
+        const doIp = String(req.headers['do-connecting-ip'] || '').split(',')[0].trim();
+        if (doIp) return doIp;
+        const cfIp = String(req.headers['cf-connecting-ip'] || '').split(',')[0].trim();
+        if (cfIp) return cfIp;
+    }
+    return req.ip || req.connection?.remoteAddress || 'unknown';
+}
+
+function isSameHostOrigin(origin, req) {
+    try {
+        const parsed = new URL(origin);
+        const reqHost = String(req.get('host') || '').split(',')[0].trim().toLowerCase();
+        const xfHost = TRUST_PROXY ? String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase() : '';
+        const origHost = String(parsed.host || '').toLowerCase();
+        return Boolean(origHost && ((reqHost && origHost === reqHost) || (xfHost && origHost === xfHost)));
+    } catch (_) {
+        return false;
+    }
 }
 
 // Security Headers (enable HSTS only when served over HTTPS)
@@ -48,21 +74,46 @@ app.use(helmet({
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' }, // Allow fleet images cleanly across email previews, localhost, 127.0.0.1, and webmail clients
     crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' }, // Required for Google Sign-In GSI popup postMessage
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     hsts: isHttpsApp ? undefined : false
 }));
+app.use((req, res, next) => {
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self), payment=(self)');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    // Targeted CSP blocking clickjacking, Flash/object injection, <base> hijacking & rogue form exfiltration
+    res.setHeader(
+        'Content-Security-Policy',
+        "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://sandbox.sslcommerz.com https://securepay.sslcommerz.com"
+    );
+    if (req.path === '/api' || req.path.startsWith('/api/')) {
+        // OWASP Session Management: never allow browsers or shared proxies to cache sensitive API payloads
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+    }
+    next();
+});
 
-// Hardened CORS Configuration
-const allowedOriginSet = new Set(ALLOWED_ORIGINS.map(o => o.trim()).filter(Boolean));
+// Live Observability Metrics & Behavioral Firewall Observer (Prometheus/Grafana/CrowdSec style)
+app.use(metricsCollector.metricsMiddleware);
+app.use(wafShield.wafResponseObserver);
+
+// Application-Level Web Firewall (Pre-Parser: IP Ban, Bad Scanner, Path Traversal, Honey-Path & Query Shield)
+app.use(wafShield.wafPreCheck);
+
+// Hardened CORS Configuration (allows explicit ALLOWED_ORIGINS + safe exact same-host requests)
+const allowedOriginSet = new Set(ALLOWED_ORIGINS.map(o => String(o || '').trim().replace(/\/+$/, '')).filter(Boolean));
 app.use(cors((req, callback) => {
     if (req.path.startsWith('/api/payments/callback/') || req.path.startsWith('/api/payments/ipn/')) {
         // Gateway form POST redirects & webhooks do not need CORS credentials; never reject them with 500
         return callback(null, { origin: false });
     }
     const origin = req.headers.origin;
-    if (!origin || allowedOriginSet.has(origin)) {
+    const normalizedOrigin = origin ? String(origin).trim().replace(/\/+$/, '') : '';
+    if (!origin || allowedOriginSet.has(normalizedOrigin) || isSameHostOrigin(origin, req)) {
         return callback(null, { origin: true, credentials: true, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
     }
-    if (NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+    if (NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedOrigin)) {
         return callback(null, { origin: true, credentials: true, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
     }
     const corsErr = new Error('CORS origin not allowed');
@@ -87,10 +138,10 @@ if (authBucketCleanup.unref) authBucketCleanup.unref();
 function apiRateLimit(req, res, next) {
     if (NODE_ENV === 'test') return next();
     if (req.path.startsWith('/payments/callback/') || req.path.startsWith('/payments/ipn/')) return next();
-    const key = req.ip || req.connection?.remoteAddress || 'unknown';
+    const key = getClientIpKey(req);
     const now = Date.now();
     const windowMs = 60 * 1000;
-    const maxRequests = NODE_ENV === 'production' ? 240 : 600;
+    const maxRequests = NODE_ENV === 'production' ? 600 : 1200;
     while (apiBuckets.size >= 15000) {
         const oldestKey = apiBuckets.keys().next().value;
         if (!oldestKey) break;
@@ -116,10 +167,10 @@ function apiRateLimit(req, res, next) {
 
 function authRateLimit(req, res, next) {
     if (NODE_ENV === 'test') return next();
-    const key = req.ip || req.connection?.remoteAddress || 'unknown';
+    const key = getClientIpKey(req);
     const now = Date.now();
     const windowMs = 15 * 60 * 1000;
-    const maxAttempts = NODE_ENV === 'production' ? 20 : 60;
+    const maxAttempts = NODE_ENV === 'production' ? 40 : 80;
     while (authBuckets.size >= 10000) {
         const oldestKey = authBuckets.keys().next().value;
         if (!oldestKey) break;
@@ -155,8 +206,7 @@ app.use('/api', (req, res, next) => {
             const parsed = new URL(rawUrl);
             const normalizedOrigin = parsed.origin;
             if (allowedOriginSet.has(normalizedOrigin)) return true;
-            const host = req.get('host');
-            if (host && (parsed.host === host)) return true;
+            if (isSameHostOrigin(normalizedOrigin, req)) return true;
             if (NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedOrigin)) return true;
             return false;
         } catch (_) {
@@ -168,6 +218,10 @@ app.use('/api', (req, res, next) => {
     }
     if (!originHeader && refererHeader && !checkOrigin(refererHeader)) {
         return res.status(403).json({ success: false, error: 'Forbidden: Invalid request referer.' });
+    }
+    const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+    if (fetchSite === 'cross-site') {
+        return res.status(403).json({ success: false, error: 'Forbidden: Cross-site browser mutation blocked.' });
     }
     next();
 });
@@ -183,6 +237,9 @@ app.use((req, res, next) => {
 });
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser(COOKIE_SECRET));
+
+// Application-Level Web Firewall (Post-Parser: JSON Body SQLi/XSS/Prototype-Pollution/SSRF/Depth Shield)
+app.use(wafShield.wafBodyCheck);
 
 // Request logging in development
 if (process.env.NODE_ENV !== 'test') {
@@ -201,6 +258,7 @@ if (process.env.NODE_ENV !== 'test') {
 // API DOMAIN MODULE ROUTING
 // ========================================================
 app.use('/api/auth/login', authRateLimit);
+app.use('/api/auth/admin-gate', authRateLimit);
 app.use('/api/auth/request-login-code', authRateLimit);
 app.use('/api/auth/verify-login-code', authRateLimit);
 app.use('/api/auth/register', authRateLimit);
@@ -210,6 +268,8 @@ app.use('/api/auth/forgot-password', authRateLimit);
 app.use('/api/auth/reset-password', authRateLimit);
 app.use('/api/auth/google', authRateLimit);
 app.use('/api/auth/password', authRateLimit);
+app.use('/api/auth/me/export-data', authRateLimit);
+app.use('/api/auth/me/delete-account', authRateLimit);
 app.use('/api/login', authRateLimit);
 app.use('/api/register', authRateLimit);
 app.use('/api/forgot-password', authRateLimit);
@@ -218,6 +278,7 @@ app.use('/api/drivers/apply', authRateLimit);
 app.use('/api/settings/db/wipe', authRateLimit);
 app.use('/api/settings/db/factory-reset', authRateLimit);
 app.use('/api/settings/db/restore-upload', authRateLimit);
+app.use('/api/payments/gateway/init', authRateLimit);
 app.use('/api/users/:id/password', authRateLimit);
 
 app.use('/api/auth', authRoutes);
@@ -293,6 +354,8 @@ const BLOCKED_STATIC_PREFIXES = [
     '/shared',
     '/lib',
     '/docs',
+    '/deploy',
+    '/logs',
     '/scratch',
     '/netlify-driver-portal',
     '/prisma',
@@ -304,8 +367,9 @@ const BLOCKED_STATIC_PREFIXES = [
     '/.github'
 ];
 const BLOCKED_STATIC_PATTERNS = [
-    /\.(db|db-wal|db-shm|sqlite|sqlite3|env|log|bak|enc|sql|md|lock|yml|yaml|ts|tsx|py|sh|ps1|bat|pem|key|ini|conf|toml)$/i,
+    /\.(db|db-wal|db-shm|sqlite|sqlite3|env|log|bak|enc|sql|md|lock|yml|yaml|ts|tsx|py|sh|ps1|bat|pem|key|ini|conf|toml|pdf|zip|csv|txt)$/i,
     /\.manifest\.json$/i,
+    /^\/[^/]+\.js$/i,
     /^\/(server|database|migrate|seed|dev-server|package|package-lock|vite\.config|jest\.config|jsconfig|prisma\.config|dockerfile|nginx\.conf|agents|api_key|api\.env|api\.py|wp-login|wp-admin|xmlrpc|phpmyadmin)/i
 ];
 
@@ -317,10 +381,16 @@ app.use((req, res, next) => {
     } catch (_) {
         return res.status(400).json({ success: false, error: 'Invalid URL path' });
     }
-    if (decodedPath.includes('..') || decodedPath.includes('\\')) {
+    if (decodedPath.includes('..') || decodedPath.includes('\\') || decodedPath.includes('::$')) {
         return res.status(403).json({ success: false, error: 'Forbidden' });
     }
-    const lowerPath = path.posix.normalize(decodedPath.replace(/\/+/g, '/')).toLowerCase();
+    // Strip Windows NTFS trailing dots/spaces per path segment before deny-list check
+    const sanitizedNtfs = decodedPath
+        .replace(/\/+/g, '/')
+        .split('/')
+        .map(seg => seg.replace(/[\s.]+$/g, ''))
+        .join('/');
+    const lowerPath = path.posix.normalize(sanitizedNtfs || '/').toLowerCase();
     if (
         BLOCKED_STATIC_PREFIXES.some(p => lowerPath === p || lowerPath.startsWith(p + '/')) ||
         BLOCKED_STATIC_PATTERNS.some(rx => rx.test(lowerPath))
@@ -332,6 +402,25 @@ app.use((req, res, next) => {
 
 const rootDir = path.resolve(__dirname, '..');
 const distDir = path.resolve(rootDir, 'dist');
+
+// Private Admin Login Gate: hides admin-login.html behind ADMIN_LOGIN_SLUG when configured
+app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const activeSlug = String(process.env.ADMIN_LOGIN_SLUG || '').trim().replace(/^\/+|\/+$/g, '');
+    if (!activeSlug) return next();
+    const reqPath = String(req.path || '').replace(/\/+$/, '') || '/';
+    if (reqPath.toLowerCase() === '/admin-login.html' || reqPath.toLowerCase() === '/admin-login') {
+        return res.status(404).send('Not Found');
+    }
+    if (reqPath === `/${activeSlug}`) {
+        const filePath = path.join(rootDir, 'admin-login.html');
+        if (fs.existsSync(filePath)) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+            return res.sendFile(filePath);
+        }
+    }
+    next();
+});
 
 // Serve the official Rownaa logo as /favicon.ico so browser tabs always display the real brand mark
 app.get('/favicon.ico', (req, res) => {

@@ -14,6 +14,46 @@ function extractToken(req) {
     return null;
 }
 
+const STAFF_ROLE_CAPABILITIES = {
+    'Super Admin': ['*'],
+    'Dispatch Manager': ['dashboard', 'bookings_read', 'bookings_manage', 'fleet_read', 'fleet_assign', 'reviews_respond', 'analytics_read'],
+    'Fleet Inspector': ['dashboard', 'fleet_read', 'fleet_manage', 'registration_review', 'reviews_respond'],
+    'Finance Auditor': ['dashboard', 'bookings_read', 'payments_manage', 'vouchers_manage', 'analytics_read'],
+    'Operations Staff': ['dashboard', 'bookings_read', 'fleet_read', 'reviews_respond']
+};
+
+function getCapabilitiesForStaffRole(staffRole) {
+    if (!staffRole) return ['*'];
+    return STAFF_ROLE_CAPABILITIES[staffRole] || ['dashboard', 'bookings_read'];
+}
+
+async function resolveStaffAccessForAdmin(userId, userSnapshot) {
+    const isKnownPrimaryAdmin = userId === 'usr-admin-1'
+        || userId === 'admin-1'
+        || String(userSnapshot?.username || '').toLowerCase() === 'admin';
+    if (isKnownPrimaryAdmin) {
+        return { staffRole: 'Super Admin', staffCapabilities: ['*'] };
+    }
+    try {
+        const staffRow = await db.queryOne(
+            'SELECT role, status FROM staff_members WHERE userId = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?)) LIMIT 1',
+            [userId, userSnapshot?.email || '']
+        );
+        if (staffRow) {
+            if (staffRow.status && String(staffRow.status).toLowerCase() !== 'active') {
+                throw new AppError('Unauthorized: Staff access has been suspended.', 401);
+            }
+            const staffRole = staffRow.role || 'Operations Staff';
+            return { staffRole, staffCapabilities: getCapabilitiesForStaffRole(staffRole) };
+        }
+        // Fail closed for unrecognized admin accounts without an explicit staff_members assignment
+        return { staffRole: 'Operations Staff', staffCapabilities: ['dashboard', 'bookings_read'] };
+    } catch (e) {
+        if (e instanceof AppError) throw e;
+        throw new AppError('Authorization check temporarily unavailable', 503);
+    }
+}
+
 async function resolveVerifiedSession(token) {
     const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
     const cacheKey = `auth:user:${decoded.userId}`;
@@ -21,7 +61,7 @@ async function resolveVerifiedSession(token) {
     if (!userSnapshot) {
         try {
             userSnapshot = await db.queryOne(
-                'SELECT id, role, status, tokenVersion, deletedAt FROM users WHERE id = ?',
+                'SELECT id, username, email, role, status, tokenVersion, deletedAt FROM users WHERE id = ?',
                 [decoded.userId]
             );
         } catch (dbErr) {
@@ -47,6 +87,11 @@ async function resolveVerifiedSession(token) {
         }
         decoded.role = userSnapshot.role || decoded.role;
         decoded.accountStatus = userSnapshot.status || 'approved';
+        if (decoded.role === 'admin') {
+            const access = await resolveStaffAccessForAdmin(decoded.userId, userSnapshot);
+            decoded.staffRole = access.staffRole;
+            decoded.staffCapabilities = access.staffCapabilities;
+        }
     } else if (decoded.tv !== undefined || NODE_ENV === 'production') {
         throw new AppError('Unauthorized: Account session no longer exists.', 401);
     }
@@ -93,9 +138,39 @@ const requireRole = (...roles) => {
     };
 };
 
+const requireCapability = (...capabilities) => {
+    return (req, res, next) => {
+        if (!req.user) {
+            return next(new AppError('Unauthorized: Please log in.', 401));
+        }
+        if (req.user.role !== 'admin') {
+            return next(new AppError('Forbidden: Administrator privileges required.', 403));
+        }
+        const caps = Array.isArray(req.user.staffCapabilities) ? req.user.staffCapabilities : ['*'];
+        if (caps.includes('*') || capabilities.some(c => caps.includes(c))) {
+            return next();
+        }
+        return next(new AppError(`Forbidden: Role "${req.user.staffRole || 'Staff'}" does not have permission (${capabilities.join(' / ')}).`, 403));
+    };
+};
+
+const requireStaffCapIfAdmin = (...capabilities) => {
+    return (req, res, next) => {
+        if (!req.user || req.user.role !== 'admin') return next();
+        const caps = Array.isArray(req.user.staffCapabilities) ? req.user.staffCapabilities : ['*'];
+        if (caps.includes('*') || capabilities.some(c => caps.includes(c))) {
+            return next();
+        }
+        return next(new AppError(`Forbidden: Role "${req.user.staffRole || 'Staff'}" does not have permission (${capabilities.join(' / ')}).`, 403));
+    };
+};
+
 module.exports = {
     authGuard,
     optionalAuth,
     requireRole,
+    requireCapability,
+    requireStaffCapIfAdmin,
+    getCapabilitiesForStaffRole,
     resolveVerifiedSession
 };

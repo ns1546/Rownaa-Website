@@ -25,7 +25,7 @@ services:
       - key: PORT
         value: "3000"
       - key: TRUST_PROXY
-        value: "1"
+        value: "2"
       - key: DB_ENGINE
         value: postgres
       - key: DATABASE_URL
@@ -51,4 +51,5 @@ databases:
   - name: db
     engine: PG
     version: "15"
+    # Set production: true for DigitalOcean Managed PostgreSQL daily automated backups + Point-in-Time Recovery (PITR)
     production: false

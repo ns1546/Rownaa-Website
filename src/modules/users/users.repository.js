@@ -44,8 +44,78 @@ class UsersRepository {
     }
 
     async findRegistrations() {
-        const rows = await db.queryAll("SELECT id, name, username, email, emailVerified, authProvider, role, phone, status, zones, avatar, payoutMethodsJson, createdAt FROM users WHERE role = 'owner' AND deletedAt IS NULL ORDER BY createdAt DESC");
-        return rows.map(formatUserRow);
+        const ownerRows = await db.queryAll("SELECT id, name, username, email, emailVerified, authProvider, role, phone, status, zones, avatar, payoutMethodsJson, organizationId, createdAt FROM users WHERE role = 'owner' AND deletedAt IS NULL ORDER BY createdAt DESC");
+        const formattedOwners = ownerRows.map(r => ({
+            ...formatUserRow(r),
+            organizationId: r.organizationId || null,
+            entitySource: 'user'
+        }));
+
+        const linkedOrgIds = new Set(ownerRows.map(r => r.organizationId).filter(Boolean));
+        const linkedPhones = new Set(ownerRows.map(r => String(r.phone || '').trim()).filter(Boolean));
+
+        const orgRows = await db.queryAll("SELECT * FROM organizations WHERE deletedAt IS NULL ORDER BY createdAt DESC").catch(() => []);
+        const extraOrgPartners = [];
+        for (const o of orgRows) {
+            const pPhone = String(o.phone || '').trim();
+            if (linkedOrgIds.has(o.id) || (pPhone && linkedPhones.has(pPhone))) {
+                // Attach org area/status info to matching user entry if present
+                const match = formattedOwners.find(u => u.organizationId === o.id || (pPhone && String(u.phone || '').trim() === pPhone));
+                if (match) {
+                    match.organizationId = o.id;
+                    match.organizationName = o.name;
+                    if (o.area && (!match.zones || match.zones === 'Dhaka')) match.zones = o.area;
+                    if (String(match.status || '').toLowerCase() === 'approved' && String(o.approvalStatus || '').toLowerCase() === 'pending') {
+                        // Keep visibility if org itself is still pending
+                    }
+                }
+                continue;
+            }
+            extraOrgPartners.push({
+                id: o.id,
+                organizationId: o.id,
+                name: o.name || o.ownerName || 'Fleet Organization',
+                ownerName: o.ownerName || o.name || '',
+                username: o.phone || o.id,
+                email: null,
+                role: 'owner',
+                type: 'Agency',
+                phone: o.phone || '',
+                status: o.approvalStatus || 'pending',
+                zones: o.area || o.address || 'Dhaka',
+                avatar: o.ownerPhoto || null,
+                payoutMethods: [],
+                createdAt: o.createdAt,
+                entitySource: 'organization'
+            });
+        }
+
+        // Include Case 1/2 owner-driver applications without owner user row (if any)
+        const pendingOwnerVehicles = await db.queryAll(
+            "SELECT DISTINCT ownerId, ownerName, ownerPhone, currentZone, ownerPresentAddress, registrationCase, approvalStatus, createdAt FROM inventory WHERE deletedAt IS NULL AND ownerId IS NULL AND ownerPhone IS NOT NULL AND ownerPhone != '' ORDER BY createdAt DESC"
+        ).catch(() => []);
+        for (const v of pendingOwnerVehicles) {
+            const ph = String(v.ownerPhone || '').trim();
+            if (linkedPhones.has(ph) || extraOrgPartners.some(x => String(x.phone || '').trim() === ph)) continue;
+            linkedPhones.add(ph);
+            extraOrgPartners.push({
+                id: `reg-veh-${ph.replace(/\D/g, '').slice(-8) || Date.now()}`,
+                name: v.ownerName || 'Vehicle Partner',
+                username: ph,
+                email: null,
+                role: 'owner',
+                type: 'Individual',
+                phone: ph,
+                status: v.approvalStatus || 'pending',
+                zones: v.currentZone || v.ownerPresentAddress || 'Dhaka',
+                avatar: null,
+                payoutMethods: [],
+                createdAt: v.createdAt,
+                entitySource: 'vehicle_owner'
+            });
+        }
+
+        return [...formattedOwners, ...extraOrgPartners].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     }
 
     async findById(id) {

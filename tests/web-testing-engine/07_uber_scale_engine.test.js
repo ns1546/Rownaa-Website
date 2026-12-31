@@ -242,7 +242,12 @@ describe('PILLAR 6: ENTERPRISE UBER / PATHAO SCALE ENGINE', () => {
         });
 
         test('GET /api/telemetry should return complete Uber/Pathao health & vitals', async () => {
-            const res = await request(app).get('/api/telemetry');
+            const loginRes = await request(app)
+                .post('/api/auth/login')
+                .send({ username: 'admin', password: process.env.SEED_ADMIN_PASSWORD || 'admin123' });
+            const res = await request(app)
+                .get('/api/telemetry')
+                .set('Cookie', loginRes.headers['set-cookie']);
 
             expect(res.status).toBe(200);
             expect(res.body.success).toBe(true);

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Restricted Access — Rownaa Command</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at top, #18181b 0%, #09090b 65%);
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .vault-card {
+      width: 100%;
+      max-width: 400px;
+      background: #111114;
+      border: 1px solid #27272a;
+      border-radius: 16px;
+      padding: 28px 26px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .vault-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fbbf24;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.35rem; font-weight: 700; }
+    p.sub { margin: 0 0 20px; color: #a1a1aa; font-size: 0.86rem; line-height: 1.45; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: #d4d4d8; margin: 12px 0 6px; }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #3f3f46;
+      background: #18181b;
+      color: #fafafa;
+      font-size: 0.94rem;
+      outline: none;
+    }
+    input:focus { border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22); }
+    button {
+      width: 100%;
+      margin-top: 20px;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #f59e0b;
+      color: #09090b;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .err {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      font-size: 0.84rem;
+    }
+    .note { margin-top: 16px; text-align: center; font-size: 0.74rem; color: #71717a; }
+    #totp-group { display: none; }
+  </style>
+</head>
+<body>
+  <main class="vault-card">
+    <div class="vault-badge">Private Admin Door</div>
+    <h1>Administrator Sign In</h1>
+    <p class="sub">Authorized personnel only. Sessions automatically lock after 8 hours.</p>
+
+    <form id="admin-gate-form" autocomplete="off">
+      <label for="adm-user">Username or Email</label>
+      <input id="adm-user" type="text" required autocomplete="username" placeholder="Admin username or email" />
+
+      <label for="adm-pass">Password</label>
+      <input id="adm-pass" type="password" required autocomplete="current-password" placeholder="Enter password" />
+
+      <div id="totp-group">
+        <label for="adm-totp">2-Step Code (Google Authenticator or Recovery Code)</label>
+        <input id="adm-totp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" />
+      </div>
+
+      <button type="submit" id="adm-submit-btn">Sign In Securely</button>
+      <div class="err" id="adm-err" role="alert"></div>
+    </form>
+    <div class="note">Protected by rate limiting, WAF, and optional 2-Step Verification.</div>
+  </main>
+
+  <script>
+    (function () {
+      const form = document.getElementById('admin-gate-form');
+      const userEl = document.getElementById('adm-user');
+      const passEl = document.getElementById('adm-pass');
+      const totpGroup = document.getElementById('totp-group');
+      const totpEl = document.getElementById('adm-totp');
+      const btn = document.getElementById('adm-submit-btn');
+      const errEl = document.getElementById('adm-err');
+
+      const rawPath = (window.location.pathname || '').replace(/^\/+|\/+$/g, '');
+      const isSlugGate = rawPath && rawPath.toLowerCase() !== 'admin-login.html' && rawPath.toLowerCase() !== 'admin-login';
+      const endpoint = isSlugGate
+        ? `/api/auth/admin-gate/${encodeURIComponent(rawPath)}/login`
+        : '/api/auth/login';
+
+      function showErr(msg) {
+        errEl.textContent = msg || 'Authentication failed.';
+        errEl.style.display = 'block';
+      }
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        errEl.style.display = 'none';
+        btn.disabled = true;
+        btn.textContent = 'Verifying...';
+        try {
+          const payload = {
+            username: userEl.value.trim(),
+            password: passEl.value
+          };
+          const code = totpEl.value.trim();
+          if (code) payload.totpCode = code;
+
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) {
+            if (data.requires2FA) {
+              totpGroup.style.display = 'block';
+              totpEl.focus();
+            }
+            showErr(data.error || 'Invalid credentials');
+            return;
+          }
+          if (data.role !== 'admin') {
+            showErr('Access restricted to Administrators.');
+            return;
+          }
+          window.location.replace('admin-panel.html');
+        } catch (_) {
+          showErr('Network error. Please try again.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign In Securely';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

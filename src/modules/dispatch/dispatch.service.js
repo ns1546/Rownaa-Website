@@ -357,7 +357,7 @@ class DispatchService {
                 };
             });
 
-        let bookingSql = `SELECT id, customerName, customerPhone, pickupLocation, dropoffLocation, pickupLat, pickupLng, dropoffLat, dropoffLng, distanceKm, estimatedMinutes, vehicle, vehicleId, driverId, driverName, driverPhone, status, dateTime FROM bookings WHERE deletedAt IS NULL AND status IN ('Pending', 'Confirmed', 'Ongoing', 'In Progress')`;
+        let bookingSql = `SELECT id, customerName, customerPhone, pickupLocation, dropoffLocation, pickupLat, pickupLng, dropoffLat, dropoffLng, distanceKm, estimatedMinutes, vehicle, vehicleId, driverId, driverName, driverPhone, status, dateTime FROM bookings WHERE deletedAt IS NULL AND (status IN ('Pending', 'Confirmed', 'Ongoing', 'In Progress')${user?.role === 'admin' ? " OR status IN ('Completed', 'Cancelled')" : ''})`;
         const params = [];
         if (user?.role === 'customer') {
             const dbUser = await db.queryOne('SELECT phone FROM users WHERE id = ? AND deletedAt IS NULL', [user.userId]).catch(() => null);
@@ -424,12 +424,36 @@ class DispatchService {
         };
     }
 
-    async getDispatchMetrics() {
-        const [bookings, assignments, drivers, vehicles, pendingOwnersRow, pendingOrgsRow] = await Promise.all([
+    async getDispatchMetrics(timeframe = 'all') {
+        const tf = ['today', 'month', 'all'].includes(String(timeframe || '').toLowerCase())
+            ? String(timeframe).toLowerCase()
+            : 'all';
+        const pad2 = n => String(n).padStart(2, '0');
+        const nowLocal = new Date();
+        const todayStr = `${nowLocal.getFullYear()}-${pad2(nowLocal.getMonth() + 1)}-${pad2(nowLocal.getDate())}`;
+        const monthStr = todayStr.slice(0, 7);
+        const matchesTf = (rawDt, fallbackDt) => {
+            if (tf === 'all') return true;
+            const raw = String(rawDt || fallbackDt || '').trim();
+            if (!raw) return false;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+                return tf === 'today' ? raw === todayStr : raw.startsWith(monthStr);
+            }
+            const d = new Date(raw);
+            if (!Number.isNaN(d.getTime())) {
+                const ds = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+                return tf === 'today' ? ds === todayStr : ds.startsWith(monthStr);
+            }
+            const m = raw.match(/(\d{4}-\d{2}-\d{2})/);
+            if (!m) return false;
+            return tf === 'today' ? m[1] === todayStr : m[1].startsWith(monthStr);
+        };
+
+        const [rawBookings, assignments, drivers, vehicles, pendingOwnersRow, pendingOrgsRow] = await Promise.all([
             db.queryAll(
                 `SELECT id, customerName, customerPhone, service, vehicle, vehicleId, driverId, driverName,
-                        pickupLocation, dropoffLocation, dateTime, price, status, createdAt
-                 FROM bookings WHERE deletedAt IS NULL ORDER BY createdAt DESC LIMIT 500`
+                        pickupLocation, dropoffLocation, dateTime, price, status, createdAt, completedAt
+                 FROM bookings WHERE deletedAt IS NULL ORDER BY createdAt DESC LIMIT 2000`
             ),
             db.queryAll('SELECT bookingId, driverId, driverName, vehicleId FROM booking_assignments').catch(() => []),
             db.queryAll(
@@ -443,6 +467,10 @@ class DispatchService {
             db.queryOne("SELECT COUNT(*) AS c FROM users WHERE role = 'owner' AND status = 'pending' AND deletedAt IS NULL").catch(() => ({ c: 0 })),
             db.queryOne("SELECT COUNT(*) AS c FROM organizations WHERE approvalStatus = 'pending' AND deletedAt IS NULL").catch(() => ({ c: 0 }))
         ]);
+
+        const bookings = tf === 'all'
+            ? rawBookings
+            : rawBookings.filter(b => matchesTf(b.status === 'Completed' ? (b.completedAt || b.createdAt) : b.createdAt, b.dateTime));
 
         const assignByBooking = new Map();
         assignments.forEach(a => {

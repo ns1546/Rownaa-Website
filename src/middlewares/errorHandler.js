@@ -1,3 +1,5 @@
+const errorTracker = require('../infrastructure/errorTracker');
+
 class AppError extends Error {
     constructor(message, statusCode) {
         super(message);
@@ -15,6 +17,16 @@ const errorHandler = (err, req, res, next) => {
 
     err.statusCode = err.statusCode || 500;
     err.status = err.status || 'error';
+
+    if (err.statusCode >= 500) {
+        errorTracker.capture(err, {
+            method: req.method,
+            route: req.originalUrl || req.url,
+            statusCode: err.statusCode,
+            ip: req.ip,
+            userId: req.user?.id || null
+        });
+    }
 
     if (process.env.NODE_ENV !== 'test') {
         console.error(`[Error] ${req.method} ${req.url} -> ${err.statusCode} - ${err.message}`);

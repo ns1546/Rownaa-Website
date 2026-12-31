@@ -112,13 +112,14 @@
     drawGaugeVisuals(metrics.slaScore ?? 100, metrics.slaStatusLabel || 'Ahead of dispatch SLA', note, c);
   };
 
-  window.refreshLiveDispatchMetrics = async function () {
+  window.refreshLiveDispatchMetrics = async function (timeframeOverride) {
     if (window.location.protocol === 'file:') return;
     try {
       const h = {};
       const tok = localStorage.getItem('rownaa_token') || localStorage.getItem('rownaa_session_token');
       if (tok && !tok.startsWith('demo-token-')) h['Authorization'] = `Bearer ${tok}`;
-      const res = await fetch('/api/dispatch/metrics', { credentials: 'include', headers: h });
+      const tf = timeframeOverride || document.getElementById('admin-dash-time-filter')?.value || 'all';
+      const res = await fetch(`/api/dispatch/metrics?timeframe=${encodeURIComponent(tf)}`, { credentials: 'include', headers: h });
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.success) {
@@ -174,12 +175,23 @@
     try {
       if (window.BookingsManager && typeof window.BookingsManager.getAll === 'function') {
         let list = (await window.BookingsManager.getAll()).filter((b) => !b.deletedAt);
+        const nowLocal = new Date();
+        const pad2 = n => String(n).padStart(2, '0');
+        const todayStr = `${nowLocal.getFullYear()}-${pad2(nowLocal.getMonth() + 1)}-${pad2(nowLocal.getDate())}`;
+        const monthStr = todayStr.slice(0, 7);
+        const getDateStr = (b) => {
+          const raw = String(b.createdAt || b.dateTime || '');
+          const d = new Date(raw);
+          if (!Number.isNaN(d.getTime())) {
+            return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+          }
+          const m = String(b.dateTime || raw).match(/(\d{4}-\d{2}-\d{2})/);
+          return m ? m[1] : raw.slice(0, 10);
+        };
         if (filter === 'today') {
-          const todayStr = new Date().toISOString().slice(0, 10);
-          list = list.filter(b => String(b.dateTime || b.createdAt || '').startsWith(todayStr));
+          list = list.filter(b => getDateStr(b) === todayStr);
         } else if (filter === 'month') {
-          const monthStr = new Date().toISOString().slice(0, 7);
-          list = list.filter(b => String(b.dateTime || b.createdAt || '').startsWith(monthStr));
+          list = list.filter(b => getDateStr(b).startsWith(monthStr));
         }
         if (list.length > 0) {
           rows.push([], ['Booking ID', 'Customer', 'Service', 'Vehicle', 'Driver', 'Payment', 'Status', 'Fare (BDT)']);

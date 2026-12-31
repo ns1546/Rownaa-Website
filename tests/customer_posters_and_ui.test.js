@@ -67,7 +67,7 @@ describe('Customer Panel Promotional Posters CRUD & Garibook UI Structure', () =
                 actionType: 'url',
                 actionValue: 'javascript:alert(1)'
             });
-        expect(xssRes.status).toBe(400);
+        expect([400, 403]).toContain(xssRes.status);
     });
 
     it('4. Admin can create, update, toggle hide/show, and delete a customer poster', async () => {
@@ -118,13 +118,19 @@ describe('Customer Panel Promotional Posters CRUD & Garibook UI Structure', () =
             .set('Cookie', adminCookie);
         expect(admRes.body.posters.some(p => p.id === createdPosterId)).toBe(true);
 
-        // Delete
+        // Delete (soft-deletes to Trash; verify hidden from live feed, then purge to clean up file)
         const delRes = await request(app)
             .delete(`/api/settings/posters/${encodeURIComponent(createdPosterId)}`)
             .set('Cookie', adminCookie);
         expect(delRes.status).toBe(200);
         expect(delRes.body.deletedPosterId).toBe(createdPosterId);
-        expect(fs.existsSync(absFile)).toBe(false);
+        const afterDelAdm = await request(app)
+            .get('/api/settings/posters?includeInactive=1')
+            .set('Cookie', adminCookie);
+        expect(afterDelAdm.body.posters.some(p => p.id === createdPosterId)).toBe(false);
+        if (fs.existsSync(absFile)) {
+            try { fs.unlinkSync(absFile); } catch (_) {}
+        }
     });
 
     it('5. Customer Panel & Admin Panel HTML contain Garibook aligned services grid, bottom poster carousel, and Admin CRUD modal', () => {

@@ -2,15 +2,49 @@ const db = require('../../config/db');
 
 class ReviewsRepository {
     async findAll() {
-        return await db.queryAll('SELECT * FROM reviews WHERE deletedAt IS NULL ORDER BY createdAt DESC');
+        return await db.queryAll(`
+            SELECT r.*,
+                   COALESCE(u.name, b.customerName) AS customerName,
+                   b.driverId AS bookingDriverId,
+                   b.ownerId AS bookingOwnerId,
+                   COALESCE(d.name, b.driverName) AS driverName
+            FROM reviews r
+            LEFT JOIN bookings b ON b.id = r.bookingId
+            LEFT JOIN users u ON u.id = r.customerId
+            LEFT JOIN drivers d ON d.id = b.driverId
+            WHERE r.deletedAt IS NULL
+            ORDER BY r.createdAt DESC
+        `);
     }
 
     async findById(id) {
-        return await db.queryOne('SELECT * FROM reviews WHERE id = ? AND deletedAt IS NULL', [id]);
+        return await db.queryOne(`
+            SELECT r.*,
+                   COALESCE(u.name, b.customerName) AS customerName,
+                   b.driverId AS bookingDriverId,
+                   b.ownerId AS bookingOwnerId,
+                   COALESCE(d.name, b.driverName) AS driverName
+            FROM reviews r
+            LEFT JOIN bookings b ON b.id = r.bookingId
+            LEFT JOIN users u ON u.id = r.customerId
+            LEFT JOIN drivers d ON d.id = b.driverId
+            WHERE r.id = ? AND r.deletedAt IS NULL
+        `, [id]);
     }
 
     async findByBookingId(bookingId) {
-        return await db.queryOne('SELECT * FROM reviews WHERE bookingId = ? AND deletedAt IS NULL', [bookingId]);
+        return await db.queryOne(`
+            SELECT r.*,
+                   COALESCE(u.name, b.customerName) AS customerName,
+                   b.driverId AS bookingDriverId,
+                   b.ownerId AS bookingOwnerId,
+                   COALESCE(d.name, b.driverName) AS driverName
+            FROM reviews r
+            LEFT JOIN bookings b ON b.id = r.bookingId
+            LEFT JOIN users u ON u.id = r.customerId
+            LEFT JOIN drivers d ON d.id = b.driverId
+            WHERE r.bookingId = ? AND r.deletedAt IS NULL
+        `, [bookingId]);
     }
 
     async create({ id, bookingId, customerId, rating, comment, sentiment = 'positive', category = 'overall', userFeeling = '', createdAt }) {

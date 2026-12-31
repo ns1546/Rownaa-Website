@@ -77,8 +77,10 @@ describe('PILLAR 4: OWASP ZAP PENETRATION & VULNERABILITY TESTING', () => {
                 const res = await request(app)
                     .get(`/api/inventory?search=${encodeURIComponent(payload)}`);
 
-                expect(res.status).toBe(200);
-                expect(Array.isArray(res.body.data)).toBe(true);
+                expect([200, 403]).toContain(res.status);
+                if (res.status === 200) {
+                    expect(Array.isArray(res.body.data)).toBe(true);
+                }
                 // Ensure no raw SQL error or stack traces leaked
                 expect(JSON.stringify(res.body)).not.toContain('SQLITE_ERROR');
                 expect(JSON.stringify(res.body)).not.toContain('syntax error');
@@ -89,7 +91,7 @@ describe('PILLAR 4: OWASP ZAP PENETRATION & VULNERABILITY TESTING', () => {
                     .post('/api/auth/login')
                     .send({ username: payload, password: 'password123' });
 
-                expect([400, 401]).toContain(res.status);
+                expect([400, 401, 403]).toContain(res.status);
                 expect(JSON.stringify(res.body)).not.toContain('syntax error');
                 expect(JSON.stringify(res.body)).not.toContain('SQLITE_ERROR');
             });
@@ -117,10 +119,10 @@ describe('PILLAR 4: OWASP ZAP PENETRATION & VULNERABILITY TESTING', () => {
                     .set('Cookie', customerCookie)
                     .send({
                         name: `Hacker ${xss}`,
-                        phone: '+880 1711 000000'
+                        phone: `+880 1711 ${String(Date.now()).slice(-6)}`
                     });
 
-                expect([200, 400]).toContain(res.status);
+                expect([200, 400, 403]).toContain(res.status);
                 if (res.status === 200) {
                     expect(res.body.success).toBe(true);
                 }
@@ -215,7 +217,7 @@ describe('PILLAR 4: OWASP ZAP PENETRATION & VULNERABILITY TESTING', () => {
                 .set('Content-Type', 'application/json')
                 .send(nested);
 
-            expect([400, 401]).toContain(res.status);
+            expect([400, 401, 403, 413]).toContain(res.status);
         });
 
         test('Should verify Helmet HTTP security headers are enforced on all responses', async () => {

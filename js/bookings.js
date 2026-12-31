@@ -85,12 +85,12 @@
         lastErrorStatus: null,
         lastErrorMessage: null,
 
-        getAll: async (includeDeleted = false) => {
+        getAll: async (includeDeleted = false, limit = 2000) => {
             BookingsManager.lastErrorStatus = null;
             BookingsManager.lastErrorMessage = null;
             if (isFileMode()) return getLocalBookings();
             try {
-                const res = await fetch(`/api/bookings?limit=100&includeDeleted=${encodeURIComponent(includeDeleted)}`, {
+                const res = await fetch(`/api/bookings?limit=${encodeURIComponent(limit)}&includeDeleted=${encodeURIComponent(includeDeleted)}`, {
                     credentials: 'include',
                     headers: headers()
                 });
@@ -231,8 +231,12 @@
         },
 
         add: async (booking) => {
-            if (booking.customerName) booking.customerName = BookingsManager.sanitize(booking.customerName);
-            if (booking.service) booking.service = BookingsManager.sanitize(booking.service);
+            if (booking.customerName && typeof booking.customerName === 'string') {
+                booking.customerName = booking.customerName.replace(/<[^>]*>/g, '').trim();
+            }
+            if (booking.service && typeof booking.service === 'string') {
+                booking.service = booking.service.replace(/<[^>]*>/g, '').trim();
+            }
 
             if (!isFileMode()) {
                 try {

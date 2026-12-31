@@ -276,6 +276,13 @@ describe('Busy-Day Cross-Panel Full-System Chain & Security Regression Suite', (
             });
         expect(revRes.statusCode).toBe(201);
 
+        // Complete org booking before settling owner payout
+        const orgComplete = await request(app)
+            .patch(`/api/bookings/${bookingId}/status`)
+            .set('Cookie', adminCookie)
+            .send({ status: 'Completed' });
+        expect(orgComplete.statusCode).toBe(200);
+
         const payoutSettle = await request(app)
             .post(`/api/payouts/${bookingId}/mark-paid`)
             .set('Cookie', adminCookie)

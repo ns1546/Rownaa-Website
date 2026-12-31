@@ -115,6 +115,20 @@
         }
         return false;
       }
+      window._adminStaffRole = user.staffRole || 'Operations Staff';
+      window._adminStaffCapabilities = Array.isArray(user.staffCapabilities) ? user.staffCapabilities : ['dashboard', 'bookings_read'];
+      window._adminHasCap = function (cap) {
+        const caps = Array.isArray(window._adminStaffCapabilities) ? window._adminStaffCapabilities : [];
+        return caps.includes('*') || caps.includes(cap);
+      };
+      document.addEventListener('DOMContentLoaded', () => {
+        if (typeof window.applyAdminStaffSidebarRBAC === 'function') {
+          window.applyAdminStaffSidebarRBAC();
+        }
+      });
+      if (document.readyState !== 'loading' && typeof window.applyAdminStaffSidebarRBAC === 'function') {
+        window.applyAdminStaffSidebarRBAC();
+      }
       document.documentElement.classList.remove('auth-checking');
       return true;
     }
@@ -137,6 +151,7 @@
   <script src="js/admin-export-vault.js?v=1" defer></script>
   <script src="js/admin-universe-dispatch.js?v=1"></script>
   <script src="js/admin-trash-vault.js?v=1" defer></script>
+  <script src="js/admin-security-center.js?v=1" defer></script>
   <script src="js/admin-fleet-categories.js?v=1" defer></script>
   <script type="module" src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
@@ -1913,6 +1928,12 @@
           <i class="ph ph-trash"></i> Trash &amp; Recovery <span class="nav-badge" id="admin-badge-trash"
             style="display:none">0</span>
         </a>
+        <a href="javascript:void(0)" role="button" class="nav-item" onclick="switchTab('security', this); return false;">
+          <i class="ph ph-shield-warning"></i> Security &amp; Firewall
+        </a>
+        <a href="javascript:void(0)" role="button" class="nav-item" onclick="switchTab('settings', this); return false;">
+          <i class="ph ph-gear"></i> Settings
+        </a>
         <a href="javascript:void(0)" role="button" class="nav-item" onclick="switchTab('profile', this); return false;">
           <i class="ph ph-user-circle"></i> My Profile &amp; Password
         </a>
@@ -2015,7 +2036,7 @@
           <div class="admin-dash-actions"
             style="display:flex; align-items:center; gap:8px; flex-wrap:nowrap; flex-shrink:0;">
             <select class="f-input" id="admin-dash-time-filter" aria-label="Dashboard Timeframe Filter"
-              style="width:min(100%, 146px)" onchange="renderAdminDashboardKPIs()">
+              style="width:min(100%, 146px)" onchange="onAdminDashTimeFilterChange()">
               <option value="all">All Time</option>
               <option value="month">This Month</option>
               <option value="today">Today</option>
@@ -2029,8 +2050,8 @@
           </div>
         </div>
 
-        <!-- Row 1: 4 Corbel Bento Tiles (High Contrast Dark Obsidian) -->
-        <div class="kpi-grid animate-slide d-1">
+        <!-- Row 1: 5 Corbel Bento Tiles (Responsive Auto-Fit PC & Mobile) -->
+        <div class="kpi-grid kpi-grid-5 animate-slide d-1">
           <div class="kpi-box cb-tile cb-tile-sky" onclick="openAdminUniverse('bookings')" role="button" tabindex="0"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAdminUniverse('bookings');}"
             title="Open Total Bookings Universe">
@@ -2067,7 +2088,7 @@
             <div class="cb-tile-body">
               <div>
                 <div class="kpi-val" id="kpi-admin-total-rev">৳ 0</div>
-                <div class="kpi-lbl">Confirmed &amp; completed</div>
+                <div class="kpi-lbl">Completed trips</div>
               </div>
               <div class="cb-tile-viz" aria-hidden="true">
                 <svg viewBox="0 0 78 38" width="76" height="36" fill="none">
@@ -2083,6 +2104,24 @@
             </div>
           </div>
 
+          <div class="kpi-box cb-tile cb-tile-sky" onclick="openAdminUniverse('revenue')" role="button" tabindex="0"
+            title="Govt VAT Collected Separately (Excluded from Revenue & Commission)">
+            <div class="cb-tile-top">
+              <span>VAT Collected</span>
+              <i class="ph ph-receipt" aria-hidden="true"></i>
+            </div>
+            <div class="cb-tile-body">
+              <div>
+                <div class="kpi-val" id="kpi-admin-vat-collected">৳ 0</div>
+                <div class="kpi-lbl">Separate Govt Tax (Excl. Fare)</div>
+              </div>
+            </div>
+            <div class="cb-tile-foot">
+              <span>Completed tax ledger</span>
+              <span>→</span>
+            </div>
+          </div>
+
           <div class="kpi-box cb-tile cb-tile-lemon" onclick="openAdminUniverse('commission')" role="button"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAdminUniverse('commission');}"
             tabindex="0" title="Open Commission 10% Universe">
@@ -2093,7 +2132,7 @@
             <div class="cb-tile-body">
               <div>
                 <div class="kpi-val" id="kpi-admin-comm">৳ 0</div>
-                <div class="kpi-lbl">10% marketplace fee</div>
+                <div class="kpi-lbl" id="kpi-admin-comm-sub">10% marketplace fee</div>
               </div>
               <div class="cb-tile-viz" aria-hidden="true">
                 <svg viewBox="0 0 42 42" width="40" height="40">
@@ -2194,8 +2233,7 @@
           <div class="chart-card cb-col-8">
             <div class="cc-title">
               <span>Revenue Trend (7 Days)</span>
-              <span style="font-size:12px; font-weight:500; color:var(--text-secondary);">Confirmed &amp; Completed
-                (৳)</span>
+              <span style="font-size:12px; font-weight:500; color:var(--text-secondary);">Completed Trips Only (Excl. VAT, ৳)</span>
             </div>
             <div
               style="flex:1; border:1px dashed var(--border-strong); border-radius:12px; display:flex; align-items:center; justify-content:center; padding:16px; min-height:220px; position:relative;">
@@ -2358,6 +2396,9 @@
               <option value="newest" selected>Sort: Newest Submitted</option>
               <option value="oldest">Sort: Oldest Submitted</option>
             </select>
+            <input type="text" id="reg-biz-area-filter" class="f-input" aria-label="Filter partners by area"
+              placeholder="Area (e.g. Gulshan, Banani, Savar)..." style="max-width:220px;"
+              oninput="adminState.business.page=1; renderAdminBusiness();" />
             <input type="text" class="f-input" aria-label="Search partners by name or phone"
               placeholder="Search by name, username, or phone..." style="flex:1 1 200px; min-width:min(100%, 200px)"
               oninput="handleBizSearch(event)" onkeyup="handleBizSearch(event)" />
@@ -2411,6 +2452,9 @@
               <option value="newest" selected>Sort: Newest Submitted</option>
               <option value="oldest">Sort: Oldest Submitted</option>
             </select>
+            <input type="search" id="reg-veh-area-filter" class="f-input" aria-label="Filter vehicles by area"
+              placeholder="Search Area / Location..." style="min-width:175px;"
+              oninput="clearTimeout(window._regVehAreaT); window._regVehAreaT=setTimeout(()=>loadFleetVehicles(), 250);" />
             <button type="button" class="btn btn-outline btn-sm" onclick="loadFleetVehicles()"><i
                 class="ph ph-arrows-clockwise"></i> Refresh</button>
           </div>
@@ -2461,6 +2505,9 @@
             </select>
             <button type="button" class="btn btn-outline btn-sm" onclick="loadFleetDrivers()"><i
                 class="ph ph-arrows-clockwise"></i> Refresh</button>
+            <input type="search" id="reg-drv-area-filter" class="f-input" aria-label="Filter drivers by area"
+              placeholder="Search Area / Address..." style="min-width:190px;"
+              oninput="clearTimeout(window._regDrvAreaT); window._regDrvAreaT=setTimeout(()=>loadFleetDrivers(), 250);" />
           </div>
           <div class="table-wrapper">
             <table class="table">
@@ -2493,6 +2540,9 @@
               <option value="newest" selected>Sort: Newest Registered</option>
               <option value="oldest">Sort: Oldest Registered</option>
             </select>
+            <input type="search" id="reg-org-area-filter" class="f-input" aria-label="Filter organizations by area"
+              placeholder="Search Area / Address..." style="min-width:200px;"
+              oninput="clearTimeout(window._regOrgAreaT); window._regOrgAreaT=setTimeout(()=>loadFleetOrganizations(), 250);" />
             <button type="button" class="btn btn-outline btn-sm" onclick="loadFleetOrganizations()"><i
                 class="ph ph-arrows-clockwise"></i> Refresh Organizations</button>
           </div>
@@ -2597,26 +2647,31 @@
           </div>
         </div>
 
-        <div class="kpi-grid kpi-grid-4 animate-slide d-1">
+        <div class="kpi-grid kpi-grid-5 animate-slide d-1">
           <div class="kpi-box">
             <div class="kpi-head"><i class="ph ph-credit-card"></i></div>
             <div class="kpi-val" id="kpi-admin-advance-held">৳ 0</div>
-            <div class="kpi-lbl">Advance Payments Held</div>
+            <div class="kpi-lbl" id="kpi-lbl-adv-held">Advance Payments Held (Verified)</div>
           </div>
           <div class="kpi-box" style="border-color:var(--accent-glow)">
             <div class="kpi-head" style="color:var(--accent)"><i class="ph ph-chart-line-up"></i></div>
             <div class="kpi-val" id="kpi-admin-comm-earned">৳ 0</div>
-            <div class="kpi-lbl" id="kpi-lbl-comm">Net Comm. Earned (10% Car Fare)</div>
+            <div class="kpi-lbl" id="kpi-lbl-comm">Net Comm. Earned (10% Base Excl. VAT)</div>
           </div>
           <div class="kpi-box" style="border-color:rgba(16,185,129,0.3)">
             <div class="kpi-head" style="color:var(--success)"><i class="ph ph-sparkle"></i></div>
             <div class="kpi-val" id="kpi-admin-decoration-rev">৳ 0</div>
             <div class="kpi-lbl">Decoration Revenue (100% Rownaa)</div>
           </div>
-          <div class="kpi-box" style="border-color:rgba(239,68,68,0.3)">
-            <div class="kpi-head" style="color:var(--danger)"><i class="ph ph-bank"></i></div>
+          <div class="kpi-box" style="border-color:rgba(245,158,11,0.35)">
+            <div class="kpi-head" style="color:var(--warning)"><i class="ph ph-hourglass-medium"></i></div>
             <div class="kpi-val" id="kpi-admin-payouts-pending">৳ 0</div>
-            <div class="kpi-lbl" id="kpi-lbl-payout">Owner Payouts Pending (90% Car Fare)</div>
+            <div class="kpi-lbl" id="kpi-lbl-payout">Pending Payout (Net − Driver Cash − Paid)</div>
+          </div>
+          <div class="kpi-box" style="border-color:rgba(56,189,248,0.35)">
+            <div class="kpi-head" style="color:#38bdf8"><i class="ph ph-bank"></i></div>
+            <div class="kpi-val" id="kpi-admin-earned-from-rowna">৳ 0</div>
+            <div class="kpi-lbl">Total Earned from Rownaa (Settled Paid)</div>
           </div>
         </div>
 
@@ -2630,6 +2685,11 @@
           <button type="button" id="paytab-btn-tracker" class="btn btn-outline btn-sm"
             onclick="switchAdminPayTab('tracker')">
             <i class="ph ph-arrows-left-right"></i> Full Money Tracker (Trip → Owner)
+          </button>
+          <button type="button" id="paytab-btn-requests" class="btn btn-outline btn-sm"
+            onclick="switchAdminPayTab('requests')">
+            <i class="ph ph-bank"></i> Payout Requests <span id="admin-payout-req-badge"
+              style="margin-left:6px;padding:1px 7px;border-radius:999px;background:rgba(245,158,11,0.22);color:#fbbf24;font-size:0.72rem;display:none;">0</span>
           </button>
           <button type="button" id="paytab-btn-settings" class="btn btn-outline btn-sm"
             onclick="switchAdminPayTab('settings')">
@@ -2807,6 +2867,42 @@
 
         </div>
 
+        <div id="pay-subtab-requests" style="display:none;">
+          <div class="admin-card-box animate-slide d-1" style="margin-bottom:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+              <div>
+                <h3 style="font-family:var(--font-display);font-size:1.1rem;margin:0 0 4px;">Driver &amp; Partner Payout Withdrawal Requests</h3>
+                <p style="font-size:0.8rem;color:var(--text-tertiary);margin:0;">Review pending withdrawal requests, transfer funds to the driver's selected bKash/Nagad/Bank account, and mark Paid.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <select id="admin-payout-req-filter" class="f-input" aria-label="Filter payout withdrawal requests by status" onchange="renderAdminPayoutRequests()">
+                  <option value="">All Requests</option>
+                  <option value="Pending">Pending Only</option>
+                  <option value="Paid">Paid Only</option>
+                </select>
+                <button type="button" class="btn btn-outline btn-sm" onclick="renderAdminPayoutRequests()"><i class="ph ph-arrows-clockwise"></i> Refresh</button>
+              </div>
+            </div>
+          </div>
+          <div class="table-wrapper animate-slide d-2">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Driver / Partner</th>
+                  <th>Amount</th>
+                  <th>Payment Method &amp; Account</th>
+                  <th>Request Date</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="admin-payout-requests-tbody">
+                <tr><td colspan="6" style="text-align:center;color:var(--text-tertiary);padding:24px;">Loading payout withdrawal requests...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <div id="pay-subtab-settings" style="display:none;">
           <!-- Admin ON/OFF Payment Channel Controls & Merchant Numbers -->
           <div class="admin-card-box animate-slide d-1" style="margin-bottom:24px;">
@@ -2966,40 +3062,79 @@
             </div>
           </div>
 
-          <!-- Admin Financial Rates & VAT Configuration -->
+          <!-- Financial Rates Shortcut Notice (Canonical inputs live in Settings panel) -->
           <div class="admin-card-box animate-slide d-1" style="margin-bottom:24px;">
-            <div
-              style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
               <div>
-                <h3 style="font-family:var(--font-display); font-size:1.1rem; margin:0;">Financial Rates, VAT &amp;
-                  Commission Policy</h3>
-                <p style="font-size:0.8rem; color:var(--text-tertiary); margin:4px 0 0;">Live rates applied to Checkout
-                  fare calculation, invoices, and partner payout splits.</p>
+                <h3 style="font-family:var(--font-display); font-size:1.1rem; margin:0;">Platform Commission %, VAT &amp; Advance Deposit</h3>
+                <p style="font-size:0.8rem; color:var(--text-tertiary); margin:4px 0 0;">Configure Platform Commission %, VAT %, and Advance Deposit % in the Admin Settings panel. Changes apply to new trips only.</p>
               </div>
-              <div style="display:flex; align-items:center; gap:10px;">
-                <span style="font-size:0.82rem; color:var(--text-secondary); font-weight:600;">Charge VAT / Tax</span>
-                <div class="toggle-switch on" id="fin-toggle-vatEnabled"
-                  onclick="toggleFinancialSetting('vatEnabled', this)"></div>
-              </div>
-            </div>
-            <div
-              style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; align-items:end;">
-              <div><label class="ig-lbl" for="fin-cfg-vatPercent">Govt VAT / Service Tax (%)</label><input type="number"
-                  id="fin-cfg-vatPercent" class="f-input" min="0" max="50" step="0.5" value="5" style="width:100%" />
-              </div>
-              <div><label class="ig-lbl" for="fin-cfg-platformCommissionPercent">Platform Commission (%)</label><input
-                  type="number" id="fin-cfg-platformCommissionPercent" class="f-input" min="0" max="50" step="0.5"
-                  value="10" style="width:100%" /></div>
-              <div><label class="ig-lbl" for="fin-cfg-advanceBookingPercent">Advance Deposit (%)</label><input
-                  type="number" id="fin-cfg-advanceBookingPercent" class="f-input" min="0" max="100" step="1" value="25"
-                  style="width:100%" /></div>
-              <div><button type="button" class="btn btn-primary" style="width:100%;"
-                  onclick="saveAdminFinancialSettings(this)"><i class="ph ph-percent"></i> Save Financial Rates</button>
-              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('settings')"><i class="ph ph-gear"></i> Open Platform Settings</button>
             </div>
           </div>
 
 
+        </div>
+      </div>
+
+      <!-- ===================== 4C. PANEL: PLATFORM SETTINGS ===================== -->
+      <div class="panel" id="pnl-settings">
+        <div class="page-heading animate-slide m-keep-heading">
+          <div>
+            <h1 class="ph-title">Settings.</h1>
+            <p class="ph-subtitle">Configure Platform Commission %, VAT, Advance Deposit, and system policies.</p>
+          </div>
+        </div>
+
+        <div class="admin-card-box animate-slide d-1" style="margin-bottom:24px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+            <div>
+              <h3 style="font-family:var(--font-display); font-size:1.1rem; margin:0;">Platform Commission % &amp; Financial Policy</h3>
+              <p style="font-size:0.8rem; color:var(--text-tertiary); margin:4px 0 0;">Changing Platform Commission % applies strictly to new trips; historical trips retain their original %. Driver Panel Earnings &amp; Invoices compute commission on base fare (excl. VAT).</p>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span style="font-size:0.82rem; color:var(--text-secondary); font-weight:600;">Charge VAT / Tax</span>
+              <div class="toggle-switch on" id="fin-toggle-vatEnabled"
+                onclick="toggleFinancialSetting('vatEnabled', this)"></div>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; align-items:end;">
+            <div>
+              <label class="ig-lbl" for="fin-cfg-platformCommissionPercent">Platform Commission %</label>
+              <input type="number" id="fin-cfg-platformCommissionPercent" class="f-input" min="0" max="50" step="0.5" value="10" style="width:100%" />
+            </div>
+            <div>
+              <label class="ig-lbl" for="fin-cfg-vatPercent">VAT %</label>
+              <input type="number" id="fin-cfg-vatPercent" class="f-input" min="0" max="50" step="0.5" value="5" style="width:100%" />
+            </div>
+            <div>
+              <label class="ig-lbl" for="fin-cfg-advanceBookingPercent">Advance Payment %</label>
+              <input type="number" id="fin-cfg-advanceBookingPercent" class="f-input" min="0" max="100" step="1" value="20" style="width:100%" />
+            </div>
+            <div>
+              <button type="button" class="btn btn-primary" style="width:100%;" onclick="saveAdminFinancialSettings(this)"><i class="ph ph-floppy-disk"></i> Save</button>
+            </div>
+          </div>
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:0.86rem;font-weight:700;color:var(--text-primary);">Require Registered Vehicle Before Booking Submit</div>
+              <div style="font-size:0.76rem;color:var(--text-tertiary);">OFF (Default): Customers can submit bookings even if no car is registered in that category yet. ON: Shows "Car not available" if no car exists.</div>
+            </div>
+            <div class="toggle-switch" id="fin-toggle-requireAvailableCar" onclick="toggleFinancialSetting('requireAvailableCar', this)"></div>
+          </div>
+        </div>
+
+        <div class="admin-grid-2 animate-slide d-2">
+          <div class="admin-card-box">
+            <h3 style="font-family:var(--font-display); font-size:1.05rem; margin:0 0 6px;">Payment Channels &amp; Merchant Numbers</h3>
+            <p style="font-size:0.8rem; color:var(--text-tertiary); margin:0 0 12px;">Manage bKash/Nagad/Bank manual numbers, Cash on Completion, and automated gateways.</p>
+            <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('pay'); switchAdminPayTab('settings');"><i class="ph ph-sliders"></i> Configure Payment Channels</button>
+          </div>
+          <div class="admin-card-box">
+            <h3 style="font-family:var(--font-display); font-size:1.05rem; margin:0 0 6px;">Payout Withdrawal Requests</h3>
+            <p style="font-size:0.8rem; color:var(--text-tertiary); margin:0 0 12px;">Review and settle pending withdrawal requests from drivers &amp; fleet partners.</p>
+            <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('pay'); switchAdminPayTab('requests');"><i class="ph ph-bank"></i> View Payout Requests</button>
+          </div>
         </div>
       </div>
 
@@ -3908,6 +4043,10 @@
               <button type="button" class="btn btn-outline btn-sm" id="btn-download-latest-backup"
                 onclick="downloadAdminDbBackup('latest')"><i class="ph ph-download-simple"></i> Download
                 Latest</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-emergency-export-all"
+                style="color:#f59e0b; border-color:rgba(245,158,11,0.55); font-weight:700;"
+                onclick="downloadEmergencyAllData(this)"><i class="ph ph-cloud-arrow-down"></i> Emergency Download All
+                Data</button>
               <input type="file" id="db-restore-file-input" accept=".enc,.bak.enc"
                 aria-label="Upload encrypted backup file to restore" style="display:none;"
                 onchange="handleUploadRestoreFile(this)" />
@@ -3920,6 +4059,19 @@
                 style="color:var(--danger); border-color:var(--danger);" onclick="openWipeWizard()"><i
                   class="ph ph-shield-warning"></i> Factory Reset / Data Wipe (5-Gate)</button>
             </div>
+          </div>
+
+          <div id="admin-db-emergency-banner"
+            style="display:none; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 16px; margin-bottom:16px; border-radius:10px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.45); color:#fbbf24; font-size:0.84rem;">
+            <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:220px;">
+              <i class="ph-fill ph-warning-circle" style="font-size:1.25rem; flex-shrink:0;"></i>
+              <span id="admin-db-emergency-banner-text">Off-site cloud backup is not configured yet. Download a full
+                safety copy of all system data now.</span>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-banner-emergency-export"
+              style="background:#f59e0b; color:#09090b; font-weight:800; border:none;"
+              onclick="downloadEmergencyAllData(this)"><i class="ph ph-download-simple"></i> Download All Data
+              Now</button>
           </div>
 
           <div class="admin-grid-2" id="admin-sys-diagnostics-grid" style="margin-bottom:24px;">
@@ -3941,6 +4093,40 @@
                 style="font-size:0.88rem; color:var(--text-primary); line-height:1.55;">Loading integration
                 status...
               </div>
+            </div>
+          </div>
+
+          <div id="admin-2fa-card"
+            style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:10px; padding:16px; margin-bottom:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div>
+                <div style="font-size:0.74rem; text-transform:uppercase; font-weight:700; color:var(--text-tertiary); margin-bottom:4px;">
+                  Admin 2-Step Verification (Free Google Authenticator)</div>
+                <div id="admin-2fa-status-text" style="font-size:0.86rem; color:var(--text-secondary);">Checking 2FA status...</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-2fa-setup" style="display:none;"
+                  onclick="startAdmin2faSetup(this)"><i class="ph ph-shield-check"></i> Turn On 2FA</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-2fa-disable"
+                  style="display:none; color:var(--danger); border-color:var(--danger);"
+                  onclick="disableAdmin2faFlow()"><i class="ph ph-shield-slash"></i> Turn Off 2FA</button>
+              </div>
+            </div>
+            <div id="admin-2fa-setup-box" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+              <div style="font-size:0.84rem; margin-bottom:8px;">Open <strong>Google Authenticator</strong> (free app on Android/iPhone) → tap <strong>+</strong> → <strong>Enter a setup key</strong> and paste:</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                <code id="admin-2fa-secret-out" style="padding:8px 12px; border-radius:8px; background:var(--bg-body); border:1px solid var(--border-strong); font-weight:700; letter-spacing:0.08em;"></code>
+                <button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard && navigator.clipboard.writeText(document.getElementById('admin-2fa-secret-out').textContent)">Copy Key</button>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <input type="text" id="admin-2fa-verify-code" class="f-input" inputmode="numeric" maxlength="6"
+                  placeholder="Enter 6-digit code" style="max-width:190px;" />
+                <button type="button" class="btn btn-primary btn-sm" onclick="confirmEnableAdmin2fa(this)">Verify &amp; Activate</button>
+              </div>
+            </div>
+            <div id="admin-2fa-recovery-box" style="display:none; margin-top:14px; padding:12px; border-radius:8px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35);">
+              <div style="font-weight:700; font-size:0.85rem; color:#34d399; margin-bottom:6px;">2FA is Active! Save these 6 emergency recovery codes in a safe place (shown once):</div>
+              <pre id="admin-2fa-recovery-codes" style="margin:0; font-size:0.85rem; line-height:1.6; color:var(--text-primary);"></pre>
             </div>
           </div>
 
@@ -4213,8 +4399,8 @@
                 <th>Service</th>
                 <th>Vehicle</th>
                 <th>Gross Revenue</th>
-                <th>Partner Share (90%)</th>
-                <th>Platform Fee (10%)</th>
+                <th id="uni-rev-th-partner">Partner Share</th>
+                <th id="uni-rev-th-comm">Platform Fee</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -4230,7 +4416,7 @@
           <div style="display:flex; align-items:center; gap:12px;">
             <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('dash')"><i
                 class="ph ph-arrow-left"></i> Back to Overview</button>
-            <h1 class="ph-title" style="margin:0; font-size:1.5rem;">Platform Commission (10%) Universe</h1>
+            <h1 class="ph-title" style="margin:0; font-size:1.5rem;" id="uni-comm-page-title">Platform Commission Universe</h1>
           </div>
           <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('pay')"><i
               class="ph ph-credit-card"></i> Go to Payout Settlements</button>
@@ -4246,8 +4432,8 @@
                 <th>Partner / Owner</th>
                 <th>Trips</th>
                 <th>Gross Fare</th>
-                <th>Rownaa Commission (10%)</th>
-                <th>Partner Net (90%)</th>
+                <th id="uni-comm-th-fee">Rownaa Commission</th>
+                <th id="uni-comm-th-net">Partner Net</th>
                 <th>Settled Payouts</th>
               </tr>
             </thead>
@@ -4263,7 +4449,7 @@
                 <th>Service &amp; Car</th>
                 <th>Customer</th>
                 <th>Gross Fare</th>
-                <th>10% Commission</th>
+                <th id="uni-comm-th-tripfee">Commission</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -4608,7 +4794,7 @@
                 </option>
                 <option value="Fleet Inspector">Fleet Inspector (Document Verification & Fitness QA)</option>
                 <option value="Finance Auditor">Finance Auditor (Payouts & Revenue Reconciliation)</option>
-                <option value="Super Admin">Super Admin (Unrestricted System Access)</option>
+                <option value="Operations Staff">Operations Staff (View Bookings & Support)</option>
               </select>
             </div>
             <div>
@@ -5209,7 +5395,7 @@
                 <div style="font-size:0.72rem;color:var(--text-tertiary);">Uncheck to lock a Flash car until driver
                   submits KYC documents.</div>
               </div>
-              <input type="checkbox" id="veh-prof-kyc" checked
+              <input type="checkbox" id="veh-prof-kyc" aria-label="Admin override KYC verified" checked
                 style="width:18px;height:18px;accent-color:var(--accent);cursor:pointer;flex-shrink:0;" />
             </div>
           </div>
@@ -5294,6 +5480,17 @@
               <label class="f-label" style="display:block; margin-bottom:6px;">Public Description</label>
               <input type="text" id="cat-prof-desc" class="f-input" style="width:100%;"
                 placeholder="Short description visible in Customer Panel & Find Cars" />
+            </div>
+            <div>
+              <label class="f-label" style="display:block; margin-bottom:6px;">Matching Services (Active In)</label>
+              <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:0.8rem; padding:8px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle);">
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="cat-svc-cb" value="hourly" checked /> Hourly</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="cat-svc-cb" value="intercity" checked /> Intercity</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="cat-svc-cb" value="airport" checked /> Airport</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="cat-svc-cb" value="tour" checked /> Travel &amp; Tour</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="cat-svc-cb" value="event_wedding" checked /> Event &amp; Wedding</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="cat-svc-cb" value="corporate" checked /> Corporate</label>
+              </div>
             </div>
             <div style="display:flex; gap:18px; flex-wrap:wrap; font-size:0.84rem;">
               <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
@@ -5617,6 +5814,9 @@
             <!-- Rendered by JS -->
           </div>
 
+          <div class="sec-title">Category ON/OFF Toggles</div>
+          <div class="info-grid" id="tb-airport-cat-toggles" style="margin-bottom: 20px;"></div>
+
           <div class="sec-title">Zone Rates (Flat Fare by Category)</div>
           <div class="table-wrapper">
             <table class="table">
@@ -5642,6 +5842,10 @@
 
         <!-- Tour Section -->
         <div id="pricing-tour" class="pricing-sec animate-slide d-2" style="display:none;">
+          <div class="sec-title">Travel &amp; Tour Variables</div>
+          <div class="info-grid" id="tb-tour-globals" style="margin-bottom: 20px;"></div>
+          <div class="sec-title">Category ON/OFF Toggles</div>
+          <div class="info-grid" id="tb-tour-cat-toggles" style="margin-bottom: 20px;"></div>
           <div class="table-wrapper">
             <table class="table">
               <thead>
@@ -5817,8 +6021,10 @@
           </div>
           <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
             <select class="f-input" id="exp-sentiment-filter" aria-label="Filter by Customer Sentiment"
-              onchange="filterAdminExperience(this.value)" style="width:min(100%, 180px)">
+              onchange="filterAdminExperience(this.value)" style="width:min(100%, 200px)">
               <option value="all">All Sentiments</option>
+              <option value="needs_response">Need Response (Pending Reply)</option>
+              <option value="responded">Responded Already</option>
               <option value="delighted">Delighted (5★)</option>
               <option value="positive">Positive (4★)</option>
               <option value="constructive">Constructive (3★)</option>
@@ -5894,6 +6100,7 @@
       <div class="panel" id="pnl-email"></div>
       <div class="panel" id="pnl-ads"></div>
       <div class="panel" id="pnl-trash"></div>
+      <div class="panel" id="pnl-security"></div>
 
     </main>
   </div>
@@ -6011,6 +6218,41 @@
         </div>
         <div class="ig-item"><span class="ig-lbl">Fare</span><span class="ig-val" id="ab-fare">--</span></div>
       </div>
+      <div id="ab-payment-summary-box" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:10px;padding:12px 14px;margin-bottom:10px;">
+        <div><span class="ig-lbl">Total</span><div class="ig-val" id="ab-pay-total" style="font-weight:800;font-size:0.98rem;">৳0</div></div>
+        <div><span class="ig-lbl">Advance / Paid</span><div class="ig-val" id="ab-pay-paid" style="font-weight:800;font-size:0.98rem;color:var(--success);">৳0</div></div>
+        <div><span class="ig-lbl">Due (After Trip)</span><div class="ig-val" id="ab-pay-due" style="font-weight:800;font-size:0.98rem;color:var(--warning);">৳0</div></div>
+      </div>
+      <div id="ab-pay-verify-meta" style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:16px;"></div>
+      <div id="ab-hourly-extra-calc" style="display:none;background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:10px;padding:12px 14px;margin-bottom:16px;">
+        <div style="font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:8px;"><i class="ph ph-calculator"></i> Hourly Extra Hours / Extra KM Calculator</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;">
+          <div>
+            <label class="ig-lbl" for="ab-extra-hrs">Extra Hours</label>
+            <input type="number" id="ab-extra-hrs" class="f-input" min="0" max="48" step="0.5" value="0" style="padding:6px 8px;" oninput="recalcAdminHourlyExtra()" />
+          </div>
+          <div>
+            <label class="ig-lbl" for="ab-extra-kms">Extra KM</label>
+            <input type="number" id="ab-extra-kms" class="f-input" min="0" max="2000" step="1" value="0" style="padding:6px 8px;" oninput="recalcAdminHourlyExtra()" />
+          </div>
+          <div style="text-align:right;">
+            <span class="ig-lbl">Extra Charge</span>
+            <div id="ab-extra-total" style="font-weight:800;font-size:0.95rem;color:var(--accent);">৳0</div>
+          </div>
+        </div>
+        <div id="ab-extra-rate-hint" style="font-size:0.72rem;color:var(--text-tertiary);margin-top:6px;"></div>
+        <div style="margin-top:8px;display:flex;justify-content:flex-end;">
+          <button type="button" id="btn-save-hourly-overtime" class="btn btn-primary btn-sm" style="padding:5px 12px;font-size:0.75rem;" onclick="saveAdminHourlyOvertime()"><i class="ph ph-floppy-disk"></i> Save Overtime to Booking</button>
+        </div>
+      </div>
+      <div id="ab-route-map-wrap" style="margin-bottom:18px;">
+        <div class="sec-title" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>Trip Route Map (Pickup → Dropoff)</span>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:3px 10px;font-size:0.72rem;" onclick="renderAdminSlideRouteMap(window.currentAssignState?.booking)"><i class="ph ph-arrows-clockwise"></i> Refresh Route</button>
+        </div>
+        <div id="ab-route-map-canvas" style="width:100%;height:210px;border-radius:10px;overflow:hidden;border:1px solid var(--border-strong);background:#090b10;"></div>
+        <div id="ab-route-map-caption" style="font-size:0.74rem;color:var(--text-tertiary);margin-top:6px;"></div>
+      </div>
       <div id="ab-ew-badges" style="display:none; flex-wrap:wrap; gap:8px; margin-bottom:18px;"></div>
 
       <!-- Event & Wedding Manual Quote / Decoration Controls -->
@@ -6049,16 +6291,34 @@
 
       <div class="sec-title" id="ab-single-assign-title">Assign Vehicle &amp; Driver</div>
       <div id="ab-single-assign-section" style="display:flex; flex-direction:column; gap:16px">
+        <div id="assign-driver-profiles-wrap"
+          style="background:var(--bg-elevated); border:1px solid var(--border-strong); border-radius:10px; padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+            <label class="ig-lbl" for="assign-driver-profile-search" style="margin:0;">Search &amp; Select Driver Profile</label>
+            <span id="assign-driver-profiles-count" class="status-badge st-default" style="font-size:0.7rem;">Loading...</span>
+          </div>
+          <input type="search" id="assign-driver-profile-search" class="f-input" style="width:100%; margin-bottom:10px;"
+            placeholder="Search driver name, phone, license, car, plate, or company..."
+            oninput="filterAssignDriverProfiles(this.value)" />
+          <div id="assign-driver-profiles-list"
+            style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; padding-right:2px;"></div>
+        </div>
         <div id="assign-veh-wrap">
-          <label class="ig-lbl" for="assign-veh-select" style="display:block;margin-bottom:8px">Select Approved
-            Vehicle</label>
-          <select class="f-input" id="assign-veh-select" style="width:100%"
+          <label class="ig-lbl" for="assign-veh-search" style="display:block;margin-bottom:6px">Search &amp; Select Approved Vehicle / Driver / Rental Company</label>
+          <input type="search" id="assign-veh-search" class="f-input" style="width:100%;margin-bottom:8px;"
+            placeholder="Search by driver name, rental company, plate, or car..."
+            oninput="filterAssignVehicleOptions(this.value)" />
+          <select class="f-input" id="assign-veh-select" aria-label="Select Approved Vehicle" style="width:100%"
             onchange="onAssignVehicleChange(this.value)"></select>
         </div>
         <div>
           <label class="ig-lbl" for="assign-driver-select" style="display:block;margin-bottom:8px">Select Driver</label>
+          <input type="search" id="assign-driver-search" class="f-input" style="width:100%;margin-bottom:8px;"
+            placeholder="Filter eligible drivers by name or phone..."
+            oninput="filterAssignDriverDropdown(this.value)" />
           <select class="f-input" id="assign-driver-select" style="width:100%"
             onchange="onAssignDriverChange()"></select>
+          <div id="assign-selected-driver-card" style="display:none;margin-top:8px;"></div>
           <div id="assign-driver-lock-notice"
             style="display:none; margin-top:8px; padding:10px 12px; border-radius:6px; background:var(--warning-bg); border:1px solid rgba(245,158,11,0.35); color:var(--warning); font-size:0.8rem; font-weight:600;">
             Single-owner vehicle (Case 1/2): Driver is locked and cannot be swapped.
@@ -6198,6 +6458,21 @@
       <button class="btn btn-outline" onclick="closeSlide()">Cancel</button>
       <button class="btn btn-primary" id="btn-submit-exp-response" onclick="submitAdminExpResponse()">Publish Response
         to Rider</button>
+    </div>
+  </div>
+
+  <!-- Slide: Driver Inline Document Inspector -->
+  <div class="slide-panel" id="slide-driver-inspect" style="width:680px;max-width:100%;">
+    <div class="sp-head">
+      <div>
+        <div class="sp-title" id="drv-inspect-title">Inspect Driver Documents</div>
+        <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:2px;" id="drv-inspect-subtitle">--</div>
+      </div>
+      <button type="button" class="btn-icon" style="border:none" aria-label="Close driver inspect panel" onclick="closeSlide()"><i class="ph ph-x"></i></button>
+    </div>
+    <div class="sp-body" id="drv-inspect-body"></div>
+    <div class="sp-foot" id="drv-inspect-foot">
+      <button type="button" class="btn btn-outline" onclick="closeSlide()">Close</button>
     </div>
   </div>
 
@@ -6427,6 +6702,8 @@
               class="f-input" value="4" min="1" /></div>
           <div class="ig-item"><label class="ig-lbl" for="sv-rate">Base Rate (Tk)</label><input type="number"
               id="sv-rate" class="f-input" value="2500" min="0" /></div>
+          <div class="ig-item" style="grid-column:1 / -1;"><label class="ig-lbl" for="sv-area">Vehicle Operating Area (গাড়ি কোন এলাকার)</label><input type="text"
+              id="sv-area" class="f-input" placeholder="e.g. Gulshan, Banani, Dhanmondi, Mirpur, Uttara" /></div>
         </div>
 
         <div id="sv-ambulance-equipment"
@@ -6516,6 +6793,8 @@
               id="c3-org-name" class="f-input" placeholder="e.g. Dhaka Prime Rentals Ltd." /></div>
           <div class="ig-item"><label class="ig-lbl" for="c3-org-addr">Organization Address</label><input type="text"
               id="c3-org-addr" class="f-input" placeholder="Gulshan-1, Dhaka" /></div>
+          <div class="ig-item"><label class="ig-lbl" for="c3-org-area">Service Area (কোন এলাকার গাড়ি)</label><input type="text"
+              id="c3-org-area" class="f-input" placeholder="e.g. Gulshan / Banani / Uttara / Whole Dhaka" /></div>
           <div class="ig-item"><label class="ig-lbl" for="c3-owner-name">Owner Name *</label><input type="text"
               id="c3-owner-name" class="f-input" /></div>
           <div class="ig-item"><label class="ig-lbl" for="c3-owner-photo">Owner Photo</label>
@@ -6633,18 +6912,14 @@
       pay: 'Payments & Comm.', vouchers: 'Vouchers & Promo Engine', subs: 'Subscriptions', content: 'Services & Content',
       cust: 'Customer Management', 'cust-analytics': 'Customer Analytics & Drop-Offs', 'customer-profile': 'Customer 360° Profile',
       'uni-bookings': 'Total Bookings Universe', 'uni-revenue': 'Platform Revenue Universe',
-      'uni-commission': 'Platform Commission (10%) Universe', 'uni-pending': 'Pending Actions Universe',
-      notif: 'Notifications', roles: 'Roles & User Access',
+      'uni-commission': 'Platform Commission Universe', 'uni-pending': 'Pending Actions Universe',
+      notif: 'Notifications', roles: 'Roles & User Access', settings: 'Platform Settings',
       profile: 'Admin Profile & Security', inventory: 'Fleet Inventory',
       pricing: 'Pricing Engine', exp: 'Experience Hub', email: 'Creative Email Engine',
-      ads: 'Google & Meta Ads Vault', trash: 'Trash & Recovery'
+      ads: 'Google & Meta Ads Vault', trash: 'Trash & Recovery', security: 'Security & Firewall Center'
     };
 
     function switchTab(id, elDesktop, elMobile) {
-      if (elDesktop) {
-        document.querySelectorAll('.sidebar .nav-item').forEach(n => n.classList.remove('active'));
-        elDesktop.classList.add('active');
-      }
       const TAB_ALIASES = {
         'bookings': 'books',
         'booking': 'books',
@@ -6660,6 +6935,41 @@
         'partners': 'regs'
       };
       const normId = TAB_ALIASES[id] || id;
+
+      const TAB_CAP_MAP = {
+        dash: 'dashboard',
+        regs: 'registration_review',
+        pricing: 'pricing_manage',
+        inventory: 'fleet_read',
+        books: 'bookings_read',
+        pay: 'payments_manage',
+        vouchers: 'vouchers_manage',
+        subs: 'payments_manage',
+        exp: 'reviews_respond',
+        cust: 'bookings_read',
+        'cust-analytics': 'analytics_read',
+        content: 'settings_manage',
+        notif: 'bookings_read',
+        email: 'settings_manage',
+        ads: 'settings_manage',
+        roles: 'staff_manage',
+        trash: 'trash_manage',
+        security: 'settings_manage',
+        settings: 'settings_manage',
+        profile: 'dashboard'
+      };
+      const caps = Array.isArray(window._adminStaffCapabilities) ? window._adminStaffCapabilities : ['dashboard', 'bookings_read'];
+      const reqCap = TAB_CAP_MAP[normId];
+      if (!caps.includes('*') && reqCap && reqCap !== 'dashboard') {
+        const allowAlt = (normId === 'regs' && caps.includes('fleet_manage'))
+          || (normId === 'inventory' && caps.includes('fleet_manage'))
+          || (normId === 'books' && caps.includes('bookings_manage'))
+          || (normId === 'pay' && caps.includes('analytics_read'));
+        if (!caps.includes(reqCap) && !allowAlt) {
+          alert('Restricted: Your role (' + (window._adminStaffRole || 'Staff') + ') does not have access to this section.');
+          return false;
+        }
+      }
 
       document.querySelectorAll('.sidebar .nav-item').forEach(n => {
         n.classList.remove('active');
@@ -6692,26 +7002,45 @@
       }
 
       if (titles[normId]) document.getElementById('head-title').textContent = titles[normId];
+
       const targetPanel = document.getElementById('pnl-' + normId);
       if (targetPanel) {
         document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
         targetPanel.classList.add('active');
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      if ((normId === 'exp' || id === 'experience') && typeof renderAdminExperience === 'function') renderAdminExperience();
-      if ((normId === 'notif' || id === 'notifications') && typeof renderAdminSmsLogs === 'function') renderAdminSmsLogs();
-      if ((normId === 'notif' || id === 'notifications') && typeof renderAdminSystemOps === 'function') renderAdminSystemOps();
-      if ((normId === 'notif' || id === 'notifications') && typeof renderAdminBlockedLogins === 'function') renderAdminBlockedLogins();
-      if ((normId === 'books' || id === 'bookings') && typeof renderAdminBookings === 'function') renderAdminBookings();
-      if ((normId === 'vouchers') && typeof renderAdminVouchers === 'function') renderAdminVouchers();
-      if ((normId === 'pay') && typeof renderAdminPayments === 'function') renderAdminPayments();
-      if ((normId === 'roles') && typeof renderAdminStaff === 'function') renderAdminStaff();
-      if ((normId === 'roles') && typeof renderAllSystemUsers === 'function') renderAllSystemUsers();
-      if ((normId === 'profile') && typeof loadAdminProfile === 'function') loadAdminProfile();
-      if ((normId === 'regs') && typeof renderAdminBusiness === 'function') renderAdminBusiness();
-      if ((normId === 'email') && typeof renderAdminEmailEngine === 'function') renderAdminEmailEngine();
-      if ((normId === 'ads') && typeof renderAdminAdsEngine === 'function') renderAdminAdsEngine();
-      if ((normId === 'trash') && typeof renderAdminTrashVault === 'function') renderAdminTrashVault();
+      if (normId === 'pricing' && typeof window.renderPricingAdmin === 'function') window.renderPricingAdmin();
+      if (normId === 'inventory') {
+        if (typeof window.renderAdminCategoryProfiles === 'function') window.renderAdminCategoryProfiles();
+        if (typeof renderInventory === 'function') renderInventory();
+      }
+      if (normId === 'subs' && typeof renderAdminPlans === 'function') renderAdminPlans();
+      if (normId === 'exp' && typeof renderAdminExperience === 'function') renderAdminExperience();
+      if (normId === 'notif') {
+        if (typeof renderAdminSmsLogs === 'function') renderAdminSmsLogs();
+        if (typeof window.renderAdminNotificationArchive === 'function') window.renderAdminNotificationArchive();
+        if (typeof renderAdminSystemOps === 'function') renderAdminSystemOps();
+        if (typeof renderAdminBlockedLogins === 'function') renderAdminBlockedLogins();
+      }
+      if (normId === 'books' && typeof renderAdminBookings === 'function') renderAdminBookings();
+      if (normId === 'cust' && typeof window.renderAdminCustomerList === 'function') window.renderAdminCustomerList();
+      if (normId === 'cust-analytics' && typeof window.renderAdminCustomerAnalytics === 'function') window.renderAdminCustomerAnalytics();
+      if (normId === 'content' && typeof window.renderAdminPostersManager === 'function') window.renderAdminPostersManager();
+      if (normId === 'vouchers' && typeof renderAdminVouchers === 'function') renderAdminVouchers();
+      if (normId === 'pay' && typeof renderAdminPayments === 'function') renderAdminPayments();
+      if (normId === 'roles') {
+        if (typeof renderAdminStaff === 'function') renderAdminStaff();
+        if (typeof renderAllSystemUsers === 'function') renderAllSystemUsers();
+      }
+      if (normId === 'profile') {
+        if (typeof loadAdminProfile === 'function') loadAdminProfile();
+        if (typeof refreshAdmin2faStatus === 'function') refreshAdmin2faStatus();
+      }
+      if (normId === 'regs' && typeof renderAdminBusiness === 'function') renderAdminBusiness();
+      if (normId === 'email' && typeof renderAdminEmailEngine === 'function') renderAdminEmailEngine();
+      if (normId === 'ads' && typeof renderAdminAdsEngine === 'function') renderAdminAdsEngine();
+      if (normId === 'trash' && typeof renderAdminTrashVault === 'function') renderAdminTrashVault();
+      if (normId === 'security' && typeof renderAdminSecurityCenter === 'function') renderAdminSecurityCenter();
 
       // Close mobile sidebar if open (never set inline display:none so desktop resize stays intact)
       if (window.rownaaCloseMobileDrawer) {
@@ -6881,12 +7210,19 @@
           if (type) {
             allOwners = allOwners.filter(b => window.BusinessManager.inferPartnerType(b).toLowerCase() === type.toLowerCase());
           }
+          const areaFilter = (document.getElementById('reg-biz-area-filter')?.value || '').trim().toLowerCase();
+          if (areaFilter) {
+            allOwners = allOwners.filter(b =>
+              String(b.zones || b.area || b.city || b.address || '').toLowerCase().includes(areaFilter)
+            );
+          }
           if (search) {
             const s = search.toLowerCase();
             allOwners = allOwners.filter(b =>
               (b.name && b.name.toLowerCase().includes(s)) ||
               (b.username && b.username.toLowerCase().includes(s)) ||
               (b.phone && b.phone.toLowerCase().includes(s)) ||
+              (b.zones && b.zones.toLowerCase().includes(s)) ||
               (b.id && b.id.toLowerCase().includes(s))
             );
           }
@@ -6933,9 +7269,10 @@
           const partnerType = window.BusinessManager ? window.BusinessManager.inferPartnerType(b) : 'Fleet Partner';
           const zoneText = b.zones || b.city || 'Dhaka';
           const submittedText = b.createdAt ? new Date(b.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : 'Active';
+          const inspectBtn = `<button type="button" class="btn btn-outline btn-sm" data-biz-id="${safeBizId}" onclick="reviewBusiness(this.dataset.bizId)"><i class="ph ph-file-search"></i> Inspect Docs</button>`;
           const actBtn = status.toLowerCase() === 'pending'
-            ? `<button class="btn btn-accent btn-sm" data-biz-id="${safeBizId}" onclick="approveBusiness(this.dataset.bizId)">Approve</button> <button class="btn btn-outline btn-sm" data-biz-id="${safeBizId}" onclick="rejectBusiness(this.dataset.bizId)">Reject</button>`
-            : `<button class="btn btn-outline btn-sm" data-biz-id="${safeBizId}" onclick="reviewBusiness(this.dataset.bizId)">Inspect</button>`;
+            ? `${inspectBtn} <button class="btn btn-accent btn-sm" data-biz-id="${safeBizId}" onclick="approveBusiness(this.dataset.bizId)">Approve</button> <button class="btn btn-outline btn-sm" data-biz-id="${safeBizId}" onclick="rejectBusiness(this.dataset.bizId)">Reject</button>`
+            : inspectBtn;
           const zipPartnerBtn = `<button type="button" class="btn btn-outline btn-sm" data-zip-query="${escHtml(b.phone || b.username || b.id || '')}" onclick="window.openAdminZipVault && window.openAdminZipVault({ lookupQuery: this.dataset.zipQuery })"><i class="ph ph-file-zip"></i> ZIP</button>`;
 
           html += `
@@ -7165,10 +7502,12 @@
       const approvalStatus = document.getElementById('reg-veh-status-filter')?.value || 'all';
       const vehicleType = document.getElementById('reg-veh-domain-filter')?.value || '';
       const registrationCase = document.getElementById('reg-veh-case-filter')?.value || '';
+      const areaQ = (document.getElementById('reg-veh-area-filter')?.value || '').trim();
       const qs = new URLSearchParams();
       if (approvalStatus) qs.set('approvalStatus', approvalStatus);
       if (vehicleType) qs.set('vehicleType', vehicleType);
       if (registrationCase) qs.set('registrationCase', registrationCase);
+      if (areaQ) qs.set('area', areaQ);
 
       try {
         const res = await fetch(`/api/fleet-registry/vehicles?${qs.toString()}`, { credentials: 'include', headers: getAdminAuthHeaders() });
@@ -7188,9 +7527,10 @@
           const cats = isAmb ? getAmbulanceCategoriesList(v.category) : CAR_CATEGORIES_LIST;
           const safeVid = escHtml(v.id);
           const catOpts = cats.map(c => `<option value="${escHtml(c.id)}" ${(v.category === c.id || v.category === c.name) ? 'selected' : ''}>${escHtml(c.name)}</option>`).join('');
+          const vehAreaStr = v.currentZone || v.organizationArea || v.ownerPresentAddress || '';
           const orgOwner = v.organizationName
-            ? `<div><strong>${escHtml(v.organizationName)}</strong></div><div class="um-sub">${escHtml(v.orgOwnerName || v.ownerName || '')} (${escHtml(v.orgPhone || v.ownerPhone || '')})</div>`
-            : `<div><strong>${escHtml(v.ownerName || 'Individual')}</strong></div><div class="um-sub">${escHtml(v.ownerPhone || '')}</div>`;
+            ? `<div><strong>${escHtml(v.organizationName)}</strong></div><div class="um-sub">${escHtml(v.orgOwnerName || v.ownerName || '')} (${escHtml(v.orgPhone || v.ownerPhone || '')})${vehAreaStr ? ' · Area: ' + escHtml(vehAreaStr) : ''}</div>`
+            : `<div><strong>${escHtml(v.ownerName || 'Individual')}</strong></div><div class="um-sub">${escHtml(v.ownerPhone || '')}${vehAreaStr ? ' · Area: ' + escHtml(vehAreaStr) : ''}</div>`;
           const regDrv = v.primaryDriverName
             ? `<div>${escHtml(v.primaryDriverName)}</div><div class="um-sub">${escHtml(v.primaryDriverPhone || '')}</div>`
             : '<span class="um-sub">Unassigned</span>';
@@ -7453,9 +7793,30 @@
         ` : '<div style="color:var(--text-tertiary); padding:12px; background:var(--bg-elevated); border-radius:8px;">No regular driver assigned yet.</div>'}
       `;
 
+      const editFormHtml = `
+        <div id="veh-inspect-edit-box" style="display:none;margin-top:16px;padding:14px;background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:10px;">
+          <div class="sec-title" style="margin-top:0;">Edit Vehicle Details (Allowed Before &amp; After Approval)</div>
+          <div class="info-grid">
+            <div class="ig-item"><label class="ig-lbl" for="edit-veh-name">Vehicle Name</label><input type="text" id="edit-veh-name" class="f-input" value="${escHtml(v.name || '')}"></div>
+            <div class="ig-item"><label class="ig-lbl" for="edit-veh-reg">Registration No</label><input type="text" id="edit-veh-reg" class="f-input" value="${escHtml(v.registration || '')}"></div>
+            <div class="ig-item"><label class="ig-lbl" for="edit-veh-area">Area / Zone</label><input type="text" id="edit-veh-area" class="f-input" value="${escHtml(v.currentZone || '')}" placeholder="e.g. Gulshan, Banani"></div>
+            <div class="ig-item"><label class="ig-lbl" for="edit-veh-cat">Category</label><select id="edit-veh-cat" class="f-input">${catOpts}</select></div>
+            <div class="ig-item"><label class="ig-lbl" for="edit-veh-model">Model</label><input type="text" id="edit-veh-model" class="f-input" value="${escHtml(v.model || '')}"></div>
+            <div class="ig-item"><label class="ig-lbl" for="edit-veh-year">Year</label><input type="text" id="edit-veh-year" class="f-input" value="${escHtml(v.year || '')}"></div>
+            <div class="ig-item"><label class="ig-lbl" for="edit-veh-color">Color</label><input type="text" id="edit-veh-color" class="f-input" value="${escHtml(v.color || '')}"></div>
+            <div class="ig-item"><label class="ig-lbl" for="edit-veh-rate">Base Rate (Tk)</label><input type="number" id="edit-veh-rate" class="f-input" value="${Number(v.baseRate || 0)}"></div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('veh-inspect-edit-box').style.display='none'">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" data-veh-id="${safeVid}" onclick="saveAdminRegistryVehicleEdit(this.dataset.vehId)">Save Changes</button>
+          </div>
+        </div>
+      `;
+      body.insertAdjacentHTML('beforeend', editFormHtml);
       if (foot) {
         foot.innerHTML = `
           <button type="button" class="btn btn-outline" onclick="closeSlide()">Close</button>
+          <button type="button" class="btn btn-outline" onclick="const b=document.getElementById('veh-inspect-edit-box'); if(b){b.style.display=b.style.display==='none'?'block':'none'; b.scrollIntoView({behavior:'smooth'});}"><i class="ph ph-pencil-simple"></i> Edit Details</button>
           <button type="button" class="btn btn-outline" style="color:var(--danger); border-color:var(--danger);" data-veh-id="${safeVid}" onclick="approveRegistryVehicleFromInspect(this.dataset.vehId, 'rejected')">Reject Vehicle</button>
           <button type="button" class="btn btn-accent" data-veh-id="${safeVid}" onclick="approveRegistryVehicleFromInspect(this.dataset.vehId, 'approved')">Approve Vehicle</button>
         `;
@@ -7525,10 +7886,18 @@
         const res = await fetch(`/api/fleet-registry/drivers?${qs.toString()}`, { credentials: 'include', headers: getAdminAuthHeaders() });
         const data = await res.json();
         const sortBy = document.getElementById('reg-drv-sort')?.value || 'newest';
-        const drivers = [...(data.drivers || [])].sort((a, b) => {
-          const diff = parseTimeMs(a.createdAt) - parseTimeMs(b.createdAt);
-          return sortBy === 'oldest' ? diff : -diff;
-        });
+        const drvArea = (document.getElementById('reg-drv-area-filter')?.value || '').trim().toLowerCase();
+        const drivers = [...(data.drivers || [])]
+          .filter(d => {
+            if (!drvArea) return true;
+            const hay = `${d.presentAddress || ''} ${d.permanentAddress || ''} ${d.area || ''} ${d.zone || ''} ${d.address || ''} ${d.organizationName || ''}`.toLowerCase();
+            return hay.includes(drvArea);
+          })
+          .sort((a, b) => {
+            const diff = parseTimeMs(a.createdAt) - parseTimeMs(b.createdAt);
+            return sortBy === 'oldest' ? diff : -diff;
+          });
+        window._registryDriversCache = drivers;
         if (drivers.length === 0) {
           tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-tertiary); padding:24px;">No drivers found.</td></tr>';
           return;
@@ -7551,7 +7920,8 @@
             <td>${approvalBadgeHtml(d.approvalStatus)}</td>
             <td>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <a class="btn btn-outline btn-sm" href="/driver-profile.html?id=${encodeURIComponent(d.id || '')}"><i class="ph ph-user-focus"></i> Profile Page</a>
+                <button type="button" class="btn btn-outline btn-sm" data-drv-id="${safeDid}" onclick="openDriverInspectModal(this.dataset.drvId)"><i class="ph ph-file-search"></i> Inspect Docs</button>
+                <a class="btn btn-outline btn-sm" href="/driver-profile.html?id=${encodeURIComponent(d.id || '')}"><i class="ph ph-user-focus"></i> Profile</a>
                 <button type="button" class="btn btn-outline btn-sm" data-zip-query="${safeDid}" onclick="window.openAdminZipVault && window.openAdminZipVault({ lookupQuery: this.dataset.zipQuery })"><i class="ph ph-file-zip"></i> ZIP</button>
                 <button type="button" class="btn btn-accent btn-sm" data-drv-id="${safeDid}" onclick="approveRegistryDriver(this.dataset.drvId, 'approved')">Approve</button>
                 <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:var(--danger);" data-drv-id="${safeDid}" onclick="approveRegistryDriver(this.dataset.drvId, 'rejected')">Reject</button>
@@ -7593,7 +7963,9 @@
         return;
       }
       try {
-        const res = await fetch('/api/fleet-registry/organizations', { credentials: 'include', headers: getAdminAuthHeaders() });
+        const orgArea = (document.getElementById('reg-org-area-filter')?.value || '').trim();
+        const orgQs = orgArea ? ('?area=' + encodeURIComponent(orgArea)) : '';
+        const res = await fetch('/api/fleet-registry/organizations' + orgQs, { credentials: 'include', headers: getAdminAuthHeaders() });
         const data = await res.json();
         const sortBy = document.getElementById('reg-org-sort')?.value || 'newest';
         const orgs = [...(data.organizations || [])].sort((a, b) => {
@@ -7610,7 +7982,7 @@
           <tr>
             <td>
               <div class="um-name" style="cursor:pointer; color:var(--accent);" data-org-id="${safeOid}" onclick="openOrgDetail(this.dataset.orgId)">${escHtml(o.name)}</div>
-              <div class="um-sub">${escHtml(o.address || '')}</div>
+              <div class="um-sub">${escHtml(o.address || '')}${o.area ? ' · Area: <strong>' + escHtml(o.area) + '</strong>' : ''}</div>
             </td>
             <td>
               <div>${escHtml(o.ownerName)}</div>
@@ -7630,6 +8002,7 @@
                 <button type="button" class="btn btn-outline btn-sm" data-org-id="${safeOid}" onclick="openOrgDetail(this.dataset.orgId)"><i class="ph ph-eye"></i> Inspect Fleet</button>
                 <button type="button" class="btn btn-outline btn-sm" data-zip-query="${escHtml(o.phone || o.id || '')}" onclick="window.openAdminZipVault && window.openAdminZipVault({ lookupQuery: this.dataset.zipQuery })"><i class="ph ph-file-zip"></i> ZIP</button>
                 <button type="button" class="btn btn-accent btn-sm" data-org-id="${safeOid}" onclick="approveRegistryOrg(this.dataset.orgId, 'approved')">Approve All</button>
+                <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:var(--danger);" data-org-id="${safeOid}" onclick="approveRegistryOrg(this.dataset.orgId, 'rejected')">Reject</button>
               </div>
             </td>
           </tr>
@@ -7666,8 +8039,30 @@
             <div class="ig-item"><span class="ig-lbl">Owner Name</span><span class="ig-val">${escHtml(o.ownerName)}</span></div>
             <div class="ig-item"><span class="ig-lbl">Phone / Alt</span><span class="ig-val">${escHtml(o.phone)} ${o.altPhone ? '/ ' + escHtml(o.altPhone) : ''}</span></div>
             <div class="ig-item"><span class="ig-lbl">Trade License &amp; Expiry</span><span class="ig-val">${escHtml(o.tradeLicenseNumber)} (${escHtml(o.tradeLicenseExpiry || 'N/A')})</span></div>
-            <div class="ig-item"><span class="ig-lbl">Address</span><span class="ig-val">${escHtml(o.address || 'N/A')}</span></div>
+            <div class="ig-item"><span class="ig-lbl">Address &amp; Area</span><span class="ig-val">${escHtml(o.address || 'N/A')}${o.area ? ' · Area: ' + escHtml(o.area) : ''}</span></div>
             <div class="ig-item"><span class="ig-lbl">Approval Status</span><span class="ig-val">${approvalBadgeHtml(o.approvalStatus)}</span></div>
+          </div>
+          <div class="sec-title">Organization &amp; Owner Documents (Direct View)</div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap:12px; margin-bottom:18px;">
+            ${renderInspectMediaTile('Owner Photo', o.ownerPhoto || '')}
+            ${renderInspectMediaTile('Trade License Doc', o.tradeLicensePhoto || '')}
+            ${renderInspectMediaTile('Owner NID Front', o.ownerNidFront || '')}
+            ${renderInspectMediaTile('Owner NID Back', o.ownerNidBack || '')}
+          </div>
+          <div id="org-detail-edit-box" style="display:none;margin-bottom:18px;padding:14px;background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:10px;">
+            <div class="sec-title" style="margin-top:0;">Edit Organization Details (Before or After Approval)</div>
+            <div class="info-grid">
+              <div class="ig-item"><label class="ig-lbl" for="edit-org-name">Organization Name</label><input type="text" id="edit-org-name" class="f-input" value="${escHtml(o.name || '')}"></div>
+              <div class="ig-item"><label class="ig-lbl" for="edit-org-area">Area / Zone</label><input type="text" id="edit-org-area" class="f-input" value="${escHtml(o.area || '')}" placeholder="e.g. Gulshan, Banani"></div>
+              <div class="ig-item"><label class="ig-lbl" for="edit-org-owner">Owner Name</label><input type="text" id="edit-org-owner" class="f-input" value="${escHtml(o.ownerName || '')}"></div>
+              <div class="ig-item"><label class="ig-lbl" for="edit-org-phone">Phone</label><input type="text" id="edit-org-phone" class="f-input" value="${escHtml(o.phone || '')}"></div>
+              <div class="ig-item"><label class="ig-lbl" for="edit-org-trade">Trade License No</label><input type="text" id="edit-org-trade" class="f-input" value="${escHtml(o.tradeLicenseNumber || '')}"></div>
+              <div class="ig-item"><label class="ig-lbl" for="edit-org-addr">Address</label><input type="text" id="edit-org-addr" class="f-input" value="${escHtml(o.address || '')}"></div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('org-detail-edit-box').style.display='none'">Cancel</button>
+              <button type="button" class="btn btn-primary btn-sm" data-org-id="${safeOid}" onclick="saveAdminOrgEdit(this.dataset.orgId)">Save Organization</button>
+            </div>
           </div>
 
           <div class="sec-title">Registered Vehicles (${vehicles.length})</div>
@@ -7721,6 +8116,7 @@
         if (foot) {
           foot.innerHTML = `
             <button type="button" class="btn btn-outline" onclick="closeSlide()">Close</button>
+            <button type="button" class="btn btn-outline" onclick="const b=document.getElementById('org-detail-edit-box'); if(b){b.style.display=b.style.display==='none'?'block':'none'; b.scrollIntoView({behavior:'smooth'});}"><i class="ph ph-pencil-simple"></i> Edit Org</button>
             <button type="button" class="btn btn-outline" style="color:var(--danger); border-color:var(--danger);" data-org-id="${safeOid}" onclick="approveRegistryOrg(this.dataset.orgId, 'rejected')">Reject Org &amp; Fleet</button>
             <button type="button" class="btn btn-accent" data-org-id="${safeOid}" onclick="approveRegistryOrg(this.dataset.orgId, 'approved')">Approve Org &amp; All Fleet</button>
           `;
@@ -8005,6 +8401,8 @@
         color: document.getElementById('sv-color')?.value.trim() || '',
         seats: Number(document.getElementById('sv-seats')?.value) || 4,
         baseRate: Number(document.getElementById('sv-rate')?.value) || 0,
+        currentZone: document.getElementById('sv-area')?.value.trim() || '',
+        area: document.getElementById('sv-area')?.value.trim() || '',
         equipmentChecklist: domain === 'ambulance' ? eqList : [],
         photos,
         documents: {
@@ -8108,6 +8506,7 @@
         payload.organization = {
           name: orgName,
           address: document.getElementById('c3-org-addr')?.value.trim() || '',
+          area: document.getElementById('c3-org-area')?.value.trim() || '',
           ownerName,
           ownerPhoto: document.getElementById('c3-owner-photo')?.value.trim() || '',
           phone,
@@ -8198,9 +8597,10 @@
           if (vehRes && vehRes.ok) vehs = (await vehRes.json()).vehicles || [];
         }
       } catch (e) { }
-      const b = owners.find(o => o.id === id);
-      const linkedOrg = b ? orgs.find(o => o.id === b.organizationId || o.phone === b.phone) : null;
-      const ownerVeh = b ? vehs.find(v => v.ownerId === b.id || (b.organizationId && v.organizationId === b.organizationId)) : null;
+      const regList = (window.BusinessManager && Array.isArray(window.BusinessManager.cache)) ? window.BusinessManager.cache : [];
+      const b = owners.find(o => o.id === id) || regList.find(o => o.id === id);
+      const linkedOrg = b ? orgs.find(o => o.id === b.organizationId || o.id === b.id || (b.phone && o.phone === b.phone)) : orgs.find(o => o.id === id);
+      const ownerVeh = b ? vehs.find(v => v.ownerId === b.id || (b.organizationId && v.organizationId === b.organizationId) || (b.phone && v.ownerPhone === b.phone)) : null;
       const renderDocSlot = (elId, docVal, label) => {
         const el = document.getElementById(elId);
         if (!el) return;
@@ -8209,7 +8609,7 @@
           el.innerHTML = `<span style="color:var(--text-tertiary); font-size:0.8rem;"><i class="ph ph-warning-circle"></i> Not uploaded</span>`;
         } else if (/^(https?:\/\/|data:image\/|assets\/|uploads\/)/i.test(val) && !/^data:image\/svg/i.test(val)) {
           const safeSrc = escHtml(val);
-          el.innerHTML = `<a href="${safeSrc}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:6px; color:var(--accent); font-weight:600; font-size:0.8rem;"><i class="ph ph-image"></i> View ${escHtml(label)}</a>`;
+          el.innerHTML = `<a href="${safeSrc}" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;text-decoration:none;"><img src="${safeSrc}" alt="${escHtml(label)}" style="width:100%;height:110px;object-fit:cover;border-radius:6px;background:#111;margin-bottom:4px;display:block;" onerror="this.style.display='none'" /><span style="color:var(--accent);font-weight:600;font-size:0.74rem;"><i class="ph ph-arrow-square-out"></i> Full View ${escHtml(label)}</span></a>`;
         } else {
           el.innerHTML = `<span style="color:var(--success); font-size:0.8rem;"><i class="ph ph-check-circle"></i> ${escHtml(val)}</span>`;
         }
@@ -8260,7 +8660,28 @@
       }
     };
 
-    let currentAssignState = { booking: null, mode: 'assign', regularDriverId: null, canSwap: true, approvedVehicles: [] };
+    let currentAssignState = {
+      booking: null,
+      mode: 'assign',
+      regularDriverId: null,
+      canSwap: true,
+      approvedVehicles: [],
+      approvedDrivers: [],
+      dispatchProfiles: [],
+      eligibleDrivers: []
+    };
+    window.currentAssignState = currentAssignState;
+
+    function _safeAvatarHtml(photoUrl, name, size = 38) {
+      const safeName = String(name || 'DR').trim();
+      const initials = safeName.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase() || 'DR';
+      const val = photoUrl ? String(photoUrl).trim() : '';
+      const validImg = /^(https?:\/\/|data:image\/|assets\/|uploads\/)/i.test(val) && !/^data:image\/svg/i.test(val);
+      if (validImg) {
+        return `<img src="${escHtml(val)}" alt="${escHtml(safeName)}" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;border:1px solid var(--border-strong);flex-shrink:0;" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" /><div style="display:none;width:${size}px;height:${size}px;border-radius:50%;background:rgba(212,255,0,0.14);color:var(--accent);font-weight:700;font-size:0.8rem;align-items:center;justify-content:center;border:1px solid rgba(212,255,0,0.3);flex-shrink:0;">${escHtml(initials)}</div>`;
+      }
+      return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:rgba(212,255,0,0.14);color:var(--accent);font-weight:700;font-size:0.8rem;display:flex;align-items:center;justify-content:center;border:1px solid rgba(212,255,0,0.3);flex-shrink:0;">${escHtml(initials)}</div>`;
+    }
 
     async function loadApprovedVehiclesForDispatch() {
       if (window.location.protocol === 'file:') {
@@ -8278,36 +8699,243 @@
       return inv.filter(c => !c.deletedAt && c.isActive && c.approvalStatus === 'approved');
     }
 
-    window.onAssignVehicleChange = async function (vehicleId) {
+    async function loadApprovedDriversForDispatch() {
+      if (window.location.protocol === 'file:') return [];
+      try {
+        const res = await fetch('/api/fleet-registry/drivers?approvalStatus=approved', { credentials: 'include', headers: getAdminAuthHeaders() });
+        if (res.ok) {
+          const data = await res.json();
+          return (data.drivers || []).filter(d => !d.deletedAt && (!d.approvalStatus || d.approvalStatus === 'approved'));
+        }
+      } catch (e) { }
+      try {
+        const res2 = await fetch('/api/drivers', { credentials: 'include', headers: getAdminAuthHeaders() });
+        if (res2.ok) {
+          const data2 = await res2.json();
+          const list = Array.isArray(data2) ? data2 : (data2.drivers || data2.data || []);
+          return list.filter(d => !d.deletedAt && (!d.approvalStatus || d.approvalStatus === 'approved'));
+        }
+      } catch (e) { }
+      return [];
+    }
+
+    function buildDispatchableDriverProfiles(approvedCars, approvedDrivers) {
+      const profiles = [];
+      const seen = new Set();
+      const driversById = new Map();
+      const driversByOrg = new Map();
+      const carsById = new Map();
+
+      (approvedCars || []).forEach(c => {
+        if (c && c.id) carsById.set(c.id, c);
+      });
+
+      (approvedDrivers || []).forEach(d => {
+        if (!d || !d.id || d.deletedAt) return;
+        driversById.set(d.id, d);
+        if (d.organizationId) {
+          if (!driversByOrg.has(d.organizationId)) driversByOrg.set(d.organizationId, []);
+          driversByOrg.get(d.organizationId).push(d);
+        }
+      });
+
+      const addPair = (veh, drv, fallbackPrimary = false) => {
+        if (!veh || !veh.id) return;
+        const driverId = drv?.id || (fallbackPrimary ? veh.primaryDriverId : null);
+        if (!driverId) return;
+        const key = `${veh.id}::${driverId}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        const regCase = veh.registrationCase || drv?.registrationCase || 'case_3';
+        const isRegular = Boolean(veh.primaryDriverId && veh.primaryDriverId === driverId);
+        profiles.push({
+          key,
+          driverId,
+          driverName: drv?.name || veh.primaryDriverName || 'Approved Driver',
+          driverPhone: drv?.phone || veh.primaryDriverPhone || '',
+          driverPhoto: drv?.photo || veh.primaryDriverPhoto || '',
+          driverLicense: drv?.licenseNumber || veh.primaryDriverLicense || '',
+          driverStatus: drv?.status || 'available',
+          driverRating: drv?.rating ?? null,
+          vehicleId: veh.id,
+          vehicleName: veh.name || 'Vehicle',
+          vehicleCategory: veh.category || 'Sedan',
+          vehiclePlate: veh.registration || '',
+          organizationName: veh.organizationName || drv?.organizationName || '',
+          ownerName: veh.ownerName || '',
+          registrationCase: regCase,
+          isRegular,
+          area: veh.currentZone || veh.organizationArea || veh.area || '',
+          baseRate: Number(veh.baseRate) || 0
+        });
+      };
+
+      (approvedCars || []).forEach(veh => {
+        if (veh.primaryDriverId) {
+          const drv = driversById.get(veh.primaryDriverId);
+          if (drv) {
+            addPair(veh, drv, false);
+          } else if (veh.primaryDriverName && (!veh.primaryDriverApprovalStatus || veh.primaryDriverApprovalStatus === 'approved')) {
+            addPair(veh, null, true);
+          }
+        }
+        const regCase = veh.registrationCase || 'case_3';
+        if (regCase === 'case_3' && veh.organizationId) {
+          const orgDrvs = driversByOrg.get(veh.organizationId) || [];
+          orgDrvs.forEach(d => addPair(veh, d, false));
+        }
+      });
+
+      (approvedDrivers || []).forEach(drv => {
+        if (!drv.vehicleId) return;
+        const veh = carsById.get(drv.vehicleId);
+        if (!veh) return;
+        const regCase = veh.registrationCase || 'case_3';
+        if (regCase === 'case_3') {
+          if (!veh.organizationId || drv.organizationId === veh.organizationId) {
+            addPair(veh, drv, false);
+          }
+        } else if (!veh.primaryDriverId || veh.primaryDriverId === drv.id) {
+          addPair(veh, drv, false);
+        }
+      });
+
+      profiles.sort((a, b) => {
+        if (a.isRegular !== b.isRegular) return a.isRegular ? -1 : 1;
+        const nameCmp = String(a.driverName || '').localeCompare(String(b.driverName || ''));
+        if (nameCmp !== 0) return nameCmp;
+        return String(a.vehicleName || '').localeCompare(String(b.vehicleName || ''));
+      });
+      return profiles;
+    }
+
+    function _renderSelectedDriverCard(driver, vehicle, opts = {}) {
+      const card = document.getElementById('assign-selected-driver-card');
+      if (!card) return;
+      if (!driver) {
+        if (opts.emptyMessage) {
+          card.style.display = 'block';
+          card.innerHTML = `<div style="padding:10px 12px;border-radius:8px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.35);color:var(--warning);font-size:0.78rem;line-height:1.45;"><i class="ph ph-warning-circle"></i> ${escHtml(opts.emptyMessage)}</div>`;
+        } else {
+          card.style.display = 'none';
+          card.innerHTML = '';
+        }
+        return;
+      }
+      const vehName = vehicle?.name || driver.vehicleName || 'Assigned Vehicle';
+      const plate = vehicle?.registration || driver.vehicleRegistration || '';
+      const org = vehicle?.organizationName || driver.organizationName || vehicle?.ownerName || '';
+      const license = driver.licenseNumber || '';
+      const phone = driver.phone || '';
+      const badgeHtml = opts.canSwap === false
+        ? '<span class="status-badge st-pending" style="font-size:0.66rem;">Locked (Case 1/2)</span>'
+        : '<span class="status-badge st-approved" style="font-size:0.66rem;">Swappable (Case 3)</span>';
+      card.style.display = 'block';
+      card.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(212,255,0,0.06);border:1px solid rgba(212,255,0,0.28);">
+          ${_safeAvatarHtml(driver.photo, driver.name, 40)}
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:0.86rem;color:var(--text-primary);">${escHtml(driver.name || 'Driver')}</strong>
+              ${badgeHtml}
+            </div>
+            <div style="font-size:0.74rem;color:var(--text-secondary);margin-top:2px;display:flex;gap:8px;flex-wrap:wrap;">
+              ${phone ? `<span><i class="ph ph-phone"></i> ${escHtml(phone)}</span>` : ''}
+              ${license ? `<span><i class="ph ph-identification-card"></i> ${escHtml(license)}</span>` : ''}
+            </div>
+            <div style="font-size:0.72rem;color:var(--text-tertiary);margin-top:2px;">
+              ${escHtml(vehName)}${plate ? ' · ' + escHtml(plate) : ''}${org ? ' · ' + escHtml(org) : ''}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function _syncDriverProfileHighlight() {
+      const listEl = document.getElementById('assign-driver-profiles-list');
+      if (!listEl) return;
+      const curVehId = document.getElementById('assign-veh-select')?.value || '';
+      const curDrvId = document.getElementById('assign-driver-select')?.value || '';
+      listEl.querySelectorAll('[data-profile-key]').forEach(btn => {
+        const active = btn.dataset.vehicleId === curVehId && btn.dataset.driverId === curDrvId;
+        btn.style.borderColor = active ? 'var(--accent)' : 'var(--border-subtle)';
+        btn.style.background = active ? 'rgba(212,255,0,0.08)' : 'var(--bg-card)';
+        const badge = btn.querySelector('.dp-selected-pill');
+        if (badge) badge.style.display = active ? 'inline-flex' : 'none';
+      });
+    }
+
+    function _renderAssignDriverOptions(drivers, preferredDriverId = null) {
       const driverSelect = document.getElementById('assign-driver-select');
+      if (!driverSelect) return;
+      if (!drivers || drivers.length === 0) {
+        driverSelect.innerHTML = '<option value="">No approved driver available</option>';
+        return;
+      }
+      driverSelect.innerHTML = drivers.map(d => {
+        const isReg = d.id === currentAssignState.regularDriverId;
+        return `<option value="${escHtml(d.id)}" ${d.id === preferredDriverId ? 'selected' : ''}>${escHtml(d.name)} (${escHtml(d.phone || 'N/A')})${isReg ? ' — Regular Driver' : ''}</option>`;
+      }).join('');
+      if (preferredDriverId && drivers.some(d => d.id === preferredDriverId)) {
+        driverSelect.value = preferredDriverId;
+      } else if (drivers[0]) {
+        driverSelect.value = drivers[0].id;
+      }
+    }
+
+    window.filterAssignDriverDropdown = function (query) {
+      const all = Array.isArray(currentAssignState.eligibleDrivers) ? currentAssignState.eligibleDrivers : [];
+      const driverSelect = document.getElementById('assign-driver-select');
+      if (!driverSelect) return;
+      const prev = driverSelect.value;
+      const q = String(query || '').trim().toLowerCase();
+      const filtered = q
+        ? all.filter(d => `${d.name || ''} ${d.phone || ''} ${d.licenseNumber || ''}`.toLowerCase().includes(q))
+        : all;
+      if (filtered.length === 0) {
+        driverSelect.innerHTML = '<option value="">No matching eligible drivers</option>';
+        onAssignDriverChange();
+        return;
+      }
+      const nextPref = (prev && filtered.some(d => d.id === prev))
+        ? prev
+        : (currentAssignState.regularDriverId && filtered.some(d => d.id === currentAssignState.regularDriverId) ? currentAssignState.regularDriverId : filtered[0].id);
+      _renderAssignDriverOptions(filtered, nextPref);
+      onAssignDriverChange();
+    };
+
+    window.onAssignVehicleChange = async function (vehicleId, preferredDriverId = null) {
+      const driverSelect = document.getElementById('assign-driver-select');
+      const drvSearchEl = document.getElementById('assign-driver-search');
       const lockNotice = document.getElementById('assign-driver-lock-notice');
       const repBadge = document.getElementById('assign-replacement-badge');
       if (!driverSelect) return;
+      if (drvSearchEl) drvSearchEl.value = '';
 
       if (!vehicleId) {
+        currentAssignState.eligibleDrivers = [];
+        currentAssignState.regularDriverId = null;
+        currentAssignState.canSwap = true;
         driverSelect.innerHTML = '<option value="">Select a vehicle first</option>';
         driverSelect.disabled = false;
         if (lockNotice) lockNotice.style.display = 'none';
         if (repBadge) repBadge.style.display = 'none';
+        _renderSelectedDriverCard(null, null, { emptyMessage: 'Click a Driver Profile card above or select an approved vehicle.' });
+        _syncDriverProfileHighlight();
         return;
       }
 
       try {
-        const res = await fetch(`/api/fleet-registry/vehicles/${vehicleId}/eligible-drivers`, { credentials: 'include', headers: getAdminAuthHeaders() });
+        const res = await fetch(`/api/fleet-registry/vehicles/${encodeURIComponent(vehicleId)}/eligible-drivers`, { credentials: 'include', headers: getAdminAuthHeaders() });
         if (res.ok) {
           const data = await res.json();
           currentAssignState.regularDriverId = data.regularDriverId || null;
           currentAssignState.canSwap = data.canSwap !== false;
           const drivers = data.drivers || [];
-          if (drivers.length === 0) {
-            driverSelect.innerHTML = '<option value="">No approved driver available</option>';
-          } else {
-            driverSelect.innerHTML = drivers.map(d => {
-              const isReg = d.id === data.regularDriverId;
-              return `<option value="${d.id}" ${isReg ? 'selected' : ''}>${escHtml(d.name)} (${escHtml(d.phone)})${isReg ? ' — Regular Driver' : ''}</option>`;
-            }).join('');
-          }
-          if (data.regularDriverId) driverSelect.value = data.regularDriverId;
+          currentAssignState.eligibleDrivers = drivers;
+          const chosenId = (preferredDriverId && drivers.some(d => d.id === preferredDriverId))
+            ? preferredDriverId
+            : (data.regularDriverId && drivers.some(d => d.id === data.regularDriverId) ? data.regularDriverId : (drivers[0]?.id || null));
+          _renderAssignDriverOptions(drivers, chosenId);
           driverSelect.disabled = !currentAssignState.canSwap;
           if (lockNotice) lockNotice.style.display = currentAssignState.canSwap ? 'none' : 'block';
           onAssignDriverChange();
@@ -8316,12 +8944,16 @@
       } catch (e) {
         console.warn('Eligible drivers fetch error:', e);
       }
+      currentAssignState.eligibleDrivers = [];
+      driverSelect.innerHTML = '<option value="">No approved driver available</option>';
+      onAssignDriverChange();
     };
 
     window.onAssignDriverChange = function () {
       const driverSelect = document.getElementById('assign-driver-select');
       const repBadge = document.getElementById('assign-replacement-badge');
-      if (!driverSelect || !repBadge) return;
+      const vehSelect = document.getElementById('assign-veh-select');
+      if (!driverSelect) return;
       const chosen = driverSelect.value;
       const isReplacement = Boolean(
         currentAssignState.canSwap &&
@@ -8329,7 +8961,19 @@
         chosen &&
         chosen !== currentAssignState.regularDriverId
       );
-      repBadge.style.display = isReplacement ? 'block' : 'none';
+      if (repBadge) repBadge.style.display = isReplacement ? 'block' : 'none';
+      const veh = (currentAssignState.approvedVehicles || []).find(v => v.id === vehSelect?.value) || null;
+      const drv = (currentAssignState.eligibleDrivers || []).find(d => d.id === chosen) || null;
+      if (drv) {
+        _renderSelectedDriverCard(drv, veh, { canSwap: currentAssignState.canSwap });
+      } else if (veh) {
+        _renderSelectedDriverCard(null, veh, {
+          emptyMessage: `No approved driver is linked to "${veh.name || 'this vehicle'}". Choose any available Driver Profile card above to assign or re-assign this booking.`
+        });
+      } else {
+        _renderSelectedDriverCard(null, null);
+      }
+      _syncDriverProfileHighlight();
     };
 
     window.onSlotVehicleChange = async function (slotId, vehicleId, preferredDriverId = null) {
@@ -8378,9 +9022,31 @@
       repEl.style.display = (canSwap && regId && drvSel.value && drvSel.value !== regId) ? 'inline-flex' : 'none';
     };
 
+    window.filterSlotVehicleOptions = function (slotId, query) {
+      const sel = document.getElementById(`slot-veh-${slotId}`);
+      if (!sel) return;
+      const q = String(query || '').trim().toLowerCase();
+      const prev = sel.value;
+      const list = (currentAssignState.approvedVehicles || []).filter(c => {
+        if (!q) return true;
+        const hay = `${c.name || ''} ${c.category || ''} ${c.registration || ''} ${c.primaryDriverName || ''} ${c.primaryDriverPhone || ''} ${c.orgDriverNames || ''} ${c.organizationName || ''} ${c.ownerName || ''} ${c.currentZone || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+      sel.innerHTML = '<option value="">-- Select Approved Vehicle --</option>'
+        + list.map(c => `<option value="${escHtml(c.id)}" ${prev === c.id ? 'selected' : ''}>${escHtml(c.name)} (${escHtml(c.category)}) · ${escHtml(c.registration || 'Plate N/A')}${c.primaryDriverName ? ' · Drv: ' + escHtml(c.primaryDriverName) : ''}${c.organizationName ? ' · Org: ' + escHtml(c.organizationName) : ''}</option>`).join('');
+      if (prev && list.some(c => c.id === prev)) sel.value = prev;
+    };
+
     window.swapBookingSlotDriver = async function (bookingId, slotId) {
+      const vehSel = document.getElementById(`slot-veh-${slotId}`);
       const drvSel = document.getElementById(`slot-drv-${slotId}`);
+      const vehicleId = vehSel?.value;
       const driverId = drvSel?.value;
+      const origSlot = (currentAssignState.booking?.assignments || []).find(a => a.id === slotId);
+      const switchingSlotVehicle = Boolean(vehicleId && origSlot?.vehicleId && vehicleId !== origSlot.vehicleId);
+      if (switchingSlotVehicle) {
+        return await window.assignBookingSlot(bookingId, slotId);
+      }
       if (!driverId) {
         alert('Please select a replacement driver for this slot.');
         return;
@@ -8496,9 +9162,41 @@
       document.getElementById('ab-customer').textContent = b.customerName || 'Valued Customer';
       document.getElementById('ab-phone').textContent = b.customerPhone || 'N/A';
       document.getElementById('ab-service').textContent = b.service || 'Rental Service';
-      document.getElementById('ab-schedule').textContent = b.dateTime || 'Immediate Dispatch';
+      const bookedAtFmt = b.createdAt ? new Date(b.createdAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      document.getElementById('ab-schedule').innerHTML = `<div>Trip: <strong>${escHtml(b.dateTime || 'Immediate Dispatch')}</strong></div>${bookedAtFmt ? `<div style="font-size:0.74rem;color:var(--text-tertiary);margin-top:2px;">Booked: ${escHtml(bookedAtFmt)}</div>` : ''}`;
       document.getElementById('ab-route').textContent = b.pickupLocation ? `${b.pickupLocation} → ${b.dropoffLocation || 'Destination'}` : 'As directed';
-      document.getElementById('ab-fare').textContent = b.quoteStatus === 'awaiting_quote' ? 'Awaiting Quote' : (b.customerTotalPrice ? `৳${b.customerTotalPrice} (Car: ৳${b.carFare || 0}${b.decorationCharge ? ', Dec: ৳' + b.decorationCharge : ''})` : (b.price || '৳ 2,500'));
+      document.getElementById('ab-fare').textContent = b.quoteStatus === 'awaiting_quote' ? 'Awaiting Quote' : (b.customerTotalPrice ? `৳${b.customerTotalPrice} (Base: ৳${b.carFare || 0}${b.vatAmount ? ', VAT: ৳' + b.vatAmount : ''}${b.decorationCharge ? ', Dec: ৳' + b.decorationCharge : ''})` : (b.price || '৳ 2,500'));
+      const _abTotalNum = b.quoteStatus === 'awaiting_quote' ? 0 : (Number(b.customerTotalPrice ?? b.carFare ?? 0) || (parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0));
+      const _abExplicitPaid = Number(b.paidAmount || 0);
+      const _abPaidNum = (b.paymentStatus === 'paid')
+        ? (_abExplicitPaid > 0 ? _abExplicitPaid : ((Number(b.advanceAmount) > 0 && Number(b.driverBalance) > 0) ? Number(b.advanceAmount) : _abTotalNum))
+        : 0;
+      const _abDueNum = Math.max(0, _abTotalNum - _abPaidNum);
+      if (document.getElementById('ab-pay-total')) document.getElementById('ab-pay-total').textContent = b.quoteStatus === 'awaiting_quote' ? 'Quote' : ('৳' + _abTotalNum.toLocaleString());
+      if (document.getElementById('ab-pay-paid')) document.getElementById('ab-pay-paid').textContent = '৳' + _abPaidNum.toLocaleString();
+      if (document.getElementById('ab-pay-due')) document.getElementById('ab-pay-due').textContent = b.quoteStatus === 'awaiting_quote' ? '--' : ('৳' + _abDueNum.toLocaleString());
+      const _abMetaEl = document.getElementById('ab-pay-verify-meta');
+      if (_abMetaEl) {
+        const ps = String(b.paymentStatus || 'unpaid').toLowerCase();
+        const badge = ps === 'paid'
+          ? (_abDueNum <= 0 && b.status === 'Completed' ? '<span class="status-badge st-approved">✔ Fully Paid</span>' : '<span class="status-badge st-approved">✔ Advance Paid</span>')
+          : (ps === 'pending_verification' ? '<span class="status-badge st-pending">Verification Pending</span>' : '<span class="status-badge st-default">' + escHtml(ps) + '</span>');
+        const settleBtnHtml = (b.quoteStatus !== 'awaiting_quote' && b.status !== 'Cancelled' && _abDueNum > 0)
+          ? ` <button type="button" class="btn btn-primary btn-sm" style="margin-left:8px;padding:3px 10px;font-size:0.72rem;" data-bk-id="${escHtml(b.id)}" onclick="confirmAdminRemainingBalance(this.dataset.bkId, this)"><i class="ph ph-check-circle"></i> Confirm Final Balance Paid (৳${_abDueNum.toLocaleString()})</button>`
+          : '';
+        _abMetaEl.innerHTML = `Payment Status: ${badge}${b.advanceAmount ? ' · Expected Advance: <strong>৳' + Number(b.advanceAmount).toLocaleString() + '</strong>' : ''}${b.transactionRef ? ' · TrxID: <code>' + escHtml(b.transactionRef) + '</code>' : ''}${settleBtnHtml}`;
+      }
+
+      const hrCalcBox = document.getElementById('ab-hourly-extra-calc');
+      if (hrCalcBox) {
+        const isHourlyBk = String(b.service || '').toLowerCase().includes('hourly');
+        hrCalcBox.style.display = isHourlyBk ? 'block' : 'none';
+        if (isHourlyBk) {
+          if (document.getElementById('ab-extra-hrs')) document.getElementById('ab-extra-hrs').value = '0';
+          if (document.getElementById('ab-extra-kms')) document.getElementById('ab-extra-kms').value = '0';
+          if (typeof window.recalcAdminHourlyExtra === 'function') window.recalcAdminHourlyExtra();
+        }
+      }
 
       // Event & Wedding Badges (Guest Count, Inside/Outside Dhaka, Linked Booking)
       const badgesEl = document.getElementById('ab-ew-badges');
@@ -8541,8 +9239,13 @@
         }
       }
 
-      const approvedCars = await loadApprovedVehiclesForDispatch();
+      const [approvedCars, approvedDrivers] = await Promise.all([
+        loadApprovedVehiclesForDispatch(),
+        loadApprovedDriversForDispatch()
+      ]);
       currentAssignState.approvedVehicles = approvedCars;
+      currentAssignState.approvedDrivers = approvedDrivers;
+      currentAssignState.dispatchProfiles = buildDispatchableDriverProfiles(approvedCars, approvedDrivers);
 
       // Multi-car per-row assignments
       const multiWrap = document.getElementById('ab-multi-assignments');
@@ -8569,14 +9272,12 @@
                 <div class="info-grid" style="margin-bottom:8px;">
                   <div class="ig-item">
                     <label class="ig-lbl" for="slot-veh-${safeAid}">Approved Vehicle</label>
-                    <select id="slot-veh-${safeAid}" class="f-input" data-slot-id="${safeAid}" ${mode === 'swap' ? 'disabled' : ''} onchange="onSlotVehicleChange(this.dataset.slotId, this.value)">
+                    <input type="search" class="f-input" style="margin-bottom:6px;padding:6px 10px;font-size:0.78rem;" placeholder="Search driver, org, or plate..." data-slot-id="${safeAid}" oninput="filterSlotVehicleOptions(this.dataset.slotId, this.value)" />
+                    <select id="slot-veh-${safeAid}" class="f-input" data-slot-id="${safeAid}" onchange="onSlotVehicleChange(this.dataset.slotId, this.value)">
                       <option value="">-- Select Approved Vehicle --</option>
-                      ${approvedCars.map(c => `<option value="${escHtml(c.id)}" ${a.vehicleId === c.id ? 'selected' : ''}>${escHtml(c.name)} (${escHtml(c.category)}) — ${escHtml(c.registration || 'Verified')}</option>`).join('')}
+                      ${approvedCars.map(c => `<option value="${escHtml(c.id)}" ${a.vehicleId === c.id ? 'selected' : ''}>${escHtml(c.name)} (${escHtml(c.category)}) · ${escHtml(c.registration || 'Plate N/A')}${c.primaryDriverName ? ' · Drv: ' + escHtml(c.primaryDriverName) : ''}${c.organizationName ? ' · Org: ' + escHtml(c.organizationName) : ''}</option>`).join('')}
                     </select>
                   </div>
-                  <div class="ig-item">
-                    <label class="ig-lbl" for="slot-drv-${safeAid}">Driver</label>
-                    <select id="slot-drv-${safeAid}" class="f-input" data-slot-id="${safeAid}" onchange="onSlotDriverChange(this.dataset.slotId)">
                       ${a.driverId ? `<option value="${escHtml(a.driverId)}" selected>${escHtml(a.driverName || 'Assigned Driver')}</option>` : '<option value="">Select vehicle first</option>'}
                     </select>
                   </div>
@@ -8612,30 +9313,38 @@
         singleTitle.textContent = mode === 'swap' ? 'Swap Driver (Case 3 Organizations Only)' : (hasMultiSlots ? 'Quick Header Assignment (Optional)' : 'Assign Approved Vehicle & Driver');
       }
       if (singleSec) singleSec.style.display = hideSingleForMultiSwap ? 'none' : 'flex';
-      if (vehWrap) vehWrap.style.display = mode === 'swap' ? 'none' : 'block';
+      // Allow switching between in-org Swap Driver and full Re-assign (any car/driver/company)
+      if (vehWrap) vehWrap.style.display = 'block';
+      const vehSearchEl = document.getElementById('assign-veh-search');
+      if (vehSearchEl) vehSearchEl.value = '';
+      const dpSearchEl = document.getElementById('assign-driver-profile-search');
+      if (dpSearchEl) dpSearchEl.value = '';
+      const drvSearchEl = document.getElementById('assign-driver-search');
+      if (drvSearchEl) drvSearchEl.value = '';
       if (confirmBtn) {
         confirmBtn.style.display = hideSingleForMultiSwap ? 'none' : 'inline-flex';
-        confirmBtn.textContent = mode === 'swap' ? 'Confirm Driver Swap' : 'Confirm Assignment';
+        confirmBtn.textContent = mode === 'swap' ? 'Confirm Change / Re-Assign' : 'Confirm Assignment';
       }
 
-      if (vehSelect) {
-        if (approvedCars.length === 0) {
-          vehSelect.innerHTML = '<option value="">No approved vehicles available</option>';
-        } else {
-          vehSelect.innerHTML = approvedCars.map(c =>
-            `<option value="${escHtml(c.id)}" ${b.vehicleId === c.id ? 'selected' : ''}>${escHtml(c.name)} (${escHtml(c.category || 'Sedan')}) [${escHtml(c.registrationCase || 'case_3')}] — ৳${Number(c.baseRate) || 0}</option>`
-          ).join('');
-        }
-        const targetVehId = b.vehicleId || (b.assignments?.[0]?.vehicleId) || (approvedCars[0] ? approvedCars[0].id : '');
-        if (targetVehId) {
-          vehSelect.value = targetVehId;
-          await onAssignVehicleChange(targetVehId);
-        } else {
-          await onAssignVehicleChange('');
-        }
+      window._assignAllApprovedCars = approvedCars;
+      if (typeof window.filterAssignVehicleOptions === 'function') {
+        window.filterAssignVehicleOptions('', b.vehicleId || (b.assignments?.[0]?.vehicleId) || (approvedCars[0] ? approvedCars[0].id : ''));
+      }
+      if (vehSelect && vehSelect.value) {
+        await onAssignVehicleChange(vehSelect.value, b.driverId || (b.assignments?.[0]?.driverId) || null);
+      } else {
+        await onAssignVehicleChange('');
+      }
+      if (typeof window.filterAssignDriverProfiles === 'function') {
+        window.filterAssignDriverProfiles('');
       }
 
       openSlide('slide-booking');
+      setTimeout(() => {
+        if (typeof window.renderAdminSlideRouteMap === 'function') {
+          window.renderAdminSlideRouteMap(b);
+        }
+      }, 120);
     };
 
     window.confirmBookingAssignment = async function () {
@@ -8644,10 +9353,12 @@
       const vehicleId = document.getElementById('assign-veh-select')?.value;
       const driverId = document.getElementById('assign-driver-select')?.value;
 
-      if (mode === 'swap') {
+      const switchingVehicle = Boolean(vehicleId && currentAssignState.booking?.vehicleId && vehicleId !== currentAssignState.booking.vehicleId);
+      const effectiveMode = (mode === 'swap' && switchingVehicle) ? 'assign' : mode;
+      if (effectiveMode === 'swap') {
         if (!driverId) { alert('Please select a replacement driver.'); return; }
         if (!currentAssignState.canSwap) {
-          alert('Driver cannot be swapped on Case 1 or Case 2 locked vehicles.');
+          alert('For Case 1/Case 2 vehicles, select a different Vehicle/Driver from the list above to re-assign this booking.');
           return;
         }
       } else {
@@ -8663,7 +9374,7 @@
         let errMsg = '';
         if (window.location.protocol === 'file:') {
           ok = true;
-        } else if (mode === 'swap') {
+        } else if (effectiveMode === 'swap') {
           const firstAssignId = currentAssignState.booking?.assignments?.find(a => a.vehicleId)?.id || currentAssignState.booking?.assignments?.[0]?.id;
           const res = await fetch(`/api/bookings/${encodeURIComponent(id)}/swap-driver`, {
             method: 'PATCH',
@@ -8848,6 +9559,20 @@
         ]);
         if (diagRes.ok) {
           const { diagnostics: d } = await diagRes.json();
+          const isSuper = (window._adminCaps || []).includes('*');
+          const emBtn = document.getElementById('btn-emergency-export-all');
+          const emBanner = document.getElementById('admin-db-emergency-banner');
+          const emBannerText = document.getElementById('admin-db-emergency-banner-text');
+          if (emBtn) emBtn.style.display = isSuper ? 'inline-flex' : 'none';
+          if (emBanner) {
+            const dbIssue = d?.database?.integrity && d.database.integrity !== 'ok';
+            if (isSuper && dbIssue) {
+              emBanner.style.display = 'flex';
+              if (emBannerText) emBannerText.textContent = `Database health warning detected (${d.database.integrity}). Download an Emergency Export immediately.`;
+            } else {
+              emBanner.style.display = 'none';
+            }
+          }
           const badge = (ok, yesTxt = 'Configured', noTxt = 'Needs .env') =>
             `<span style="display:inline-block; padding:2px 7px; border-radius:4px; font-size:0.72rem; font-weight:700; background:${ok ? 'rgba(16,185,129,0.16)' : 'rgba(245,158,11,0.16)'}; color:${ok ? '#34d399' : '#fbbf24'};">${escHtml(ok ? yesTxt : noTxt)}</span>`;
           if (dbEl && d?.database) {
@@ -8924,8 +9649,140 @@
       } catch (e) {
         console.warn('System ops render error:', e);
       }
+      if (typeof refreshAdmin2faStatus === 'function') refreshAdmin2faStatus();
     }
     window.renderAdminSystemOps = renderAdminSystemOps;
+
+    let _pending2faSecret = '';
+    async function refreshAdmin2faStatus() {
+      const txtEl = document.getElementById('admin-2fa-status-text');
+      const btnOn = document.getElementById('btn-2fa-setup');
+      const btnOff = document.getElementById('btn-2fa-disable');
+      if (!txtEl || window.location.protocol === 'file:') return;
+      try {
+        const res = await fetch('/api/auth/2fa/status', { credentials: 'include', headers: getAdminAuthHeaders(false) });
+        if (!res.ok) {
+          txtEl.textContent = 'Unable to load 2FA status right now.';
+          return;
+        }
+        const data = await res.json();
+        if (data.enabled) {
+          txtEl.innerHTML = `<span style="color:#34d399; font-weight:700;">Enabled</span> · ${Number(data.recoveryCodesRemaining) || 0} emergency recovery codes left.`;
+          if (btnOn) btnOn.style.display = 'none';
+          if (btnOff) btnOff.style.display = 'inline-flex';
+        } else {
+          txtEl.innerHTML = `<span style="color:#fbbf24; font-weight:700;">Not Enabled</span> · Turn on free Google Authenticator protection for your Admin account.`;
+          if (btnOn) btnOn.style.display = 'inline-flex';
+          if (btnOff) btnOff.style.display = 'none';
+        }
+      } catch (_) {}
+    }
+    window.refreshAdmin2faStatus = refreshAdmin2faStatus;
+
+    window.startAdmin2faSetup = async function (btn) {
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/2fa/setup', { method: 'POST', credentials: 'include', headers: getAdminAuthHeaders() });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.secret) {
+          alert(data.error || 'Could not start 2FA setup.');
+          return;
+        }
+        _pending2faSecret = data.secret;
+        document.getElementById('admin-2fa-secret-out').textContent = data.secret;
+        document.getElementById('admin-2fa-setup-box').style.display = 'block';
+        document.getElementById('admin-2fa-recovery-box').style.display = 'none';
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    window.confirmEnableAdmin2fa = async function (btn) {
+      const code = (document.getElementById('admin-2fa-verify-code')?.value || '').trim();
+      if (!_pending2faSecret || !/^\d{6}$/.test(code)) {
+        alert('Enter the 6-digit code shown in Google Authenticator.');
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/2fa/enable', {
+          method: 'POST',
+          credentials: 'include',
+          headers: getAdminAuthHeaders(),
+          body: JSON.stringify({ secret: _pending2faSecret, code })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.enabled) {
+          alert(data.error || 'Failed to enable 2FA.');
+          return;
+        }
+        document.getElementById('admin-2fa-setup-box').style.display = 'none';
+        document.getElementById('admin-2fa-recovery-codes').textContent = (data.recoveryCodes || []).join('\n');
+        document.getElementById('admin-2fa-recovery-box').style.display = 'block';
+        _pending2faSecret = '';
+        await refreshAdmin2faStatus();
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    window.disableAdmin2faFlow = async function () {
+      const currentPassword = prompt('Enter your current Admin password to turn off 2FA:');
+      if (!currentPassword) return;
+      const code = prompt('Enter your current 6-digit Google Authenticator code (or a recovery code):');
+      if (!code) return;
+      const res = await fetch('/api/auth/2fa/disable', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAdminAuthHeaders(),
+        body: JSON.stringify({ currentPassword, code })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Could not disable 2FA.');
+        return;
+      }
+      alert('2-Step Verification turned off.');
+      document.getElementById('admin-2fa-recovery-box').style.display = 'none';
+      await refreshAdmin2faStatus();
+    };
+
+    window.downloadEmergencyAllData = async function (btn) {
+      if (window.location.protocol === 'file:') {
+        alert('Start the Node server to download live system data.');
+        return;
+      }
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Preparing...'; }
+      try {
+        const res = await fetch('/api/settings/db/emergency-export', {
+          method: 'GET',
+          credentials: 'include',
+          headers: getAdminAuthHeaders(false)
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          alert(errData.error || `Emergency download denied or failed (${res.status}). Only Super Admin can download all data.`);
+          return;
+        }
+        const blob = await res.blob();
+        const disp = res.headers.get('content-disposition') || '';
+        const match = disp.match(/filename="?([^";]+)"?/i);
+        const fileName = match ? match[1] : `rownaa-emergency-all-data-${new Date().toISOString().slice(0, 10)}.json`;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (e) {
+        alert('Network error downloading emergency data copy.');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml || '<i class="ph ph-cloud-arrow-down"></i> Emergency Download All Data'; }
+      }
+    };
 
     window.downloadAdminDbBackup = async function (backupId = 'latest') {
       if (window.location.protocol === 'file:') {
@@ -8933,60 +9790,67 @@
         return;
       }
       try {
-        const hdrs = {};
-        const adminHdrs = getAdminAuthHeaders();
-        if (adminHdrs.Authorization) hdrs.Authorization = adminHdrs.Authorization;
         const res = await fetch(`/api/settings/db/backups/${encodeURIComponent(backupId)}/download`, {
+          method: 'GET',
           credentials: 'include',
-          headers: hdrs
+          headers: getAdminAuthHeaders(false)
         });
         if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          alert(err.error || `Failed to download backup (HTTP ${res.status}).`);
+          const errData = await res.json().catch(() => ({}));
+          alert(errData.error || `Failed to download backup (${res.status}).`);
           return;
         }
         const blob = await res.blob();
         const disp = res.headers.get('content-disposition') || '';
-        const match = disp.match(/filename="?([^"]+)"?/i);
-        const filename = match ? match[1] : `rownaa-backup-${backupId}.bak.enc`;
+        const match = disp.match(/filename="?([^";]+)"?/i);
+        const fileName = match ? match[1] : `rownaa-backup-${backupId}.bak.enc`;
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = filename;
+        a.download = fileName;
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch (e) {
-        alert('Network error downloading encrypted backup.');
+        alert('Network error downloading database backup.');
       }
     };
 
     window.triggerAdminDbBackup = async function (btn) {
-      if (btn) { btn.disabled = true; btn.textContent = 'Backing up...'; }
+      if (window.location.protocol === 'file:') {
+        alert('Start the Node server to create live encrypted database backups.');
+        return;
+      }
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Creating...'; }
       try {
         const res = await fetch('/api/settings/db/backup', {
           method: 'POST',
           credentials: 'include',
           headers: getAdminAuthHeaders(),
-          body: JSON.stringify({ notes: 'Admin console hot encrypted backup' })
+          body: JSON.stringify({ notes: 'Manual snapshot from Admin Panel' })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
-          alert(data.error || 'Backup failed.');
+          alert(data.error || 'Failed to create hot backup snapshot.');
         } else {
-          alert(`Hot encrypted backup created: ${data.backup?.fileName || data.backup?.id}`);
+          alert(`Hot backup created successfully! Snapshot ID: ${data.backup?.id || 'saved'}`);
           await renderAdminSystemOps();
         }
       } catch (e) {
         alert('Network error creating database backup.');
       } finally {
-        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph ph-database"></i> Create Hot Backup'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml || '<i class="ph ph-database"></i> Create Hot Backup'; }
       }
     };
 
     window.runAdminRestoreDrill = async function (backupId, btn) {
-      if (!backupId) return;
+      if (window.location.protocol === 'file:') {
+        alert('Start the Node server to verify database backups.');
+        return;
+      }
+      const origText = btn ? btn.textContent : '';
       if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
       try {
         const res = await fetch(`/api/settings/db/backups/${encodeURIComponent(backupId)}/drill`, {
@@ -8996,21 +9860,29 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
-          alert(data.error || 'Backup verification failed!');
+          alert(data.error || 'Backup verification drill failed.');
         } else {
-          alert(`Backup integrity check PASSED in ${data.drill?.durationMs || 0}ms! Table counts: ${JSON.stringify(data.drill?.tableCounts || {})}`);
+          const drill = data.drill || {};
+          const counts = drill.tableCounts || drill.counts || {};
+          alert(`Backup ${backupId} verified! Integrity: ${drill.integrity || 'ok'}. Users: ${counts.users ?? '-'}, Bookings: ${counts.bookings ?? '-'}.`);
           await renderAdminSystemOps();
         }
       } catch (e) {
-        alert('Network error verifying backup.');
+        alert('Network error verifying database backup.');
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Verify'; }
+        if (btn) { btn.disabled = false; btn.textContent = origText || 'Verify'; }
       }
     };
 
     window.restoreAdminDbBackup = async function (backupId, btn) {
-      if (!backupId) return;
-      if (!confirm(`WARNING: Restoring snapshot ${backupId} will overwrite current live data (a safety pre-restore snapshot is automatically created first). Continue?`)) return;
+      if (window.location.protocol === 'file:') {
+        alert('Start the Node server to restore database backups.');
+        return;
+      }
+      if (!confirm(`Restore entire database from backup "${backupId}"? A safety pre-restore snapshot will be created automatically first.`)) {
+        return;
+      }
+      const origText = btn ? btn.textContent : '';
       if (btn) { btn.disabled = true; btn.textContent = 'Restoring...'; }
       try {
         const res = await fetch(`/api/settings/db/backups/${encodeURIComponent(backupId)}/restore`, {
@@ -9024,11 +9896,15 @@
         } else {
           alert(`Database restored from ${backupId}! Safety backup saved as ${data.preRestoreBackupId || 'snapshot'}.`);
           await renderAdminSystemOps();
+          if (typeof renderAdminDashboardKPIs === 'function') renderAdminDashboardKPIs();
+          if (typeof renderAdminBookings === 'function') renderAdminBookings();
+          if (typeof renderInventory === 'function') renderInventory();
+          if (typeof renderAllSystemUsers === 'function') renderAllSystemUsers();
         }
       } catch (e) {
         alert('Network error restoring database.');
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Restore'; }
+        if (btn) { btn.disabled = false; btn.textContent = origText || 'Restore'; }
       }
     };
 
@@ -9518,6 +10394,7 @@
         if (ok) {
           renderAdminBookings();
           renderAdminPayments();
+          if (typeof window.refreshTrashBadge === 'function') window.refreshTrashBadge();
         } else {
           alert('Failed to delete booking.');
         }
@@ -9530,6 +10407,7 @@
         alert('Booking restored from trash!');
         renderAdminBookings();
         renderAdminPayments();
+        if (typeof window.refreshTrashBadge === 'function') window.refreshTrashBadge();
       } else {
         alert('Failed to restore booking.');
       }
@@ -9823,6 +10701,69 @@
           if (hl && s.homepage.headline) hl.value = s.homepage.headline;
           if (st && s.homepage.subtext) st.value = s.homepage.subtext;
         }
+        // Hydrate financial settings (Commission %, VAT %, Advance %)
+        if (s.financials) {
+          const fin = s.financials;
+          const vatToggle = document.getElementById('fin-toggle-vatEnabled');
+          if (vatToggle) vatToggle.classList.toggle('on', fin.vatEnabled !== false);
+          const vatEl = document.getElementById('fin-cfg-vatPercent');
+          if (vatEl && fin.vatPercent !== undefined) vatEl.value = fin.vatPercent;
+          const commEl = document.getElementById('fin-cfg-platformCommissionPercent');
+          if (commEl && fin.platformCommissionPercent !== undefined) commEl.value = fin.platformCommissionPercent;
+          const advEl = document.getElementById('fin-cfg-advanceBookingPercent');
+          if (advEl && fin.advanceBookingPercent !== undefined) advEl.value = fin.advanceBookingPercent;
+          const reqCarTgl = document.getElementById('fin-toggle-requireAvailableCar');
+          if (reqCarTgl) reqCarTgl.classList.toggle('on', fin.requireAvailableCar === true);
+          const cPct = Number(fin.platformCommissionPercent ?? 10);
+          window._adminCurrentCommPct = cPct;
+          const kCommLbl = document.getElementById('kpi-lbl-comm');
+          if (kCommLbl) kCommLbl.textContent = `Net Comm. Earned (${cPct}% Base Excl. VAT)`;
+          const kPayLbl = document.getElementById('kpi-lbl-payout');
+          if (kPayLbl) kPayLbl.textContent = 'Pending Payout (Net − Driver Cash − Paid)';
+          const revThP = document.getElementById('uni-rev-th-partner');
+          if (revThP) revThP.textContent = `Partner Share (${Math.max(0, 100 - cPct)}%)`;
+          const revThC = document.getElementById('uni-rev-th-comm');
+          if (revThC) revThC.textContent = `Platform Fee (${cPct}%)`;
+          const commTitle = document.getElementById('uni-comm-page-title');
+          if (commTitle) commTitle.textContent = `Platform Commission (${cPct}%) Universe`;
+          const commThF = document.getElementById('uni-comm-th-fee');
+          if (commThF) commThF.textContent = `Rownaa Commission (${cPct}%)`;
+          const commThN = document.getElementById('uni-comm-th-net');
+          if (commThN) commThN.textContent = `Partner Net (${Math.max(0, 100 - cPct)}%)`;
+          const commThT = document.getElementById('uni-comm-th-tripfee');
+          if (commThT) commThT.textContent = `${cPct}% Commission`;
+        }
+        // Hydrate identity & payment fields
+        if (s.identity) {
+          ['companyName', 'supportEmail', 'supportPhone', 'whatsappNumber'].forEach(k => {
+            const el = document.getElementById(`id-cfg-${k}`);
+            if (el && s.identity[k] !== undefined) el.value = s.identity[k];
+          });
+        }
+        if (s.payments) {
+          const boolKeys = [
+            'cashEnabled', 'manualEnabled', 'manualBkashEnabled', 'manualNagadEnabled',
+            'manualRocketEnabled', 'manualBankEnabled', 'automatedEnabled',
+            'sslcommerzEnabled', 'bkashGatewayEnabled', 'nagadGatewayEnabled'
+          ];
+          boolKeys.forEach(k => {
+            const el = document.getElementById(`pay-toggle-${k}`);
+            if (el && s.payments[k] !== undefined) el.classList.toggle('on', Boolean(s.payments[k]));
+          });
+          const strKeys = [
+            'manualBkashNumber', 'manualBkashType', 'manualBkashInstructions',
+            'manualNagadNumber', 'manualNagadType', 'manualNagadInstructions',
+            'manualRocketNumber', 'manualRocketType',
+            'manualBankAccount', 'manualBankInstructions', 'defaultMethod'
+          ];
+          strKeys.forEach(k => {
+            const el = document.getElementById(`pay-cfg-${k}`);
+            if (el && s.payments[k] !== undefined) el.value = s.payments[k];
+          });
+        }
+        if (s.sitePhotos && typeof renderAdminSitePhotos === 'function') {
+          renderAdminSitePhotos(s.sitePhotos);
+        }
       } catch (e) { console.warn('Could not load platform settings', e); }
     }
 
@@ -9949,11 +10890,15 @@
     };
 
     window.saveAdminFinancialSettings = async function (btn) {
+      const rawVat = document.getElementById('fin-cfg-vatPercent')?.value;
+      const rawComm = document.getElementById('fin-cfg-platformCommissionPercent')?.value;
+      const rawAdv = document.getElementById('fin-cfg-advanceBookingPercent')?.value;
       const payload = {
         vatEnabled: document.getElementById('fin-toggle-vatEnabled')?.classList.contains('on') !== false,
-        vatPercent: Math.max(0, Math.min(50, Number(document.getElementById('fin-cfg-vatPercent')?.value || 5))),
-        platformCommissionPercent: Math.max(0, Math.min(50, Number(document.getElementById('fin-cfg-platformCommissionPercent')?.value || 10))),
-        advanceBookingPercent: Math.max(0, Math.min(100, Number(document.getElementById('fin-cfg-advanceBookingPercent')?.value || 25)))
+        vatPercent: Math.max(0, Math.min(30, rawVat === '' || rawVat === undefined ? 5 : Number(rawVat))),
+        platformCommissionPercent: Math.max(0, Math.min(50, rawComm === '' || rawComm === undefined ? 10 : Number(rawComm))),
+        advanceBookingPercent: Math.max(0, Math.min(100, rawAdv === '' || rawAdv === undefined ? 20 : Number(rawAdv))),
+        requireAvailableCar: document.getElementById('fin-toggle-requireAvailableCar')?.classList.contains('on') === true
       };
       if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
       try {
@@ -9973,7 +10918,7 @@
       } catch (e) {
         alert('Network error saving financial rates.');
       } finally {
-        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph ph-percent"></i> Save Financial Rates'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Save'; }
       }
     };
 
@@ -10093,7 +11038,7 @@
       if (!m) return;
       const existing = id ? adminVouchersCache.find(v => v.id === id) : null;
       document.getElementById('vch-edit-id').value = existing ? existing.id : '';
-      document.getElementById('voucher-modal-title').textContent = existing ? `Edit Voucher(${ existing.code })` : 'Create Admin Voucher';
+      document.getElementById('voucher-modal-title').textContent = existing ? `Edit Voucher (${existing.code})` : 'Create Admin Voucher';
       document.getElementById('vch-code').value = existing ? existing.code : '';
       document.getElementById('vch-code').disabled = Boolean(existing);
       document.getElementById('vch-title').value = existing ? (existing.title || '') : '';
@@ -10140,13 +11085,13 @@
         applicableService: document.getElementById('vch-applicableService').value || 'all',
         maxUsesTotal: maxTotalRaw ? Number(maxTotalRaw) : null,
         maxUsesPerUser: maxPerUserRaw ? Number(maxPerUserRaw) : null,
-        expiresAt: expRaw ? `${ expRaw } T23: 59: 59.000Z` : null,
+        expiresAt: expRaw ? `${expRaw}T23:59:59.000Z` : null,
         firstRideOnly: document.getElementById('vch-firstRideOnly').checked,
         isActive: document.getElementById('vch-isActive').checked
       };
       if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
       try {
-        const res = await fetch(editId ? `/ api / vouchers / ${ encodeURIComponent(editId) } ` : '/api/vouchers', {
+        const res = await fetch(editId ? `/api/vouchers/${encodeURIComponent(editId)}` : '/api/vouchers', {
           method: editId ? 'PUT' : 'POST',
           credentials: 'include',
           headers: getAdminAuthHeaders(),
@@ -10169,11 +11114,11 @@
     window.toggleAdminVoucher = async function (id) {
       if (!id) return;
       try {
-        const res = await fetch(`/ api / vouchers / ${ encodeURIComponent(id) }/toggle`, {
-      method: 'PATCH',
-        credentials: 'include',
+        const res = await fetch(`/api/vouchers/${encodeURIComponent(id)}/toggle`, {
+          method: 'PATCH',
+          credentials: 'include',
           headers: getAdminAuthHeaders()
-    });
+        });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) alert(data.error || 'Could not toggle voucher status.');
     await renderAdminVouchers();
@@ -10512,53 +11457,119 @@
     }
     window.renderAdminUrgentAlerts = renderAdminUrgentAlerts;
 
+    function getAdminCalendarDateStr(item, preferCompleted = false) {
+      const pad2 = n => String(n).padStart(2, '0');
+      const toDateStr = (rawVal) => {
+        const raw = rawVal ? String(rawVal).trim() : '';
+        if (!raw) return '';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+        const d = new Date(raw);
+        if (!Number.isNaN(d.getTime())) {
+          return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+        }
+        const m = raw.match(/(\d{4}-\d{2}-\d{2})/);
+        return m ? m[1] : '';
+      };
+      if (preferCompleted) {
+        return toDateStr(item?.completedAt) || toDateStr(item?.updatedAt) || toDateStr(item?.createdAt) || toDateStr(item?.dateTime);
+      }
+      return toDateStr(item?.createdAt) || toDateStr(item?.dateTime);
+    }
+
+    function onAdminDashTimeFilterChange() {
+      renderAdminDashboardKPIs();
+      const tf = document.getElementById('admin-dash-time-filter')?.value || 'all';
+      if (typeof window.refreshLiveDispatchMetrics === 'function') {
+        window.refreshLiveDispatchMetrics(tf);
+      }
+      const activeUni = document.querySelector('#pnl-uni-bookings.active, #pnl-uni-revenue.active, #pnl-uni-commission.active, #pnl-uni-pending.active');
+      if (activeUni && typeof window.renderAdminUniverse === 'function') {
+        window.renderAdminUniverse(activeUni.id.replace('pnl-uni-', ''));
+      }
+    }
+    window.onAdminDashTimeFilterChange = onAdminDashTimeFilterChange;
+
     async function renderAdminDashboardKPIs() {
       if (!window.BookingsManager) return;
       const allBooks = await window.BookingsManager.getAll();
       const filter = document.getElementById('admin-dash-time-filter')?.value || 'all';
+      const pad2 = n => String(n).padStart(2, '0');
+      const nowLocal = new Date();
+      const todayStr = `${nowLocal.getFullYear()}-${pad2(nowLocal.getMonth() + 1)}-${pad2(nowLocal.getDate())}`;
+      const monthStr = todayStr.slice(0, 7);
 
-      let filteredBooks = allBooks.filter(b => !b.deletedAt);
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const monthStr = new Date().toISOString().slice(0, 7);
-
+      const activeBooks = allBooks.filter(b => !b.deletedAt);
+      let filteredBooks = activeBooks;
       if (filter === 'today') {
-        filteredBooks = filteredBooks.filter(b => (b.dateTime || b.createdAt || '').startsWith(todayStr));
+        filteredBooks = activeBooks.filter(b => getAdminCalendarDateStr(b, false) === todayStr);
       } else if (filter === 'month') {
-        filteredBooks = filteredBooks.filter(b => (b.dateTime || b.createdAt || '').startsWith(monthStr));
+        filteredBooks = activeBooks.filter(b => getAdminCalendarDateStr(b, false).startsWith(monthStr));
+      }
+
+      let completedBooks = activeBooks.filter(b => b.status === 'Completed');
+      if (filter === 'today') {
+        completedBooks = completedBooks.filter(b => getAdminCalendarDateStr(b, true) === todayStr);
+      } else if (filter === 'month') {
+        completedBooks = completedBooks.filter(b => getAdminCalendarDateStr(b, true).startsWith(monthStr));
       }
 
       let totalRevenue = 0;
       let totalCommission = 0;
+      let totalVatCollected = 0;
       let pendingBookings = 0;
 
-      filteredBooks.forEach(b => {
-        const carFare = (b.carFare !== undefined && b.carFare !== null)
+      const defaultCommPct = (window.platformSettingsCache?.financials?.platformCommissionPercent !== undefined)
+        ? Number(window.platformSettingsCache.financials.platformCommissionPercent)
+        : (Number(document.getElementById('fin-cfg-platformCommissionPercent')?.value) || 10);
+      if (document.getElementById('kpi-admin-comm-sub')) {
+        document.getElementById('kpi-admin-comm-sub').textContent = `${defaultCommPct}% marketplace fee`;
+      }
+
+      completedBooks.forEach(b => {
+        let carFare = (b.carFare !== undefined && b.carFare !== null && !Number.isNaN(Number(b.carFare)))
           ? Number(b.carFare)
-          : (parseInt(String(b.price || '0').replace(/[^0-9]/g, '')) || 0);
-        const decCharge = Number(b.decorationCharge || 0);
-        if (b.status === 'Completed' || b.status === 'Confirmed') {
-          totalRevenue += (carFare + decCharge);
-          totalCommission += Math.round(carFare * 0.10) + decCharge;
+          : (parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0);
+        const vatAmt = Number(b.vatAmount || 0);
+        if ((b.carFare === undefined || b.carFare === null) && vatAmt > 0) {
+          carFare = Math.max(0, carFare - vatAmt);
         }
+        const decCharge = Number(b.decorationCharge || 0);
+        const commPct = (b.commissionPercent !== undefined && b.commissionPercent !== null)
+          ? Number(b.commissionPercent)
+          : defaultCommPct;
+        totalRevenue += (carFare + decCharge);
+        totalCommission += Math.round(carFare * (commPct / 100)) + decCharge;
+        totalVatCollected += vatAmt;
+      });
+
+      filteredBooks.forEach(b => {
         if (b.status === 'Pending') {
           pendingBookings++;
         }
       });
 
-      // Fetch pending partner registrations
+      // Fetch pending partner registrations (matching timeframe filter for KPI card; keep All-Time for global sidebar badge)
       let pendingOwners = 0;
+      let pendingOwnersAllTime = 0;
       try {
         let owners = [];
         if (window.location.protocol === 'file:') {
           owners = typeof fetchOwners === 'function' ? await fetchOwners() : [];
         } else {
-          const res = await fetch('/api/users/owners', { credentials: 'include', headers: getAdminAuthHeaders() });
+          const res = await fetch('/api/users/registrations', { credentials: 'include', headers: getAdminAuthHeaders() });
           if (res.ok) {
             const data = await res.json();
-            owners = data.owners || [];
+            owners = data.registrations || [];
           }
         }
-        pendingOwners = owners.filter(o => o.status === 'Pending' || o.status === 'pending').length;
+        let pendList = owners.filter(o => String(o.status || '').toLowerCase() === 'pending');
+        pendingOwnersAllTime = pendList.length;
+        if (filter === 'today') {
+          pendList = pendList.filter(o => getAdminCalendarDateStr(o) === todayStr);
+        } else if (filter === 'month') {
+          pendList = pendList.filter(o => getAdminCalendarDateStr(o).startsWith(monthStr));
+        }
+        pendingOwners = pendList.length;
       } catch (e) { }
 
       const totalPendingActions = pendingBookings + pendingOwners;
@@ -10568,8 +11579,14 @@
       if (document.getElementById('kpi-admin-total-bookings')) {
         document.getElementById('kpi-admin-total-bookings').textContent = filteredBooks.length;
       }
+      if (document.getElementById('cb-live-count')) {
+        document.getElementById('cb-live-count').textContent = String(filteredBooks.length);
+      }
       if (document.getElementById('kpi-admin-total-rev')) {
         document.getElementById('kpi-admin-total-rev').textContent = fmt(totalRevenue);
+      }
+      if (document.getElementById('kpi-admin-vat-collected')) {
+        document.getElementById('kpi-admin-vat-collected').textContent = fmt(totalVatCollected);
       }
       if (document.getElementById('kpi-admin-comm')) {
         document.getElementById('kpi-admin-comm').textContent = fmt(totalCommission);
@@ -10578,16 +11595,16 @@
         document.getElementById('kpi-admin-pending-actions').textContent = totalPendingActions;
       }
 
-      // Update sidebar & mobile bottom-nav badge counters
+      // Update sidebar & mobile bottom-nav badge counters using global All-Time pending counts
       const bRegs = document.getElementById('admin-badge-regs');
       if (bRegs) {
-        bRegs.textContent = pendingOwners;
-        bRegs.style.display = pendingOwners > 0 ? 'inline-block' : 'none';
+        bRegs.textContent = pendingOwnersAllTime;
+        bRegs.style.display = pendingOwnersAllTime > 0 ? 'inline-block' : 'none';
       }
       const mRegs = document.getElementById('admin-mobile-badge-regs');
       if (mRegs) {
-        mRegs.textContent = pendingOwners > 0 ? String(pendingOwners) : '';
-        mRegs.setAttribute('data-count', String(pendingOwners));
+        mRegs.textContent = pendingOwnersAllTime > 0 ? String(pendingOwnersAllTime) : '';
+        mRegs.setAttribute('data-count', String(pendingOwnersAllTime));
       }
       const bBooks = document.getElementById('admin-badge-books');
       if (bBooks) {
@@ -10665,11 +11682,13 @@
       const panels = {
         verify: document.getElementById('pay-subtab-verify'),
         tracker: document.getElementById('pay-subtab-tracker'),
+        requests: document.getElementById('pay-subtab-requests'),
         settings: document.getElementById('pay-subtab-settings')
       };
       const btns = {
         verify: document.getElementById('paytab-btn-verify'),
         tracker: document.getElementById('paytab-btn-tracker'),
+        requests: document.getElementById('paytab-btn-requests'),
         settings: document.getElementById('paytab-btn-settings')
       };
       Object.keys(panels).forEach(k => {
@@ -10678,6 +11697,87 @@
           btns[k].className = k === tab ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
         }
       });
+      if (tab === 'requests' && typeof renderAdminPayoutRequests === 'function') {
+        renderAdminPayoutRequests();
+      }
+    };
+
+    window.renderAdminPayoutRequests = async function () {
+      const tbody = document.getElementById('admin-payout-requests-tbody');
+      const badge = document.getElementById('admin-payout-req-badge');
+      if (!tbody || window.location.protocol === 'file:') return;
+      try {
+        const res = await fetch('/api/payouts/requests', { credentials: 'include', headers: getAdminAuthHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        const allReqs = Array.isArray(data.requests) ? data.requests : [];
+        const pendingCnt = allReqs.filter(r => String(r.status || '').toLowerCase() === 'pending').length;
+        if (badge) {
+          badge.textContent = String(pendingCnt);
+          badge.style.display = pendingCnt > 0 ? 'inline-block' : 'none';
+        }
+        const filter = (document.getElementById('admin-payout-req-filter')?.value || '').trim().toLowerCase();
+        const rows = filter ? allReqs.filter(r => String(r.status || '').toLowerCase() === filter) : allReqs;
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-tertiary);padding:24px;">No payout withdrawal requests found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(r => {
+          const isPaid = String(r.status || '').toLowerCase() === 'paid';
+          const dt = r.createdAt ? new Date(r.createdAt).toLocaleString() : '—';
+          return `
+            <tr>
+              <td>
+                <div class="user-meta">
+                  <span class="um-name">${escHtml(r.requesterName || 'Partner')}</span>
+                  <span class="um-sub">${escHtml(r.requesterPhone || r.ownerId || '')}</span>
+                </div>
+              </td>
+              <td style="font-weight:800;color:var(--accent);">৳ ${Number(r.amount || 0).toLocaleString()}</td>
+              <td>
+                <div class="user-meta">
+                  <span class="um-name">${escHtml(r.method || '')}</span>
+                  <span class="um-sub" style="font-family:monospace;">${escHtml(r.accountNumber || '')}</span>
+                </div>
+              </td>
+              <td style="font-size:0.8rem;">${escHtml(dt)}</td>
+              <td><span class="status-badge ${isPaid ? 'st-approved' : 'st-pending'}">${escHtml(r.status || 'Pending')}</span></td>
+              <td>
+                ${isPaid
+                  ? `<span style="font-family:monospace;font-size:0.78rem;color:var(--text-secondary);">Ref: ${escHtml(r.reference || 'Paid')}</span>`
+                  : `<button type="button" class="btn btn-primary btn-sm" data-req-id="${escHtml(r.id)}" onclick="markAdminPayoutRequestPaid(this.dataset.reqId, this)">Mark Paid</button>`}
+              </td>
+            </tr>`;
+        }).join('');
+      } catch (e) {
+        console.warn('Error rendering payout requests:', e);
+      }
+    };
+
+    window.markAdminPayoutRequestPaid = async function (requestId, btn) {
+      const refInput = prompt('Enter payment transaction reference (optional):', '');
+      if (refInput === null) return;
+      if (btn) { btn.disabled = true; btn.textContent = 'Processing...'; }
+      try {
+        const res = await fetch(`/api/payouts/requests/${encodeURIComponent(requestId)}/mark-paid`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: getAdminAuthHeaders(),
+          body: JSON.stringify({ reference: refInput.trim() || undefined })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          alert(data.error || 'Could not mark payout request as Paid.');
+          if (btn) { btn.disabled = false; btn.textContent = 'Mark Paid'; }
+          return;
+        }
+        await renderAdminPayoutRequests();
+        await renderAdminPayments();
+        alert('Payout request marked as Paid and driver notified!');
+      } catch (_) {
+        alert('Network error updating payout request.');
+        if (btn) { btn.disabled = false; btn.textContent = 'Mark Paid'; }
+      }
     };
 
     window.quickFilterAdminPayStatus = function (st) {
@@ -10727,7 +11827,7 @@
         ${p.proofNote ? `<div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.03);"><strong>Proof Note:</strong> ${escHtml(p.proofNote)}</div>` : ''}
         ${p.rejectionReason ? `<div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);color:#fca5a5;"><strong>Rejection Reason:</strong> ${escHtml(p.rejectionReason)}</div>` : ''}
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px;">
-          ${p.customerId ? `<button type="button" class="btn btn-outline btn-sm" data-cust-id="${escHtml(p.customerId)}" onclick="closeAdminPaymentModal(); if (window.openCustomerDetailModal) window.openCustomerDetailModal(this.dataset.custId);"><i class="ph ph-user"></i> Customer Profile</button>` : ''}
+          ${p.customerId ? `<button type="button" class="btn btn-outline btn-sm" data-cust-id="${escHtml(p.customerId)}" onclick="closeAdminPaymentModal(); if (typeof viewCustomerDetails === 'function') viewCustomerDetails(this.dataset.custId);"><i class="ph ph-user"></i> Customer Profile</button>` : ''}
           ${p.bookingId ? `<a href="invoice.html?id=${encodeURIComponent(p.bookingId)}" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none;"><i class="ph ph-receipt"></i> Open Invoice</a>` : ''}
           ${(p.mode === 'manual' && p.status === 'pending_verification') ? `<button type="button" class="btn btn-primary btn-sm" data-pay-id="${escHtml(p.id)}" onclick="closeAdminPaymentModal(); verifyAdminManualPayment(this.dataset.payId,'approve',this)"><i class="ph ph-check"></i> Verify &amp; Confirm</button>` : ''}
         </div>
@@ -10735,13 +11835,43 @@
       m.style.display = 'flex';
     };
 
+    window.confirmAdminRemainingBalance = async function (bookingId, btn) {
+      if (!bookingId) return;
+      if (!confirm('Confirm that the customer has paid the remaining balance on trip completion? This will mark the invoice as PAID.')) return;
+      if (btn) { btn.disabled = true; btn.textContent = 'Confirming...'; }
+      try {
+        const res = await fetch(`/api/payments/bookings/${encodeURIComponent(bookingId)}/settle-balance`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: getAdminAuthHeaders(),
+          body: JSON.stringify({ method: 'cash', note: 'Confirmed final cash balance paid on trip completion' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          alert(data.error || 'Could not confirm remaining balance.');
+          return;
+        }
+        alert('Final balance confirmed! Customer invoice will now display PAID once trip is Completed.');
+        if (typeof openAssignBooking === 'function') openAssignBooking(bookingId, currentAssignState?.mode || 'assign');
+        if (typeof renderAdminBookings === 'function') renderAdminBookings();
+        if (typeof renderAdminPayments === 'function') renderAdminPayments();
+      } catch (e) {
+        alert('Network error confirming final balance.');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
     async function renderAdminCustomerPayments() {
       const tbody = document.getElementById('admin-cust-payments-list');
       const pendingBadge = document.getElementById('admin-pending-verify-badge');
       if (!tbody || window.location.protocol === 'file:') return;
       try {
-        const res = await fetch('/api/payments?limit=200', { credentials: 'include', headers: getAdminAuthHeaders() });
-        if (!res.ok) return;
+        const res = await fetch('/api/payments?limit=500', { credentials: 'include', headers: getAdminAuthHeaders() });
+        if (!res.ok) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--danger);padding:20px;">Unable to load payments ledger (HTTP ${res.status}).</td></tr>`;
+          return;
+        }
         const data = await res.json();
         const allPayments = data.payments || [];
         window._adminPaymentsCache = allPayments;
@@ -10855,6 +11985,7 @@
 
     async function renderAdminPayments() {
       renderAdminCustomerPayments();
+      renderAdminPayoutRequests();
       loadPlatformSettings();
       const tbody = document.getElementById('admin-payments-list');
       if (!tbody || !window.BookingsManager) return;
@@ -10874,10 +12005,12 @@
         } catch (_) { }
       }
 
-      const monthStr = new Date().toISOString().slice(0, 7);
+      const pad2 = n => String(n).padStart(2, '0');
+      const nowD = new Date();
+      const monthStr = `${nowD.getFullYear()}-${pad2(nowD.getMonth() + 1)}`;
       let completed = all.filter(b => (b.status === 'Completed' || b.status === 'Confirmed') && !b.deletedAt);
       if (dateFilter === 'month') {
-        completed = completed.filter(b => (b.dateTime || b.createdAt || '').startsWith(monthStr));
+        completed = completed.filter(b => getAdminCalendarDateStr(b).startsWith(monthStr));
       }
       if (statusFilter === 'Pending') {
         completed = completed.filter(b => !payoutMap.has(b.id));
@@ -10898,34 +12031,96 @@
         return parseTimeMs(b.createdAt || b.dateTime) - parseTimeMs(a.createdAt || a.dateTime);
       });
 
+      const defaultCommPct = Number(window._adminCurrentCommPct ?? window.platformSettingsCache?.financials?.platformCommissionPercent ?? 10);
       let advanceHeld = 0;
       let commEarned = 0;
       let decorationRev = 0;
-      let payoutsPending = 0;
-      completed.forEach(b => {
-        const carFare = (b.carFare !== undefined && b.carFare !== null)
+      let payoutsPendingFallback = 0;
+      let earnedFromRownaFallback = 0;
+      const finCache = window.platformSettingsCache?.financials || {};
+      const defaultPayCommPct = (finCache.platformCommissionPercent !== undefined)
+        ? Number(finCache.platformCommissionPercent)
+        : (document.getElementById('fin-cfg-platformCommissionPercent')?.value !== '' && document.getElementById('fin-cfg-platformCommissionPercent')?.value !== undefined
+          ? Number(document.getElementById('fin-cfg-platformCommissionPercent').value)
+          : 10);
+      const defaultAdvPct = (finCache.advanceBookingPercent !== undefined)
+        ? Number(finCache.advanceBookingPercent)
+        : (document.getElementById('fin-cfg-advanceBookingPercent')?.value !== '' && document.getElementById('fin-cfg-advanceBookingPercent')?.value !== undefined
+          ? Number(document.getElementById('fin-cfg-advanceBookingPercent').value)
+          : 20);
+
+      if (document.getElementById('kpi-lbl-comm')) {
+        document.getElementById('kpi-lbl-comm').textContent = `Net Comm. Earned (${defaultPayCommPct}% Base Excl. VAT)`;
+      }
+      if (document.getElementById('kpi-lbl-adv-held')) {
+        document.getElementById('kpi-lbl-adv-held').textContent = `Advance Payments Held (${defaultAdvPct}% Verified)`;
+      }
+
+      // Compute verified advance payments held across active non-cancelled bookings (actual advance only, not full cash fares)
+      let advEligible = all.filter(b => !b.deletedAt && b.status !== 'Cancelled' && b.paymentStatus === 'paid');
+      if (dateFilter === 'month') {
+        advEligible = advEligible.filter(b => getAdminCalendarDateStr(b).startsWith(monthStr));
+      }
+      advEligible.forEach(b => {
+        const isCashOnly = b.paymentMode === 'cash' && Number(b.advanceAmount || 0) === 0;
+        if (isCashOnly) return;
+        const custTot = Number(b.customerTotalPrice ?? b.carFare ?? 0) || (parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0);
+        const explicitAdv = Number(b.advanceAmount || 0);
+        const paidAmt = Number(b.paidAmount || 0);
+        const advVal = explicitAdv > 0 ? Math.min(explicitAdv, paidAmt > 0 ? paidAmt : explicitAdv) : Math.round(custTot * (defaultAdvPct / 100));
+        advanceHeld += advVal;
+      });
+
+      // Compute KPI totals over date-filtered Completed trips (not distorted by table payout-status dropdown)
+      let kpiCompleted = all.filter(b => b.status === 'Completed' && !b.deletedAt);
+      if (dateFilter === 'month') {
+        kpiCompleted = kpiCompleted.filter(b => getAdminCalendarDateStr(b).startsWith(monthStr));
+      }
+      kpiCompleted.forEach(b => {
+        let carFare = (b.carFare !== undefined && b.carFare !== null)
           ? Number(b.carFare)
-          : (parseInt(String(b.price || '0').replace(/[^0-9]/g, '')) || 0);
-        const decCharge = Number(b.decorationCharge || 0);
-        const fee = Math.round(carFare * 0.10);
-        const net = carFare - fee;
-        const settled = payoutMap.get(b.id);
-        decorationRev += decCharge;
-        if (b.status === 'Confirmed') {
-          advanceHeld += (b.advanceAmount !== undefined && b.advanceAmount > 0 ? Number(b.advanceAmount) : (carFare + decCharge));
+          : (parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0);
+        if ((b.carFare === undefined || b.carFare === null) && Number(b.vatAmount || 0) > 0) {
+          carFare = Math.max(0, carFare - Number(b.vatAmount));
         }
+        const decCharge = Number(b.decorationCharge || 0);
+        const commPct = (b.commissionPercent !== undefined && b.commissionPercent !== null)
+          ? Number(b.commissionPercent)
+          : defaultPayCommPct;
+        const fee = Math.round(carFare * (commPct / 100));
+        const net = Math.max(0, carFare - fee);
+        const settled = payoutMap.get(b.id);
+        commEarned += fee;
+        decorationRev += decCharge;
         if (settled && settled.status === 'Paid') {
-          commEarned += fee;
+          earnedFromRownaFallback += Number(settled.netAmount || net);
         } else {
-          payoutsPending += net;
-          if (b.status === 'Completed') commEarned += fee;
+          const driverCash = Number(b.driverBalance || 0);
+          payoutsPendingFallback += Math.max(0, net - driverCash);
         }
       });
+
+      let payoutsPendingFinal = payoutsPendingFallback;
+      let earnedFromRownaFinal = earnedFromRownaFallback;
+      if (window.location.protocol !== 'file:') {
+        try {
+          const ovRes = await fetch('/api/payouts/admin-overview', { credentials: 'include', headers: getAdminAuthHeaders() });
+          if (ovRes.ok) {
+            const ov = await ovRes.json();
+            if (ov && ov.success) {
+              payoutsPendingFinal = Number(ov.pendingPayout ?? payoutsPendingFallback);
+              earnedFromRownaFinal = Number(ov.totalEarnedFromRowna ?? earnedFromRownaFallback);
+            }
+          }
+        } catch (_) { }
+      }
+
       const fmtFull = num => '৳ ' + num.toLocaleString();
       if (document.getElementById('kpi-admin-advance-held')) document.getElementById('kpi-admin-advance-held').textContent = fmtFull(advanceHeld);
       if (document.getElementById('kpi-admin-comm-earned')) document.getElementById('kpi-admin-comm-earned').textContent = fmtFull(commEarned);
       if (document.getElementById('kpi-admin-decoration-rev')) document.getElementById('kpi-admin-decoration-rev').textContent = fmtFull(decorationRev);
-      if (document.getElementById('kpi-admin-payouts-pending')) document.getElementById('kpi-admin-payouts-pending').textContent = fmtFull(payoutsPending);
+      if (document.getElementById('kpi-admin-payouts-pending')) document.getElementById('kpi-admin-payouts-pending').textContent = fmtFull(payoutsPendingFinal);
+      if (document.getElementById('kpi-admin-earned-from-rowna')) document.getElementById('kpi-admin-earned-from-rowna').textContent = fmtFull(earnedFromRownaFinal);
 
       if (completed.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-tertiary); padding:24px;">No transaction history found matching filters.</td></tr>';
@@ -10937,7 +12132,8 @@
           ? Number(b.carFare)
           : (parseInt(String(b.price || '0').replace(/[^0-9]/g, '')) || 0);
         const decCharge = Number(b.decorationCharge || 0);
-        const fee = Math.round(carFare * 0.10);
+        const bCommPct = (b.commissionPercent !== undefined && b.commissionPercent !== null) ? Number(b.commissionPercent) : defaultCommPct;
+        const fee = Math.round(carFare * (bCommPct / 100));
         const net = carFare - fee;
         const settled = payoutMap.get(b.id);
         const isPaid = Boolean(settled && settled.status === 'Paid');
@@ -10998,15 +12194,17 @@
         }
         return `"${s.replace(/"/g, '""')}"`;
       };
-      let csv = 'Date,Booking ID,Service,Car Fare,Decoration (100% Rownaa),Commission (10% Car),Net to Owner (90% Car),Status\n';
+      const defaultCommPct = Number(window._adminCurrentCommPct ?? window.platformSettingsCache?.financials?.platformCommissionPercent ?? 10);
+      let csv = 'Date,Booking ID,Service,Car Fare,Decoration (100% Rownaa),Commission %,Commission Amount,Net to Owner,Status\n';
       completed.forEach(b => {
         const carFare = (b.carFare !== undefined && b.carFare !== null)
           ? Number(b.carFare)
           : (parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 2500);
         const decCharge = Number(b.decorationCharge || 0);
-        const fee = Math.round(carFare * 0.10);
+        const bCommPct = (b.commissionPercent !== undefined && b.commissionPercent !== null) ? Number(b.commissionPercent) : defaultCommPct;
+        const fee = Math.round(carFare * (bCommPct / 100));
         const net = carFare - fee;
-        csv += `${csvCell((b.dateTime || '').split(' ')[0])},${csvCell(b.id)},${csvCell(b.service || '')},${carFare},${decCharge},${fee},${net},${csvCell(b.status)}\n`;
+        csv += `${csvCell((b.dateTime || '').split(' ')[0])},${csvCell(b.id)},${csvCell(b.service || '')},${carFare},${decCharge},${bCommPct}%,${fee},${net},${csvCell(b.status)}\n`;
       });
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const link = document.createElement('a');
@@ -11717,22 +12915,24 @@
         const ok = await window._adminRbacPromise.catch(() => false);
         if (!ok && !window._IS_TEST_ENV) return;
       }
+      const _caps = Array.isArray(window._adminCaps) ? window._adminCaps : ['*'];
+      const _hasCap = (...cs) => _caps.includes('*') || cs.some(c => _caps.includes(c));
       renderAdminDashboardKPIs();
       renderAdminUrgentAlerts();
-      renderAdminBookings();
-      renderInventory();
-      renderAdminBusiness();
-      renderAdminCustomerList();
-      renderAdminComplaints();
-      renderAdminPayments();
-      renderAdminVouchers();
-      renderAdminPlans();
-      renderAdminStaff();
+      if (_hasCap('bookings_read', 'bookings_manage', 'payments_manage', 'analytics_read')) renderAdminBookings();
+      if (_hasCap('fleet_read', 'fleet_manage', 'fleet_assign')) renderInventory();
+      if (_hasCap('registration_review', 'fleet_read')) renderAdminBusiness();
+      if (_hasCap('bookings_read', 'reviews_respond')) renderAdminCustomerList();
+      if (_hasCap('reviews_respond')) renderAdminComplaints();
+      if (_hasCap('payments_manage', 'analytics_read')) renderAdminPayments();
+      if (_hasCap('vouchers_manage', 'payments_manage')) renderAdminVouchers();
+      if (_hasCap('pricing_manage', 'settings_manage', 'payments_manage')) renderAdminPlans();
+      if (_hasCap('staff_manage')) renderAdminStaff();
       loadPlatformSettings();
       loadAdminProfile();
-      if (typeof renderPricingAdmin === 'function') renderPricingAdmin();
+      if (_hasCap('pricing_manage', 'settings_manage') && typeof renderPricingAdmin === 'function') renderPricingAdmin();
       if (window.renderNotifications) window.renderNotifications('admin', 'notif-list', 'notif-badge');
-      if (typeof renderAdminSmsLogs === 'function') renderAdminSmsLogs();
+      if (_hasCap('settings_manage', 'notifications_manage') && typeof renderAdminSmsLogs === 'function') renderAdminSmsLogs();
     });
 
     window.addEventListener('voucherUpdated', () => {
@@ -12167,65 +13367,8 @@
       }
     };
 
-    // Make switchTab handle inventory, aliases, posters & all domain renderers
-    const oldSwitch = window.switchTab;
-    window.switchTab = function (id, elDesktop, elMobile) {
-      const TAB_ALIASES = {
-        'bookings': 'books', 'booking': 'books', 'experience': 'exp', 'reviews': 'exp',
-        'subscriptions': 'subs', 'subscription': 'subs', 'customers': 'cust', 'customer': 'cust',
-        'dashboard': 'dash', 'notifications': 'notif', 'partner': 'regs', 'partners': 'regs'
-      };
-      const normId = TAB_ALIASES[id] || id;
-      if (oldSwitch) oldSwitch(normId, elDesktop, elMobile);
-
-      const tgt = document.getElementById('pnl-' + normId);
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      if (tgt) tgt.classList.add('active');
-      if (normId === 'pricing' && typeof window.renderPricingAdmin === 'function') {
-        window.renderPricingAdmin();
-      }
-      if (normId === 'inventory') {
-        if (typeof window.renderAdminCategoryProfiles === 'function') window.renderAdminCategoryProfiles();
-        if (typeof renderInventory === 'function') renderInventory();
-      }
-      if (normId === 'subs' && typeof renderAdminPlans === 'function') {
-        renderAdminPlans();
-      }
-      if (normId === 'regs' && typeof window.renderAdminBusiness === 'function') {
-        window.renderAdminBusiness();
-      }
-      if (normId === 'notif') {
-        if (typeof window.renderAdminSmsLogs === 'function') window.renderAdminSmsLogs();
-        if (typeof window.renderAdminNotificationArchive === 'function') window.renderAdminNotificationArchive();
-      }
-      if (!elDesktop) {
-        document.querySelectorAll('.sidebar .nav-item').forEach(n => {
-          n.classList.remove('active');
-          const oc = n.getAttribute('onclick') || '';
-          if (oc.includes(`'${normId}'`)) n.classList.add('active');
-        });
-      }
-      if (normId === 'books' && typeof window.renderAdminBookings === 'function') {
-        window.renderAdminBookings();
-      }
-      if (normId === 'cust' && typeof window.renderAdminCustomerList === 'function') {
-        window.renderAdminCustomerList();
-      }
-      if (normId === 'cust-analytics' && typeof window.renderAdminCustomerAnalytics === 'function') {
-        window.renderAdminCustomerAnalytics();
-      }
-      if (normId === 'content' && typeof window.renderAdminPostersManager === 'function') {
-        window.renderAdminPostersManager();
-      }
-      if (normId === 'exp' && typeof window.renderAdminExperience === 'function') {
-        window.renderAdminExperience();
-      }
-
-      if (elDesktop) {
-        document.querySelectorAll('.sidebar .nav-item').forEach(n => n.classList.remove('active'));
-        elDesktop.classList.add('active');
-      }
-    };
+    // Unified single switchTab is defined above with strict RBAC enforcement (no duplicate override)
+    window.switchTab = switchTab;
 
     // Render Chart.js dynamically from real booking revenue
     let revenueChartInstance = null;
@@ -12237,25 +13380,28 @@
         revenueChartInstance = null;
       }
 
-      // Group last 7 dates or bucketed revenue from real bookings
+      // Group last 7 local dates from Completed trips only (excl. VAT; do not dump older trips into today)
       const buckets = new Map();
+      const pad2c = n => String(n).padStart(2, '0');
       for (let i = 6; i >= 0; i--) {
         const d = new Date(Date.now() - i * 86400000);
-        const key = d.toISOString().slice(0, 10);
+        const key = `${d.getFullYear()}-${pad2c(d.getMonth() + 1)}-${pad2c(d.getDate())}`;
         buckets.set(key, 0);
       }
       (bookingsList || []).forEach(b => {
-        if (b.status !== 'Completed' && b.status !== 'Confirmed') return;
-        const dateKey = String(b.dateTime || b.createdAt || '').slice(0, 10);
-        const carFare = (b.carFare !== undefined && b.carFare !== null)
+        if (b.status !== 'Completed') return;
+        const dateKey = typeof getAdminCalendarDateStr === 'function'
+          ? getAdminCalendarDateStr(b)
+          : String(b.createdAt || b.dateTime || '').slice(0, 10);
+        let carFare = (b.carFare !== undefined && b.carFare !== null)
           ? Number(b.carFare)
           : (parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0);
+        if ((b.carFare === undefined || b.carFare === null) && Number(b.vatAmount || 0) > 0) {
+          carFare = Math.max(0, carFare - Number(b.vatAmount));
+        }
         const rev = carFare + Number(b.decorationCharge || 0);
         if (buckets.has(dateKey)) {
           buckets.set(dateKey, buckets.get(dateKey) + rev);
-        } else {
-          const lastKey = Array.from(buckets.keys()).pop();
-          if (lastKey) buckets.set(lastKey, buckets.get(lastKey) + rev);
         }
       });
 
@@ -12382,7 +13528,11 @@
       if (!tbody) return;
 
       let filtered = allAdminReviews;
-      if (filter && filter !== 'all') {
+      if (filter === 'needs_response') {
+        filtered = filtered.filter(r => !r.adminResponse);
+      } else if (filter === 'responded') {
+        filtered = filtered.filter(r => Boolean(r.adminResponse));
+      } else if (filter && filter !== 'all') {
         filtered = filtered.filter(r => (r.sentiment || 'positive').toLowerCase() === filter.toLowerCase());
       }
 
@@ -12458,7 +13608,11 @@
       if (!r) return;
 
       document.getElementById('exp-review-id').value = r.id;
-      document.getElementById('exp-modal-customer').textContent = r.customerId || 'Valued Rider';
+      const custDisplay = r.customerName || r.customerId || 'Valued Rider';
+      const recipDisplay = r.driverName
+        ? `${custDisplay} · Recipients: Customer & Driver (${r.driverName})`
+        : `${custDisplay} · Recipient: Customer`;
+      document.getElementById('exp-modal-customer').textContent = recipDisplay;
       document.getElementById('exp-modal-booking').textContent = r.bookingId || 'TRIP-REF';
       document.getElementById('exp-modal-rating').textContent = `${r.rating} / 5 Stars`;
       document.getElementById('exp-modal-sentiment').textContent = (r.sentiment || 'Positive').toUpperCase();
@@ -12517,7 +13671,11 @@
         btn.textContent = 'Publish Response to Rider';
 
         if (data.success) {
-          alert('Official response published! The rider will see this immediately in their portal.');
+          const rec = data.review?.recipients || data.recipients || {};
+          const msg = rec.driver
+            ? `Response sent to Customer & Driver (${rec.driverName || 'Assigned Driver'})! Both portals now display this reply.`
+            : 'Official response published to Customer Portal!';
+          alert(msg);
           closeSlide();
           renderAdminExperience();
         } else {
@@ -12778,9 +13936,391 @@
       setTimeout(() => _adminMapInst && _adminMapInst.invalidateSize(), 150);
     };
 
+    window.recalcAdminHourlyExtra = function () {
+      const b = currentAssignState?.booking;
+      const hrs = Math.max(0, Math.ceil(Number(document.getElementById('ab-extra-hrs')?.value || 0)));
+      const kms = Math.max(0, Number(document.getElementById('ab-extra-kms')?.value || 0));
+      const cfgCats = window.PricingEngine?.config?.hourly?.categories || [];
+      const normId = window.PricingEngine?._normalizeCategory ? window.PricingEngine._normalizeCategory(b?.vehicle || b?.category || 'sedan_standard') : 'sedan_standard';
+      const cat = cfgCats.find(c => c.id === normId) || cfgCats[0] || { extraHour: 300, extraKm: 15, name: 'Standard' };
+      const hrRate = Number(cat.extraHour ?? 300);
+      const kmRate = Number(cat.extraKm ?? 15);
+      const total = Math.round(hrs * hrRate + kms * kmRate);
+      const totEl = document.getElementById('ab-extra-total');
+      const hintEl = document.getElementById('ab-extra-rate-hint');
+      if (totEl) totEl.textContent = '৳' + total.toLocaleString();
+      if (hintEl) hintEl.textContent = `${cat.name}: ৳${hrRate}/extra hr · ৳${kmRate}/extra km (${hrs}h × ৳${hrRate} + ${kms}km × ৳${kmRate})`;
+    };
+
+    window.saveAdminHourlyOvertime = async function () {
+      const b = currentAssignState?.booking;
+      if (!b || !b.id) return alert('No booking selected.');
+      const extraHours = Math.max(0, Number(document.getElementById('ab-extra-hrs')?.value || 0));
+      const extraKm = Math.max(0, Number(document.getElementById('ab-extra-kms')?.value || 0));
+      if (extraHours <= 0 && extraKm <= 0) {
+        return alert('Enter extra hours or extra KM before saving.');
+      }
+      const btn = document.getElementById('btn-save-hourly-overtime');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const res = await fetch(`/api/bookings/${encodeURIComponent(b.id)}/overtime`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: getAdminAuthHeaders(),
+          body: JSON.stringify({ extraHours, extraKm })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          return alert(data.error || 'Could not save overtime charges.');
+        }
+        const updated = data.booking || b;
+        currentAssignState.booking = updated;
+        const totAmt = Number(updated.customerTotalPrice ?? updated.carFare ?? 0);
+        const paidAmt = Number(updated.paidAmount || 0);
+        const dueAmt = Math.max(0, Number(updated.driverBalance ?? (totAmt - paidAmt)));
+        const fareEl = document.getElementById('ab-fare');
+        const payTotEl = document.getElementById('ab-pay-total');
+        const payDueEl = document.getElementById('ab-pay-due');
+        if (fareEl) fareEl.textContent = updated.price || ('৳' + totAmt.toLocaleString());
+        if (payTotEl) payTotEl.textContent = '৳' + totAmt.toLocaleString();
+        if (payDueEl) payDueEl.textContent = '৳' + dueAmt.toLocaleString();
+        const hrsEl = document.getElementById('ab-extra-hrs');
+        const kmsEl = document.getElementById('ab-extra-kms');
+        if (hrsEl) hrsEl.value = '0';
+        if (kmsEl) kmsEl.value = '0';
+        window.recalcAdminHourlyExtra();
+        if (typeof renderAdminBookings === 'function') renderAdminBookings();
+        if (typeof renderAdminDashboardKPIs === 'function') renderAdminDashboardKPIs();
+        alert(`Saved ৳${Number(data.overtimeCharge || 0).toLocaleString()} overtime charge to booking #${String(b.id).slice(0, 8)}.`);
+      } catch (_) {
+        alert('Network error saving overtime charges.');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Save Overtime to Booking'; }
+      }
+    };
+
+    window.applyAdminStaffSidebarRBAC = function () {
+      const caps = Array.isArray(window._adminStaffCapabilities) ? window._adminStaffCapabilities : ['*'];
+      if (caps.includes('*')) return;
+      const NAV_CAP = {
+        dash: 'dashboard',
+        regs: 'registration_review',
+        pricing: 'pricing_manage',
+        inventory: 'fleet_read',
+        books: 'bookings_read',
+        pay: 'payments_manage',
+        vouchers: 'vouchers_manage',
+        subs: 'payments_manage',
+        exp: 'reviews_respond',
+        cust: 'bookings_read',
+        'cust-analytics': 'analytics_read',
+        content: 'settings_manage',
+        notif: 'bookings_read',
+        email: 'settings_manage',
+        ads: 'settings_manage',
+        roles: 'staff_manage',
+        trash: 'trash_manage',
+        security: 'settings_manage',
+        settings: 'settings_manage',
+        profile: 'dashboard'
+      };
+      document.querySelectorAll('.sidebar .nav-item, .mobile-bottom-nav [onclick*="switchTab"], .m-app-bottom-nav [onclick*="switchTab"], .m-bottom-nav [onclick*="switchTab"]').forEach(el => {
+        const oc = el.getAttribute('onclick') || '';
+        const m = oc.match(/switchTab\('([^']+)'/);
+        if (!m) return;
+        const tab = m[1];
+        const req = NAV_CAP[tab];
+        if (!req || req === 'dashboard') return;
+        const ok = caps.includes(req)
+          || (tab === 'regs' && caps.includes('fleet_manage'))
+          || (tab === 'inventory' && caps.includes('fleet_manage'))
+          || (tab === 'books' && caps.includes('bookings_manage'))
+          || (tab === 'pay' && caps.includes('analytics_read'));
+        el.style.display = ok ? '' : 'none';
+      });
+    };
+
+    window.filterAssignDriverProfiles = function (query) {
+      const listEl = document.getElementById('assign-driver-profiles-list');
+      const countEl = document.getElementById('assign-driver-profiles-count');
+      if (!listEl) return;
+      const all = Array.isArray(currentAssignState.dispatchProfiles) ? currentAssignState.dispatchProfiles : [];
+      const q = String(query || '').trim().toLowerCase();
+      const filtered = q
+        ? all.filter(p => {
+            const hay = `${p.driverName || ''} ${p.driverPhone || ''} ${p.driverLicense || ''} ${p.vehicleName || ''} ${p.vehicleCategory || ''} ${p.vehiclePlate || ''} ${p.organizationName || ''} ${p.ownerName || ''} ${p.area || ''}`.toLowerCase();
+            return hay.includes(q);
+          })
+        : all;
+      if (countEl) {
+        countEl.textContent = all.length === 0
+          ? '0 drivers'
+          : (q ? `${filtered.length} of ${all.length} drivers` : `${all.length} driver${all.length === 1 ? '' : 's'}`);
+      }
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div style="padding:14px;text-align:center;font-size:0.8rem;color:var(--text-tertiary);border:1px dashed var(--border-strong);border-radius:8px;">${all.length === 0 ? 'No approved drivers with linked approved vehicles found.' : 'No driver profiles match your search.'}</div>`;
+        return;
+      }
+      const curVehId = document.getElementById('assign-veh-select')?.value || '';
+      const curDrvId = document.getElementById('assign-driver-select')?.value || '';
+      listEl.innerHTML = filtered.map(p => {
+        const active = p.vehicleId === curVehId && p.driverId === curDrvId;
+        const borderCol = active ? 'var(--accent)' : 'var(--border-subtle)';
+        const bgCol = active ? 'rgba(212,255,0,0.08)' : 'var(--bg-card)';
+        const orgPart = p.organizationName ? ` · ${escHtml(p.organizationName)}` : (p.ownerName ? ` · ${escHtml(p.ownerName)}` : '');
+        const platePart = p.vehiclePlate ? ` [${escHtml(p.vehiclePlate)}]` : '';
+        const areaPart = p.area ? ` · ${escHtml(p.area)}` : '';
+        const caseLabel = p.registrationCase === 'case_3' ? 'Case 3' : (p.registrationCase === 'case_2' ? 'Case 2' : 'Case 1');
+        return `
+          <button type="button" data-profile-key="${escHtml(p.key)}" data-vehicle-id="${escHtml(p.vehicleId)}" data-driver-id="${escHtml(p.driverId)}"
+            onclick="selectAssignDriverProfile(this.dataset.vehicleId, this.dataset.driverId)"
+            style="width:100%;text-align:left;display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;border:1px solid ${borderCol};background:${bgCol};color:var(--text-primary);cursor:pointer;transition:border-color 0.15s,background 0.15s;">
+            ${_safeAvatarHtml(p.driverPhoto, p.driverName, 36)}
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                <span style="font-weight:700;font-size:0.84rem;">${escHtml(p.driverName)}</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;">
+                  <span class="status-badge st-default" style="font-size:0.62rem;padding:1px 6px;">${escHtml(caseLabel)}</span>
+                  <span class="status-badge st-approved dp-selected-pill" style="display:${active ? 'inline-flex' : 'none'};font-size:0.62rem;padding:1px 6px;">Selected</span>
+                </span>
+              </div>
+              <div style="font-size:0.73rem;color:var(--text-secondary);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                ${p.driverPhone ? escHtml(p.driverPhone) : 'No phone'}${p.driverLicense ? ' · Lic: ' + escHtml(p.driverLicense) : ''}
+              </div>
+              <div style="font-size:0.71rem;color:var(--text-tertiary);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                ${escHtml(p.vehicleName)} (${escHtml(p.vehicleCategory)})${platePart}${orgPart}${areaPart}
+              </div>
+            </div>
+          </button>`;
+      }).join('');
+    };
+
+    window.selectAssignDriverProfile = async function (vehicleId, driverId) {
+      if (!vehicleId) return;
+      const vehSearchEl = document.getElementById('assign-veh-search');
+      const vehSelect = document.getElementById('assign-veh-select');
+      if (vehSearchEl && vehSearchEl.value) {
+        vehSearchEl.value = '';
+        if (typeof window.filterAssignVehicleOptions === 'function') {
+          window.filterAssignVehicleOptions('', vehicleId);
+        }
+      } else if (vehSelect && !Array.from(vehSelect.options).some(o => o.value === vehicleId)) {
+        if (typeof window.filterAssignVehicleOptions === 'function') {
+          window.filterAssignVehicleOptions('', vehicleId);
+        }
+      }
+      if (vehSelect) vehSelect.value = vehicleId;
+      await onAssignVehicleChange(vehicleId, driverId);
+      _syncDriverProfileHighlight();
+    };
+
+    window.filterAssignVehicleOptions = function (query, preferredVehicleId = null) {
+      const sel = document.getElementById('assign-veh-select');
+      if (!sel) return;
+      const all = Array.isArray(window._assignAllApprovedCars) ? window._assignAllApprovedCars : [];
+      const q = String(query || '').trim().toLowerCase();
+      const filtered = q
+        ? all.filter(c => {
+            const hay = `${c.name || ''} ${c.category || ''} ${c.registration || ''} ${c.primaryDriverName || ''} ${c.primaryDriverPhone || ''} ${c.orgDriverNames || ''} ${c.organizationName || ''} ${c.ownerName || ''} ${c.currentZone || ''}`.toLowerCase();
+            return hay.includes(q);
+          })
+        : all;
+      const prevVal = preferredVehicleId || sel.value;
+      if (filtered.length === 0) {
+        sel.innerHTML = '<option value="">No matching vehicles/drivers/companies found</option>';
+        return;
+      }
+      sel.innerHTML = filtered.map(c => {
+        const drvPart = c.primaryDriverName ? ` · Driver: ${c.primaryDriverName}` : '';
+        const orgPart = c.organizationName ? ` · Co: ${c.organizationName}` : (c.ownerName ? ` · Owner: ${c.ownerName}` : '');
+        const platePart = c.registration ? ` [${c.registration}]` : '';
+        const selAttr = prevVal === c.id ? 'selected' : '';
+        return `<option value="${escHtml(c.id)}" ${selAttr}>${escHtml(c.name)} (${escHtml(c.category || 'Sedan')})${escHtml(platePart)}${escHtml(drvPart)}${escHtml(orgPart)} — ৳${Number(c.baseRate) || 0}</option>`;
+      }).join('');
+      if (prevVal && filtered.some(c => c.id === prevVal)) {
+        sel.value = prevVal;
+      } else if (filtered[0]) {
+        sel.value = filtered[0].id;
+        if (typeof onAssignVehicleChange === 'function') onAssignVehicleChange(filtered[0].id);
+      }
+    };
+
+    let _abSlideMap = null;
+    let _abSlideLayer = null;
+    window.renderAdminSlideRouteMap = async function (b) {
+      const container = document.getElementById('ab-route-map-canvas');
+      const capEl = document.getElementById('ab-route-map-caption');
+      if (!container || !b || !window.RownaaGeo) return;
+      const pTxt = b.pickupLocation || 'Gulshan 2, Dhaka';
+      const dTxt = b.dropoffLocation || '';
+      const isAsDir = !dTxt || dTxt.toLowerCase().includes('as directed') || dTxt.toLowerCase() === 'destination';
+      const loaded = await window.RownaaGeo.ensureLeafletLoaded().catch(() => false);
+      if (!loaded || typeof window.L === 'undefined') {
+        if (capEl) capEl.textContent = `Route: ${pTxt}${isAsDir ? ' (Flexible / As Directed)' : ' → ' + dTxt}`;
+        return;
+      }
+      if (_abSlideMap) {
+        try { _abSlideMap.remove(); } catch (_) {}
+        _abSlideMap = null;
+      }
+      container.innerHTML = '';
+      let pLat = Number(b.pickupLat) || 0;
+      let pLng = Number(b.pickupLng) || 0;
+      if ((!pLat || !pLng) && pTxt && typeof window.RownaaGeo.geocode === 'function') {
+        const gPick = await window.RownaaGeo.geocode(pTxt).catch(() => null);
+        if (gPick?.lat && gPick?.lng) {
+          pLat = Number(gPick.lat);
+          pLng = Number(gPick.lng);
+        }
+      }
+      if (!pLat || !pLng) {
+        pLat = 23.7936;
+        pLng = 90.4137;
+      }
+      _abSlideMap = L.map('ab-route-map-canvas', { center: [pLat, pLng], zoom: 12 });
+      const adminLayer = window.platformSettingsCache?.maps?.defaultLayer || 'google_streets';
+      window.RownaaGeo.createTileLayer(L, adminLayer).addTo(_abSlideMap);
+      _abSlideLayer = L.layerGroup().addTo(_abSlideMap);
+      const bounds = [];
+
+      let dLat = Number(b.dropoffLat);
+      let dLng = Number(b.dropoffLng);
+      if (!isAsDir && (!dLat || !dLng)) {
+        const res = await window.RownaaGeo.computeRoute(pLat, pLng, null, null, pTxt, dTxt).catch(() => null);
+        if (res?.dropoff?.lat) {
+          dLat = res.dropoff.lat;
+          dLng = res.dropoff.lng;
+        }
+      }
+
+      L.marker([pLat, pLng], { icon: window.RownaaGeo.buildPinIcon(L, 'A', pTxt, { roleLabel: 'A · PICKUP' }), zIndexOffset: 700 }).addTo(_abSlideLayer);
+      bounds.push([pLat, pLng]);
+
+      if (!isAsDir && dLat && dLng) {
+        L.marker([dLat, dLng], { icon: window.RownaaGeo.buildPinIcon(L, 'B', dTxt, { roleLabel: 'B · DROPOFF' }), zIndexOffset: 650 }).addTo(_abSlideLayer);
+        bounds.push([dLat, dLng]);
+        const rt = await window.RownaaGeo.computeRoute(pLat, pLng, dLat, dLng, pTxt, dTxt).catch(() => null);
+        const pts = (rt && Array.isArray(rt.polyline) && rt.polyline.length >= 2) ? rt.polyline : [[pLat, pLng], [dLat, dLng]];
+        L.polyline(pts, { color: '#09090b', weight: 6, opacity: 0.6 }).addTo(_abSlideLayer);
+        L.polyline(pts, { color: '#ccff00', weight: 4, opacity: 0.95 }).addTo(_abSlideLayer);
+        const _rKm = Number(rt?.distanceKm || b.distanceKm || 0);
+        const _rMin = Number(rt?.durationMin || rt?.estimatedMinutes || b.estimatedMinutes || 0) || (_rKm > 0 ? Math.max(10, Math.round(_rKm * 2.2)) : 15);
+        if (capEl) capEl.textContent = `Route: ${pTxt} → ${dTxt}${_rKm > 0 ? ' · ' + _rKm.toFixed(1) + ' km (~' + _rMin + ' min)' : ''}`;
+      } else {
+        if (capEl) capEl.textContent = `Pickup: ${pTxt} (Hourly / Flexible Destination)`;
+      }
+      setTimeout(() => {
+        if (_abSlideMap) {
+          _abSlideMap.invalidateSize();
+          if (bounds.length > 0) _abSlideMap.fitBounds(bounds, { padding: [44, 44], maxZoom: 14 });
+        }
+      }, 220);
+    };
+
+    window.openDriverInspectModal = function (drvId) {
+      const d = (window._registryDriversCache || []).find(x => x.id === drvId);
+      const body = document.getElementById('drv-inspect-body');
+      const title = document.getElementById('drv-inspect-title');
+      const sub = document.getElementById('drv-inspect-subtitle');
+      const foot = document.getElementById('drv-inspect-foot');
+      if (!body || !d) return;
+      const safeDid = escHtml(d.id);
+      if (title) title.textContent = `Driver Docs: ${d.name || 'Chauffeur'}`;
+      if (sub) sub.textContent = `${d.phone || ''} · ${d.registrationCase || 'case_3'} · Status: ${(d.approvalStatus || 'pending').toUpperCase()}`;
+      body.innerHTML = `
+        <div class="sec-title">Driver Identity &amp; License</div>
+        <div class="info-grid" style="margin-bottom:16px;">
+          <div class="ig-item"><span class="ig-lbl">Full Name</span><span class="ig-val">${escHtml(d.name || 'N/A')}</span></div>
+          <div class="ig-item"><span class="ig-lbl">Mobile / Emergency</span><span class="ig-val">${escHtml(d.phone || 'N/A')} ${d.emergencyPhone ? '/ ' + escHtml(d.emergencyPhone) : ''}</span></div>
+          <div class="ig-item"><span class="ig-lbl">License No &amp; Expiry</span><span class="ig-val">${escHtml(d.licenseNumber || 'N/A')} (Exp: ${escHtml(d.licenseExpiry || 'N/A')})</span></div>
+          <div class="ig-item"><span class="ig-lbl">NID / TIN</span><span class="ig-val">${escHtml(d.nidNumber || 'N/A')} ${d.tinNumber ? '· TIN: ' + escHtml(d.tinNumber) : ''}</span></div>
+          <div class="ig-item"><span class="ig-lbl">Present Address</span><span class="ig-val">${escHtml(d.presentAddress || 'N/A')}</span></div>
+          <div class="ig-item"><span class="ig-lbl">Permanent Address</span><span class="ig-val">${escHtml(d.permanentAddress || 'N/A')}</span></div>
+          <div class="ig-item"><span class="ig-lbl">Organization / Owner</span><span class="ig-val">${escHtml(d.organizationName || (d.isOwnerDriver ? 'Owner-Driver' : 'Individual Owner'))}</span></div>
+          <div class="ig-item"><span class="ig-lbl">Assigned Vehicle</span><span class="ig-val">${escHtml(d.vehicleName || d.vehicleAssigned || 'Pool / Unassigned')}</span></div>
+        </div>
+        <div class="sec-title">Uploaded Driver Documents (Direct Preview)</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap:12px;">
+          ${renderInspectMediaTile('Driver Photo', d.photo || '')}
+          ${renderInspectMediaTile('Driving License Photo', d.licensePhoto || '')}
+          ${renderInspectMediaTile('NID Front', d.nidFront || '')}
+          ${renderInspectMediaTile('NID Back', d.nidBack || '')}
+        </div>
+      `;
+      if (foot) {
+        foot.innerHTML = `
+          <button type="button" class="btn btn-outline" onclick="closeSlide()">Close</button>
+          <button type="button" class="btn btn-outline" style="color:var(--danger); border-color:var(--danger);" data-drv-id="${safeDid}" onclick="approveRegistryDriver(this.dataset.drvId, 'rejected').then(()=>closeSlide())">Reject Driver</button>
+          <button type="button" class="btn btn-accent" data-drv-id="${safeDid}" onclick="approveRegistryDriver(this.dataset.drvId, 'approved').then(()=>closeSlide())">Approve Driver</button>
+        `;
+      }
+      openSlide('slide-driver-inspect');
+    };
+
+    window.saveAdminRegistryVehicleEdit = async function (vehId) {
+      const payload = {
+        name: document.getElementById('edit-veh-name')?.value.trim() || undefined,
+        registration: document.getElementById('edit-veh-reg')?.value.trim() || undefined,
+        currentZone: document.getElementById('edit-veh-area')?.value.trim() ?? undefined,
+        category: document.getElementById('edit-veh-cat')?.value || undefined,
+        model: document.getElementById('edit-veh-model')?.value.trim() ?? undefined,
+        year: document.getElementById('edit-veh-year')?.value.trim() ?? undefined,
+        color: document.getElementById('edit-veh-color')?.value.trim() ?? undefined,
+        baseRate: Number(document.getElementById('edit-veh-rate')?.value || 0)
+      };
+      try {
+        const res = await fetch(`/api/fleet-registry/vehicles/${encodeURIComponent(vehId)}`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: getAdminAuthHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          alert('Vehicle details updated!');
+          await openVehicleInspectModal(vehId);
+          if (typeof loadFleetVehicles === 'function') loadFleetVehicles();
+        } else {
+          alert(data.error || 'Failed to update vehicle details.');
+        }
+      } catch (e) {
+        alert('Network error updating vehicle details.');
+      }
+    };
+
+    window.saveAdminOrgEdit = async function (orgId) {
+      const payload = {
+        name: document.getElementById('edit-org-name')?.value.trim() || undefined,
+        area: document.getElementById('edit-org-area')?.value.trim() ?? undefined,
+        ownerName: document.getElementById('edit-org-owner')?.value.trim() || undefined,
+        phone: document.getElementById('edit-org-phone')?.value.trim() || undefined,
+        tradeLicenseNumber: document.getElementById('edit-org-trade')?.value.trim() ?? undefined,
+        address: document.getElementById('edit-org-addr')?.value.trim() ?? undefined
+      };
+      try {
+        const res = await fetch(`/api/fleet-registry/organizations/${encodeURIComponent(orgId)}`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: getAdminAuthHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          alert('Organization details updated!');
+          await openOrgDetail(orgId);
+          if (typeof loadFleetOrganizations === 'function') loadFleetOrganizations();
+        } else {
+          alert(data.error || 'Failed to update organization details.');
+        }
+      } catch (e) {
+        alert('Network error updating organization details.');
+      }
+    };
+
     document.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => {
         if (typeof window.refreshAdminLiveFleetMap === 'function') window.refreshAdminLiveFleetMap();
+        if (typeof window.applyAdminStaffSidebarRBAC === 'function') window.applyAdminStaffSidebarRBAC();
       }, 900);
     });
 

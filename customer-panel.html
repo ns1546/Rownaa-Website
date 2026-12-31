@@ -1922,6 +1922,93 @@
       display: none !important;
     }
 
+    /* Stage 1 (plan): Details Form First on Both PC & Mobile */
+    #pnl-book[data-uber-stage="plan"] .booking-container {
+      grid-template-columns: minmax(0, 720px);
+    }
+    #pnl-book[data-uber-stage="plan"] .summary-panel,
+    #pnl-book[data-uber-stage="plan"] #book-preferences-section,
+    #pnl-book[data-uber-stage="plan"] .uber-top-toggles-row,
+    #pnl-book[data-uber-stage="plan"] .uber-suggested-sheet,
+    #pnl-book[data-uber-stage="plan"] .uber-sheet-route-bar,
+    #pnl-book[data-uber-stage="plan"] .cust-mobile-book-bar {
+      display: none !important;
+    }
+    #pnl-book[data-uber-stage="plan"] #uber-schedule-popover {
+      display: block !important;
+    }
+    #pnl-book[data-uber-stage="plan"] .uber-plan-continue-bar {
+      display: flex !important;
+      position: relative !important;
+      width: 100%;
+      background: var(--accent, #ccff00);
+      color: #09090b;
+      margin-top: 12px;
+      margin-bottom: 18px;
+    }
+    #pnl-book[data-uber-stage="rides"] .uber-plan-continue-bar,
+    #pnl-book[data-uber-stage="rides"] .uber-top-toggles-row,
+    #pnl-book[data-uber-stage="rides"] .uber-suggested-sheet,
+    #pnl-book[data-uber-stage="rides"] .uber-sheet-route-bar {
+      display: none !important;
+    }
+    #pnl-book[data-uber-stage="rides"] #uber-schedule-popover {
+      display: block !important;
+    }
+    #pnl-book.is-hourly-mode #uber-row-dropoff {
+      display: none !important;
+    }
+    #pnl-book.is-hourly-mode .uber-timeline-rail {
+      height: 36px;
+      justify-content: center;
+    }
+    #pnl-book.is-hourly-mode .uber-line-connector,
+    #pnl-book.is-hourly-mode .uber-dot-b {
+      display: none !important;
+    }
+    #pnl-book .booking-container > div:first-child {
+      display: flex;
+      flex-direction: column;
+    }
+    #pnl-book #uber-hourly-dur-bar { order: 1; }
+    #pnl-book #uber-route-card { order: 2; }
+    #pnl-book #uber-schedule-popover { order: 3; }
+    #pnl-book .svc-form.active { order: 4; }
+    #pnl-book[data-active-svc="corporate"] #frm-corporate.active { order: 3; }
+    #pnl-book[data-active-svc="corporate"] #uber-schedule-popover { order: 4; }
+    #pnl-book #uber-rider-section { order: 5; }
+    #pnl-book .uber-plan-continue-bar { order: 6; }
+    #pnl-book #book-preferences-section { order: 7; }
+
+    .ct-pay-box {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+    }
+    .ct-pay-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+    .ct-pay-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 0;
+      color: #d4d4d8;
+    }
+
     /* Form Sections */
     .form-section {
       background: var(--bg-panel);
@@ -2824,8 +2911,10 @@
         padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px)) !important;
       }
 
-      #pnl-book.active .cust-mobile-book-bar {
-        display: flex;
+      @media (max-width: 768px) {
+        #pnl-book.active .cust-mobile-book-bar {
+          display: flex;
+        }
       }
 
       .cust-mobile-account-card {
@@ -3670,7 +3759,7 @@
       </div>
 
       <!-- ===================== PANEL: BOOKING ===================== -->
-      <div class="panel" id="pnl-book" data-mobile-step="1" data-uber-stage="rides">
+      <div class="panel" id="pnl-book" data-mobile-step="1" data-uber-stage="plan">
         <div class="page-heading animate-slide" style="margin-bottom:10px;">
           <h1 class="ph-title">Get a Ride.</h1>
           <p class="ph-subtitle">Google Night live route, instant vehicle fares &amp; Uber-familiar service booking.</p>
@@ -3754,29 +3843,34 @@
               <span id="uber-active-svc-pill" style="display:none;">Airport Transfer</span>
             </div>
 
-            <!-- Collapsible Date & Time Picker Strip -->
+            <!-- Hourly Rental Duration Package Top Selector (Shown in Hourly order #18) -->
+            <div id="uber-hourly-dur-bar" style="display:none;background:#14161f;border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px;margin-bottom:10px;">
+              <label class="f-label" for="hourly-dur" style="font-size:0.72rem;margin-bottom:6px;display:block;">Rental Duration Package <span class="req">*</span></label>
+              <select class="f-input" id="hourly-dur" style="width:100%;padding:10px 12px;" onchange="onHourlyDurationChanged()">
+                <option value="4h">4 Hours</option>
+                <option value="10h">10 Hours</option>
+              </select>
+            </div>
+
+            <!-- Open Pick Up Date & Time Strip (Always Open, Empty Defaults #1 #2) -->
             <div id="uber-schedule-popover"
-              style="display:none;background:#14161f;border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:10px 12px;margin-bottom:10px;">
-              <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;">
+              style="display:block;background:#14161f;border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px;margin-bottom:10px;">
+              <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-secondary);margin-bottom:8px;">Pick Up Date &amp; Time <span class="req">*</span></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;">
                 <div>
-                  <label class="f-label" for="uber-date" style="font-size:0.66rem;">Pickup Date</label>
-                  <input type="date" id="uber-date" class="f-input"
-                    style="padding:8px 10px;font-size:0.84rem;width:100%;" onchange="onUberScheduleChanged()" />
+                  <label class="f-label" for="uber-date" style="font-size:0.66rem;">Select Date</label>
+                  <input type="date" id="uber-date" class="f-input" value=""
+                    style="padding:9px 10px;font-size:0.86rem;width:100%;" onchange="onUberScheduleChanged()" />
                 </div>
                 <div>
-                  <label class="f-label" for="uber-time" style="font-size:0.66rem;">Pickup Time</label>
-                  <input type="time" id="uber-time" class="f-input" value="09:00"
-                    style="padding:8px 10px;font-size:0.84rem;width:100%;" onchange="onUberScheduleChanged()" />
+                  <label class="f-label" for="uber-time" style="font-size:0.66rem;">Select Time</label>
+                  <input type="time" id="uber-time" class="f-input" value=""
+                    style="padding:9px 10px;font-size:0.86rem;width:100%;" onchange="onUberScheduleChanged()" />
                 </div>
-                <button type="button" class="btn btn-outline btn-sm"
-                  style="min-height:38px;font-size:0.74rem;font-weight:700;border-color:rgba(212,255,0,0.4);color:var(--accent);"
-                  onclick="setUberScheduleNow()">
-                  <i class="ph-fill ph-lightning"></i> Now
-                </button>
               </div>
             </div>
 
-            <!-- UBER A-TO-B CONNECTED PICKUP & DESTINATION CARD (Clean Focused Inputs) -->
+            <!-- UBER A-TO-B CONNECTED PICKUP & DESTINATION CARD (Empty Defaults #2, Opens Full-Screen Suggestions Picker #4) -->
             <div class="uber-route-card" id="uber-route-card">
               <div class="uber-route-grid">
                 <div class="uber-timeline-rail" aria-hidden="true">
@@ -3787,10 +3881,14 @@
                 <div class="uber-loc-inputs">
                   <div class="uber-loc-row" id="uber-row-pickup">
                     <input type="text" id="uber-pickup-input" class="uber-loc-input"
-                      aria-label="Pickup location address" placeholder="Enter pickup location"
-                      value="Gulshan 2 Circle, Dhaka" onfocus="setCustomerHeroPinMode('pickup')"
+                      aria-label="Pickup location address" placeholder="Pickup — Tap to search or use GPS"
+                      value="" onclick="openCustLocationPicker('pickup')" onfocus="setCustomerHeroPinMode('pickup')"
                       oninput="onUberLocationTyped('pickup', this.value)"
                       onchange="onUberLocationTyped('pickup', this.value)" />
+                    <button type="button" class="uber-pin-chip" onclick="openCustLocationPicker('pickup')"
+                      aria-label="Search pickup suggestions" title="Browse Pickup Suggestions">
+                      <i class="ph-bold ph-magnifying-glass"></i>
+                    </button>
                     <button type="button" class="uber-pin-chip" onclick="clearUberLocationInput('pickup')"
                       aria-label="Clear pickup" title="Clear pickup"
                       style="background:transparent;color:#94a3b8;padding:4px 6px;">
@@ -3803,10 +3901,14 @@
                   </div>
                   <div class="uber-loc-row" id="uber-row-dropoff">
                     <input type="text" id="uber-dropoff-input" class="uber-loc-input"
-                      aria-label="Dropoff destination address" placeholder="Where to?"
-                      value="Hazrat Shahjalal (DAC) Terminal 1" onfocus="setCustomerHeroPinMode('dropoff')"
+                      aria-label="Dropoff destination address" placeholder="Drop Off — Tap to search destination"
+                      value="" onclick="openCustLocationPicker('dropoff')" onfocus="setCustomerHeroPinMode('dropoff')"
                       oninput="onUberLocationTyped('dropoff', this.value)"
                       onchange="onUberLocationTyped('dropoff', this.value)" />
+                    <button type="button" class="uber-pin-chip" onclick="openCustLocationPicker('dropoff')"
+                      aria-label="Search dropoff suggestions" title="Browse Dropoff Suggestions">
+                      <i class="ph-bold ph-magnifying-glass"></i>
+                    </button>
                     <button type="button" class="uber-pin-chip" onclick="clearUberLocationInput('dropoff')"
                       aria-label="Clear destination" title="Clear destination"
                       style="background:transparent;color:#94a3b8;padding:4px 6px;">
@@ -3863,7 +3965,7 @@
               </button>
               <div id="uber-suggested-list"></div>
             </div>
-            <button type="button" class="uber-plan-continue-bar" onclick="setUberBookStage('rides')">
+            <button type="button" id="btn-see-prices-map" class="uber-plan-continue-bar" onclick="proceedToUberRidesStage()">
               <span>See Prices &amp; Map</span> <i class="ph-bold ph-arrow-right"></i>
             </button>
 
@@ -3876,11 +3978,26 @@
                   <div class="seg-control" id="air-dir-control">
                     <div class="seg-btn active" onclick="setAirportDirection('to_airport', this)">To Airport</div>
                     <div class="seg-btn" onclick="setAirportDirection('from_airport', this)">From Airport</div>
-                    <div class="seg-btn" onclick="setAirportDirection('round_trip', this)">Round Trip (+৳500)</div>
+                    <div class="seg-btn" id="air-btn-roundtrip" onclick="setAirportDirection('round_trip', this)">Round Trip (+৳500)</div>
                   </div>
                 </div>
               </div>
               <div class="grid-2">
+                <div class="f-group col-span-2" id="grp-air-zone">
+                  <label class="f-label" for="air-zone-select">Dhaka Zone (Auto-detected from Location, or select zone directly)</label>
+                  <select class="f-input" id="air-zone-select" onchange="onAirportZoneSelectChange(this.value)">
+                    <option value="">Auto-detect from Pickup / Drop-off Area</option>
+                    <option value="zone1">Zone 1: Airport Core (Uttara, Ashkona, Diabari, Nikunja)</option>
+                    <option value="zone2">Zone 2: Near North (Khilkhet, Dakshinkhan, Uttarkhan, Turag, Tongi)</option>
+                    <option value="zone3">Zone 3: Gulshan–Banani–Bashundhara Corridor</option>
+                    <option value="zone4">Zone 4: Mid Dhaka East (Badda, Rampura, Banasree, Aftabnagar, Tejgaon, Hatirjheel)</option>
+                    <option value="zone5">Zone 5: Mid Dhaka West (Mirpur, Pallabi, Kafrul, Kazipara)</option>
+                    <option value="zone6">Zone 6: Central Core (Motijheel, Dhanmondi, Shahbagh, Mohammadpur)</option>
+                    <option value="zone7">Zone 7: Old Dhaka Core (Lalbagh, Sutrapur, Wari, Jatrabari, Sadarghat)</option>
+                    <option value="zone8">Zone 8: Extended Outskirts (Savar, Ashulia, Narayanganj, Keraniganj, Gazipur border)</option>
+                  </select>
+                  <div id="air-zone-detected-badge" style="display:none;margin-top:6px;font-size:0.74rem;color:#34d399;font-weight:600;"></div>
+                </div>
                 <div class="f-group uber-dup-hidden" id="grp-air-pickup">
                   <div class="field-header-actions"
                     style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
@@ -3898,7 +4015,7 @@
                       </button>
                     </div>
                   </div>
-                  <input type="text" class="f-input" id="air-pickup-select" value="Gulshan 2 Circle, Dhaka"
+                  <input type="text" class="f-input" id="air-pickup-select" value=""
                     placeholder="Type any street, area, or landmark..." oninput="onAirportPickupChange(this.value)"
                     onchange="onAirportPickupChange(this.value)" />
                 </div>
@@ -3912,7 +4029,7 @@
                       <i class="ph-bold ph-map-pin"></i> Map
                     </button>
                   </div>
-                  <input type="text" class="f-input" id="air-airport-select" value="Hazrat Shahjalal (DAC) Terminal 1"
+                  <input type="text" class="f-input" id="air-airport-select" value=""
                     placeholder="Airport terminal or custom dropoff" oninput="onAirportTerminalChange(this.value)"
                     onchange="onAirportTerminalChange(this.value)" />
                 </div>
@@ -3921,13 +4038,24 @@
                   <input type="text" class="f-input" id="air-flight-no"
                     placeholder="e.g. BG 085 / EK 582 (Driver monitors flight ETA)" />
                 </div>
+                <div class="f-group" id="grp-air-flight-type">
+                  <label class="f-label" for="air-flight-type">Flight Type</label>
+                  <select class="f-input" id="air-flight-type" onchange="onAirportZoneSelectChange()">
+                    <option value="international">International Flight</option>
+                    <option value="domestic">Domestic Flight</option>
+                  </select>
+                </div>
+                <div class="f-group" id="grp-air-wait-hours">
+                  <label class="f-label" for="air-extra-wait-hours">Extra Waiting Hours (Optional)</label>
+                  <input type="number" class="f-input" id="air-extra-wait-hours" min="0" max="24" step="1" value="0" oninput="onAirportZoneSelectChange()" />
+                </div>
                 <div class="f-group uber-dup-hidden">
                   <label class="f-label" for="air-date">Date <span class="req">*</span></label>
                   <input type="date" class="f-input" id="air-date" onchange="updateDateTime()" />
                 </div>
                 <div class="f-group uber-dup-hidden">
                   <label class="f-label" for="air-time">Pickup Time <span class="req">*</span></label>
-                  <input type="time" class="f-input" id="air-time" value="09:00" onchange="updateDateTime()" />
+                  <input type="time" class="f-input" id="air-time" value="" onchange="updateDateTime()" />
                 </div>
               </div>
             </div>
@@ -3961,20 +4089,17 @@
                     onchange="onCustActiveRouteInputsChange()" />
                 </div>
                 <div class="f-group">
-                  <label class="f-label" for="corp-contract">Contract Duration</label>
-                  <select class="f-input" id="corp-contract" onchange="calculateCustomerBookingFare()">
-                    <option value="1">1 Day Fixed (Daily Corporate Rate)</option>
-                    <option value="7">7 Days (Weekly Fleet Contract)</option>
-                    <option value="15">15 Days (Bi-Weekly Fleet Contract)</option>
-                    <option value="30">30 Days (Monthly Dedicated Fleet)</option>
+                  <label class="f-label" for="corp-contract">Duration Plan <span class="req">*</span></label>
+                  <select class="f-input" id="corp-contract" onchange="onCorporateDurationChange()">
+                    <option value="fixed">Fixed Days (Specify Days)</option>
+                    <option value="7">Weekly (7 Days)</option>
+                    <option value="30">Monthly (30 Days)</option>
                   </select>
                 </div>
-                <div class="f-group">
-                  <label class="f-label" for="corp-duty">Daily Duty Hours</label>
-                  <select class="f-input" id="corp-duty">
-                    <option value="10">10 Hours / Day</option>
-                    <option value="12">12 Hours / Day</option>
-                  </select>
+                <div class="f-group" id="grp-corp-fixed-days">
+                  <label class="f-label" for="corp-fixed-days">Number of Days</label>
+                  <input type="number" class="f-input" id="corp-fixed-days" value="3" min="1" max="365"
+                    oninput="calculateCustomerBookingFare()" onchange="calculateCustomerBookingFare()" />
                 </div>
                 <div class="f-group uber-dup-hidden">
                   <label class="f-label" for="corp-date">Start Date <span class="req">*</span></label>
@@ -3982,7 +4107,7 @@
                 </div>
                 <div class="f-group uber-dup-hidden">
                   <label class="f-label" for="corp-time">Start Time <span class="req">*</span></label>
-                  <input type="time" class="f-input" id="corp-time" value="09:00" onchange="updateDateTime()" />
+                  <input type="time" class="f-input" id="corp-time" value="" onchange="updateDateTime()" />
                 </div>
               </div>
             </div>
@@ -3995,10 +4120,11 @@
                   <label class="f-label">Trip Type</label>
                   <div class="seg-control" id="ic-type-control">
                     <div class="seg-btn active" onclick="setIntercityTripType('one_way', this)">One-Way</div>
-                    <div class="seg-btn" onclick="setIntercityTripType('same_day', this)">Same-Day Round Trip (+50%)
+                    <div class="seg-btn" id="ic-btn-sameday" onclick="setIntercityTripType('same_day', this)">Same-Day Round Trip (+50%)
                     </div>
                     <div class="seg-btn" onclick="setIntercityTripType('multi_day', this)">Multi-Day Round Trip</div>
                   </div>
+                  <div id="ic-sameday-limit-hint" style="display:none;font-size:0.75rem;color:#fbbf24;margin-top:6px;"></div>
                 </div>
               </div>
               <div class="grid-2">
@@ -4012,7 +4138,7 @@
                       <i class="ph-bold ph-map-pin"></i> Pin on Map
                     </button>
                   </div>
-                  <input type="text" class="f-input" id="ic-origin" value="Dhaka"
+                  <input type="text" class="f-input" id="ic-origin" value=""
                     placeholder="Enter any origin city or address" oninput="onIntercityRouteChanged()"
                     onchange="onIntercityRouteChanged()" />
                 </div>
@@ -4026,14 +4152,14 @@
                       <i class="ph-bold ph-map-pin"></i> Pin on Map
                     </button>
                   </div>
-                  <input type="text" class="f-input" id="ic-dest" value="Chittagong"
+                  <input type="text" class="f-input" id="ic-dest" value=""
                     placeholder="Any city, upazila, resort, or address" oninput="onIntercityRouteChanged()"
                     onchange="onIntercityRouteChanged()" />
                 </div>
                 <div class="f-group col-span-2" id="grp-ic-nights" style="display:none;">
-                  <label class="f-label" for="ic-nights">Chauffeur Waiting Nights (৳2,000/night)</label>
+                  <label class="f-label" id="lbl-ic-nights" for="ic-nights">Chauffeur Waiting Nights (৳2,000/night)</label>
                   <input type="number" class="f-input" id="ic-nights" value="1" min="1" max="14"
-                    onchange="calculateCustomerBookingFare()" />
+                    onchange="calculateCustomerBookingFare()" oninput="calculateCustomerBookingFare()" />
                 </div>
                 <div class="f-group uber-dup-hidden">
                   <label class="f-label" for="ic-date">Departure Date <span class="req">*</span></label>
@@ -4041,7 +4167,7 @@
                 </div>
                 <div class="f-group uber-dup-hidden">
                   <label class="f-label" for="ic-time">Pickup Time <span class="req">*</span></label>
-                  <input type="time" class="f-input" id="ic-time" value="08:00" onchange="updateDateTime()" />
+                  <input type="time" class="f-input" id="ic-time" value="" onchange="updateDateTime()" />
                 </div>
               </div>
             </div>
@@ -4086,11 +4212,8 @@
                     oninput="onCustActiveRouteInputsChange()" onchange="onCustActiveRouteInputsChange()" />
                 </div>
                 <div class="f-group col-span-2">
-                  <label class="f-label" for="hourly-dur">Rental Duration Package</label>
-                  <select class="f-input" id="hourly-dur" onchange="calculateCustomerBookingFare()">
-                    <option value="4h">4 Hours</option>
-                    <option value="10h">10 Hours</option>
-                  </select>
+                  <label class="f-label" for="hourly-note">Additional Note / Booking Details <span class="req">*</span></label>
+                  <textarea class="f-input" id="hourly-note" rows="2" placeholder="Describe your hourly route or stops (Required)..." style="resize:vertical;"></textarea>
                 </div>
                 <div class="f-group uber-dup-hidden">
                   <label class="f-label" for="hourly-date">Date <span class="req">*</span></label>
@@ -4098,7 +4221,7 @@
                 </div>
                 <div class="f-group uber-dup-hidden">
                   <label class="f-label" for="hourly-time">Pickup Time <span class="req">*</span></label>
-                  <input type="time" class="f-input" id="hourly-time" value="09:00" onchange="updateDateTime()" />
+                  <input type="time" class="f-input" id="hourly-time" value="" onchange="updateDateTime()" />
                 </div>
               </div>
             </div>
@@ -4133,7 +4256,7 @@
                     </div>
                   </div>
                   <input type="text" class="f-input" id="tour-pickup" placeholder="e.g. Gulshan 2 / Dhanmondi, Dhaka"
-                    value="Gulshan 2, Dhaka" oninput="onTourRouteModeChange()" onchange="onTourRouteModeChange()" />
+                    value="" oninput="onTourRouteModeChange()" onchange="onTourRouteModeChange()" />
                 </div>
                 <div class="f-group uber-dup-hidden">
                   <div
@@ -4146,7 +4269,7 @@
                     </button>
                   </div>
                   <input type="text" class="f-input" id="tour-dest"
-                    placeholder="e.g. Sajek, Bandarban, Kuakata, Sylhet..." value="Cox's Bazar Kolatoli Beach"
+                    placeholder="e.g. Sajek, Bandarban, Kuakata, Sylhet..." value=""
                     oninput="onTourDestInput()" onchange="onTourDestInput()" />
                 </div>
                 <div class="f-group">
@@ -4201,7 +4324,7 @@
                     </button>
                   </div>
                   <input type="text" class="f-input" id="amb-pickup" placeholder="e.g. Gulshan 2, Dhaka"
-                    value="Gulshan 2, Dhaka" oninput="onCustAmbOrEwRouteChange()"
+                    value="" oninput="onCustAmbOrEwRouteChange()"
                     onchange="onCustAmbOrEwRouteChange()" />
                 </div>
                 <div class="f-group uber-dup-hidden">
@@ -4215,7 +4338,7 @@
                     </button>
                   </div>
                   <input type="text" class="f-input" id="amb-dropoff"
-                    placeholder="e.g. Evercare Hospital / Square Hospital" value="Evercare Hospital, Bashundhara"
+                    placeholder="e.g. Evercare Hospital / Square Hospital" value=""
                     oninput="onCustAmbOrEwRouteChange()" onchange="onCustAmbOrEwRouteChange()" />
                 </div>
                 <div class="f-group uber-dup-hidden">
@@ -4224,7 +4347,7 @@
                 </div>
                 <div class="f-group uber-dup-hidden">
                   <label class="f-label" for="amb-time">Pickup Time <span class="req">*</span></label>
-                  <input type="time" class="f-input" id="amb-time" value="09:00" onchange="updateDateTime()" />
+                  <input type="time" class="f-input" id="amb-time" value="" onchange="updateDateTime()" />
                 </div>
               </div>
             </div>
@@ -4279,7 +4402,7 @@
                     </button>
                   </div>
                   <input type="text" class="f-input" id="ew-pickup" placeholder="e.g. Gulshan 2, Dhaka"
-                    value="Gulshan 2, Dhaka" oninput="onCustAmbOrEwRouteChange()"
+                    value="" oninput="onCustAmbOrEwRouteChange()"
                     onchange="onCustAmbOrEwRouteChange()" />
                 </div>
                 <div class="f-group uber-dup-hidden">
@@ -4293,7 +4416,7 @@
                     </button>
                   </div>
                   <input type="text" class="f-input" id="ew-dropoff" placeholder="e.g. Banani Club / Convention Hall"
-                    value="Banani, Dhaka" oninput="onCustAmbOrEwRouteChange()" onchange="onCustAmbOrEwRouteChange()" />
+                    value="" oninput="onCustAmbOrEwRouteChange()" onchange="onCustAmbOrEwRouteChange()" />
                 </div>
 
                 <div class="f-group" id="grp-ew-trip-type">
@@ -4335,7 +4458,7 @@
                 </div>
                 <div class="f-group uber-dup-hidden">
                   <label class="f-label" for="ew-time">Pickup Time <span class="req">*</span></label>
-                  <input type="time" class="f-input" id="ew-time" value="10:00" onchange="updateDateTime()" />
+                  <input type="time" class="f-input" id="ew-time" value="" onchange="updateDateTime()" />
                 </div>
               </div>
             </div>
@@ -4507,7 +4630,7 @@
               <div class="sp-divider"></div>
 
               <!-- Promo Code / Voucher Box (100% Admin-Controlled) -->
-              <div style="margin-bottom:14px;">
+              <div id="cust-promo-section" style="margin-bottom:14px;">
                 <label class="f-label" for="cust-promo"
                   style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:6px; display:block;">Promo
                   Voucher</label>
@@ -4525,7 +4648,7 @@
               </div>
 
               <!-- Payment Method Selector (Controlled live by Admin Settings) -->
-              <div style="margin-bottom:14px;">
+              <div id="cust-payment-method-section" style="margin-bottom:14px;">
                 <label class="f-label"
                   style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:6px; display:block;">Payment
                   Method</label>
@@ -4564,6 +4687,9 @@
                     </select>
                     <input type="tel" id="cust-manual-sender" class="f-input"
                       placeholder="Your Sender Mobile / Account (e.g. 017XXXXXXXX)"
+                      style="font-size:0.78rem; padding:7px 10px;" />
+                    <input type="number" id="cust-manual-amount" class="f-input" min="1" value=""
+                      aria-label="Amount Paid in BDT" placeholder="Amount Paid (৳)"
                       style="font-size:0.78rem; padding:7px 10px;" />
                     <input type="text" id="cust-manual-trxid" class="f-input" placeholder="Transaction ID / TrxID"
                       style="font-size:0.78rem; padding:7px 10px; text-transform:uppercase; font-family:monospace;" />
@@ -4919,6 +5045,48 @@
           <button type="button" class="btn-primary" id="btnUpdateCustPassword" style="width:100%;"
             onclick="updateCustomerPassword()">Update Password</button>
         </div>
+
+        <!-- Privacy & Personal Data Controls -->
+        <div class="card" style="padding:22px;margin-top:16px;border:1px solid rgba(255,255,255,0.1);border-radius:14px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+            <span style="width:34px;height:34px;border-radius:9px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);display:inline-flex;align-items:center;justify-content:center;color:var(--accent,#d4ff00);flex-shrink:0;">
+              <i class="ph-bold ph-shield-check" style="font-size:1.05rem;"></i>
+            </span>
+            <h3 style="font-family:var(--font-display);font-size:1.08rem;margin:0;color:#fff;">Privacy &amp; My Data</h3>
+          </div>
+          <p style="font-size:0.82rem;color:var(--text-secondary);margin:0 0 16px;line-height:1.45;">
+            Download a copy of your personal Rownaa records, review our Privacy Policy, or permanently deactivate your account.
+          </p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;">
+            <button type="button" id="btnDownloadMyData" onclick="downloadMyPersonalData()"
+              style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:12px 16px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);color:#f4f4f5;font-size:0.86rem;font-weight:600;cursor:pointer;white-space:nowrap;transition:background 0.18s,border-color 0.18s;"
+              onmouseover="this.style.background='rgba(255,255,255,0.09)';this.style.borderColor='rgba(255,255,255,0.22)';"
+              onmouseout="this.style.background='rgba(255,255,255,0.04)';this.style.borderColor='rgba(255,255,255,0.12)';">
+              <i class="ph-bold ph-download-simple" style="font-size:1rem;flex-shrink:0;"></i>
+              <span>Download My Data</span>
+            </button>
+            <a href="privacy.html"
+              style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:12px 16px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);color:#f4f4f5;font-size:0.86rem;font-weight:600;text-decoration:none;white-space:nowrap;transition:background 0.18s,border-color 0.18s;"
+              onmouseover="this.style.background='rgba(255,255,255,0.09)';this.style.borderColor='rgba(255,255,255,0.22)';"
+              onmouseout="this.style.background='rgba(255,255,255,0.04)';this.style.borderColor='rgba(255,255,255,0.12)';">
+              <i class="ph-bold ph-shield-check" style="font-size:1rem;flex-shrink:0;"></i>
+              <span>Privacy Policy</span>
+            </a>
+          </div>
+          <div style="border-top:1px solid rgba(255,255,255,0.08);margin-top:16px;padding-top:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+            <div style="min-width:180px;flex:1;">
+              <div style="font-size:0.82rem;font-weight:700;color:#fca5a5;margin-bottom:2px;">Danger Zone</div>
+              <div style="font-size:0.78rem;color:var(--text-secondary);">Permanently deactivate your account and revoke access.</div>
+            </div>
+            <button type="button" id="btnDeleteMyAccount" onclick="requestMyAccountDeletion()"
+              style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 16px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.38);color:#fca5a5;font-size:0.84rem;font-weight:600;cursor:pointer;white-space:nowrap;transition:background 0.18s,border-color 0.18s;"
+              onmouseover="this.style.background='rgba(239,68,68,0.18)';this.style.borderColor='rgba(239,68,68,0.6)';"
+              onmouseout="this.style.background='rgba(239,68,68,0.1)';this.style.borderColor='rgba(239,68,68,0.38)';">
+              <i class="ph-bold ph-trash" style="font-size:1rem;flex-shrink:0;"></i>
+              <span>Delete My Account</span>
+            </button>
+          </div>
+        </div>
       </div>
 
     </main>
@@ -4956,6 +5124,8 @@
         </select>
         <input type="tel" id="cust-pay-modal-sender" class="f-input" aria-label="Sender phone or bank account"
           placeholder="Your Sender Phone / Bank Account" />
+        <input type="number" id="cust-pay-modal-amount" class="f-input" min="1" value="" aria-label="Amount Paid in BDT"
+          placeholder="Amount Paid (৳) — enter amount you sent" />
         <input type="text" id="cust-pay-modal-trxid" class="f-input" aria-label="Transaction ID or TrxID"
           placeholder="Transaction ID / TrxID (e.g. BHG7X92KLP)"
           style="text-transform:uppercase; font-family:monospace;" />
@@ -5074,6 +5244,25 @@
       { id: 'luxury_prado', name: 'Luxury Prado / Camry (6 Seats)' }
     ];
 
+    function getCustEwActiveCategories() {
+      const ew = window.PricingEngine?.config?.eventWedding;
+      const subType = document.getElementById('ew-subtype')?.value || 'wedding_groom';
+      const pick = document.getElementById('ew-pickup')?.value?.trim() || '';
+      const drop = document.getElementById('ew-dropoff')?.value?.trim() || '';
+      const inside = window.PricingEngine ? window.PricingEngine.isInsideDhaka(pick, drop) : true;
+      let list = null;
+      if (!inside) list = window.PricingEngine?.config?.intercity?.tiers;
+      else if (subType === 'event') list = ew?.eventInsideDhakaHourly?.categories;
+      else list = subType === 'wedding_groom' ? ew?.groomInsideDhaka?.tiers : ew?.guestInsideDhaka?.tiers;
+      if (Array.isArray(list) && list.length > 0) {
+        const active = list.filter(c => c.active !== false);
+        if (active.length > 0) {
+          return active.map(c => ({ id: c.id, name: `${c.name}${c.seats ? ' (' + c.seats + ' Seats)' : ''}` }));
+        }
+      }
+      return CUST_EW_CATEGORIES;
+    }
+
     let custEwRows = [{ category: 'sedan_economy', quantity: 1 }];
     let custEstimatedKm = 15;
     let custLinkedBookingId = null;
@@ -5126,8 +5315,12 @@
     function renderCustEwRows() {
       const container = document.getElementById('ew-rows-container');
       if (!container) return;
+      const activeEwCats = getCustEwActiveCategories();
       container.innerHTML = custEwRows.map((row, idx) => {
-        const opts = CUST_EW_CATEGORIES.map(c =>
+        if (!activeEwCats.some(c => c.id === row.category) && activeEwCats[0]) {
+          row.category = activeEwCats[0].id;
+        }
+        const opts = activeEwCats.map(c =>
           `<option value="${escHtml(c.id)}" ${row.category === c.id ? 'selected' : ''}>${escHtml(c.name)}</option>`
         ).join('');
         const removeBtn = custEwRows.length > 1
@@ -5284,6 +5477,19 @@
       document.querySelectorAll('.s-tab').forEach(t => t.classList.remove('active'));
       if (el) el.classList.add('active');
 
+      const pnlBookEl = document.getElementById('pnl-book');
+      if (pnlBookEl) pnlBookEl.setAttribute('data-active-svc', id);
+      const sumDirEl = document.getElementById('sum-dir');
+      if (sumDirEl && id !== 'airport') {
+        const dirMap = { hourly: 'Hourly Package', intercity: 'Intercity Travel', corporate: 'Corporate Quote', tour: 'Travel & Tour', ambulance: 'Emergency Transfer', event_wedding: 'Event & Wedding' };
+        sumDirEl.textContent = dirMap[id] || 'Standard Ride';
+      }
+      const seeBtn = document.getElementById('btn-see-prices-map');
+      if (seeBtn) {
+        seeBtn.innerHTML = id === 'corporate'
+          ? 'Submit Corporate Request <i class="ph-bold ph-arrow-right"></i>'
+          : 'See Prices &amp; Map <i class="ph-bold ph-arrow-right"></i>';
+      }
       document.querySelectorAll('.svc-form').forEach(f => f.classList.remove('active'));
       const targetFrm = document.getElementById('frm-' + id);
       if (targetFrm) targetFrm.classList.add('active');
@@ -5299,14 +5505,30 @@
       }
       const pillEl = document.getElementById('uber-active-svc-pill');
       if (pillEl && svcs[id]) pillEl.textContent = svcs[id].name;
+      const pnlBook = document.getElementById('pnl-book');
+      if (pnlBook) {
+        pnlBook.classList.toggle('is-hourly-mode', id === 'hourly');
+        pnlBook.classList.toggle('is-corporate-mode', id === 'corporate');
+      }
+      const hrDurBar = document.getElementById('uber-hourly-dur-bar');
+      if (hrDurBar) hrDurBar.style.display = id === 'hourly' ? 'block' : 'none';
 
-      if (id === 'ambulance') {
+      if (id === 'airport') {
+        const airDestEl = document.getElementById('air-airport-select');
+        if (airDestEl) {
+          airDestEl.placeholder = 'Dhaka Airport (Hazrat Shahjalal International Airport)';
+        }
+      } else if (id === 'ambulance') {
         populateCustAmbulanceCategories();
         onCustAmbOrEwRouteChange();
       } else if (id === 'event_wedding') {
         renderCustEwRows();
         onCustAmbOrEwRouteChange();
+      } else if (id === 'tour') {
+        if (typeof syncCustTourRoutes === 'function') syncCustTourRoutes();
       }
+      if (typeof syncCustDynamicPricingLabels === 'function') syncCustDynamicPricingLabels();
+      if (typeof syncCustServiceCategories === 'function') syncCustServiceCategories(id);
       if (typeof syncServiceFieldsToUber === 'function') syncServiceFieldsToUber();
       if (typeof onCustActiveRouteInputsChange === 'function') onCustActiveRouteInputsChange();
 
@@ -5319,7 +5541,7 @@
       setTimeout(() => {
         const tab = document.querySelector(`.s-tab[onclick*="'${id}'"]`);
         if (tab) setService(id, tab);
-        if (typeof setUberBookStage === 'function') setUberBookStage('rides');
+        if (typeof setUberBookStage === 'function') setUberBookStage('plan');
       }, 90);
     }
 
@@ -5361,6 +5583,7 @@
 
       const selectVal = document.getElementById('air-pickup-select')?.value;
       onAirportPickupChange(selectVal);
+      if (typeof syncServiceFieldsToUber === 'function') syncServiceFieldsToUber();
       if (typeof calculateCustomerBookingFare === 'function') calculateCustomerBookingFare();
     }
 
@@ -5386,6 +5609,126 @@
     function onAirportTerminalChange(val) {
       onAirportPickupChange(document.getElementById('air-pickup-select')?.value);
     }
+
+    function onAirportZoneSelectChange(zoneId) {
+      if (typeof calculateCustomerBookingFare === 'function') calculateCustomerBookingFare();
+      if (typeof refreshUberRideTierPrices === 'function') refreshUberRideTierPrices('airport');
+    }
+    window.onAirportZoneSelectChange = onAirportZoneSelectChange;
+
+    function onCorporateDurationChange() {
+      const mode = document.getElementById('corp-contract')?.value || 'fixed';
+      const fixedGrp = document.getElementById('grp-corp-fixed-days');
+      if (fixedGrp) fixedGrp.style.display = mode === 'fixed' ? 'flex' : 'none';
+      if (typeof calculateCustomerBookingFare === 'function') calculateCustomerBookingFare();
+    }
+    window.onCorporateDurationChange = onCorporateDurationChange;
+
+    function getCorporateRequestedDays() {
+      const mode = document.getElementById('corp-contract')?.value || 'fixed';
+      if (mode === 'fixed') {
+        return Math.max(1, parseInt(document.getElementById('corp-fixed-days')?.value, 10) || 1);
+      }
+      return Math.max(1, parseInt(mode, 10) || 7);
+    }
+
+    function isCustomerLateNightPickup() {
+      const tVal = (document.getElementById('uber-time')?.value || document.getElementById('air-time')?.value || '').trim();
+      if (!tVal) return false;
+      const parts = tVal.split(':');
+      const hh = parseInt(parts[0], 10);
+      if (!Number.isFinite(hh)) return false;
+      return hh >= 1 && hh < 5;
+    }
+
+    function syncCustDynamicPricingLabels() {
+      if (!window.PricingEngine || !window.PricingEngine.config) return;
+      const cfg = window.PricingEngine.config;
+      const waitAmt = Number(cfg.intercity?.dailyWaitingCharge ?? 2000);
+      const samePct = Number(cfg.intercity?.sameDayReturnChargePercent ?? 50);
+      const roundSur = Number(cfg.airport?.roundTripSurcharge ?? 500);
+      const hr4Km = Number(cfg.hourly?.includedDistance4h ?? cfg.hourly?.includedDistance ?? 40);
+      const hr10Km = Number(cfg.hourly?.includedDistance10h ?? cfg.hourly?.includedDistance ?? 80);
+
+      const icNightsLbl = document.getElementById('lbl-ic-nights');
+      if (icNightsLbl) icNightsLbl.textContent = `Chauffeur Waiting Nights (৳${waitAmt.toLocaleString()}/night)`;
+      const icSameBtn = document.getElementById('ic-btn-sameday');
+      if (icSameBtn) icSameBtn.textContent = `Same-Day Round Trip (+${samePct}%)`;
+      const airRoundBtn = document.getElementById('air-btn-roundtrip');
+      if (airRoundBtn) airRoundBtn.textContent = `Round Trip (+৳${roundSur.toLocaleString()})`;
+
+      const hrSel = document.getElementById('hourly-dur');
+      if (hrSel && hrSel.options.length >= 2) {
+        hrSel.options[0].textContent = `4 Hours (${hr4Km} km)`;
+        hrSel.options[1].textContent = `10 Hours (${hr10Km} km)`;
+      }
+      if (typeof syncCustAirportZones === 'function') syncCustAirportZones();
+    }
+    window.syncCustDynamicPricingLabels = syncCustDynamicPricingLabels;
+
+    function syncCustAirportZones() {
+      const sel = document.getElementById('air-zone-select');
+      const cfgZones = window.PricingEngine?.config?.airport?.zones;
+      if (!sel || !Array.isArray(cfgZones)) return;
+      const prev = sel.value || '';
+      const activeZones = cfgZones.filter(z => z.active !== false);
+      sel.innerHTML = '<option value="">Auto-detect from Pickup / Drop-off Area</option>'
+        + activeZones.map(z => `<option value="${escHtml(z.id)}">${escHtml(z.name)}</option>`).join('');
+      if (prev === '' || activeZones.some(z => z.id === prev)) sel.value = prev;
+    }
+    window.syncCustAirportZones = syncCustAirportZones;
+
+    function syncCustTourRoutes() {
+      const sel = document.getElementById('tour-route');
+      const cfgRoutes = window.PricingEngine?.config?.tour?.routes;
+      if (!sel || !Array.isArray(cfgRoutes)) return;
+      const prev = sel.value || 'custom';
+      const activeRoutes = cfgRoutes.filter(r => r.active !== false);
+      sel.innerHTML = '<option value="custom">Custom Destination (Freehand Location &amp; Map)</option>'
+        + activeRoutes.map(r => `<option value="${escHtml(r.id)}">${escHtml(r.name)}</option>`).join('');
+      if (prev === 'custom' || activeRoutes.some(r => r.id === prev)) {
+        sel.value = prev;
+      }
+    }
+    window.syncCustTourRoutes = syncCustTourRoutes;
+
+    function syncCustServiceCategories(svcOverride) {
+      const svcId = svcOverride || (typeof getActiveBookSvcId === 'function' ? getActiveBookSvcId() : 'airport');
+      const cfg = window.PricingEngine?.config;
+      const sel = document.getElementById('book-car-select');
+      if (!cfg) return;
+
+      const allBaseCats = Array.isArray(cfg.hourly?.categories) ? cfg.hourly.categories : [];
+      let activeCats = allBaseCats.filter(c => c.active !== false);
+      if (svcId === 'intercity' && Array.isArray(cfg.intercity?.tiers)) {
+        activeCats = cfg.intercity.tiers.filter(t => t.active !== false);
+      } else if (svcId === 'airport' && cfg.airport?.categoryActive) {
+        activeCats = allBaseCats.filter(c => cfg.airport.categoryActive[c.id] !== false);
+      } else if (svcId === 'tour' && cfg.tour?.categoryActive) {
+        activeCats = allBaseCats.filter(c => cfg.tour.categoryActive[c.id] !== false);
+      } else if (svcId === 'corporate' && cfg.corporate?.categoryActive) {
+        activeCats = allBaseCats.filter(c => cfg.corporate.categoryActive[c.id] !== false);
+      }
+
+      const activeIds = new Set(activeCats.map(c => c.id));
+      if (sel) {
+        if (activeCats.length > 0) {
+          const prev = sel.value;
+          sel.innerHTML = activeCats.map(c => `<option value="${escHtml(c.id)}">${escHtml(c.name)}${c.seats ? ' (' + c.seats + ' Seats)' : ''}</option>`).join('');
+          sel.value = activeIds.has(prev) ? prev : activeCats[0].id;
+        } else {
+          sel.innerHTML = '<option value="">No vehicle categories active</option>';
+        }
+      }
+
+      document.querySelectorAll('#book-vehicle-photo-grid .book-veh-card').forEach(card => {
+        const cardCat = card.dataset.tierCat;
+        const show = activeIds.has(cardCat);
+        card.style.display = show ? 'flex' : 'none';
+      });
+      if (typeof syncUberVehicleSelectHighlight === 'function') syncUberVehicleSelectHighlight();
+    }
+    window.syncCustServiceCategories = syncCustServiceCategories;
 
     function setIntercityTripType(type, el) {
       activeIntercityTripType = type;
@@ -5466,11 +5809,13 @@
       const routeId = sel?.value || 'custom';
       if (destInp && routeId !== 'custom') {
         const txt = sel.options[sel.selectedIndex]?.text || '';
-        if (!destInp.value.trim() || routeId === 'rt_cox') destInp.value = "Cox's Bazar Kolatoli Beach";
+        if (routeId === 'rt_cox') destInp.value = "Cox's Bazar Kolatoli Beach";
         else if (routeId === 'rt_sreemangal') destInp.value = 'Sreemangal Tea Gardens, Moulvibazar';
         else if (routeId === 'rt_sylhet') destInp.value = 'Sylhet & Sreemangal';
+        else if (txt) destInp.value = txt.split('—')[0].split('(')[0].trim();
         if (txt) delete destInp.dataset.customEdited;
       }
+      if (typeof syncServiceFieldsToUber === 'function') syncServiceFieldsToUber();
       const orig = document.getElementById('tour-pickup')?.value?.trim() || 'Dhaka';
       const dest = destInp?.value?.trim() || 'Destination';
       updateHourlyLocation(`${orig} ↔ ${dest}`);
@@ -5944,7 +6289,7 @@
           }
         }
         onUberLocationTyped('dropoff', name, hasCoords ? { lat: la, lng: lo, zone } : null);
-        if (typeof setUberBookStage === 'function') setUberBookStage('rides');
+        if (typeof setUberBookStage === 'function') setUberBookStage('plan');
       }, 80);
     };
 
@@ -6172,6 +6517,9 @@
       const totalRow = document.getElementById('cust-total-row');
       const totalEl = document.getElementById('cust-booking-total');
       const noteEl = document.getElementById('cust-booking-note');
+      const payMethodBox = document.getElementById('cust-payment-method-section');
+      const promoBox = document.getElementById('cust-promo-section');
+      const submitBtnEl = document.getElementById('btn-submit');
       if (!totalEl) return;
 
       if (baseRow) baseRow.style.display = 'flex';
@@ -6179,6 +6527,9 @@
       if (ewRowsBox) ewRowsBox.style.display = 'none';
       if (ewQuoteBanner) ewQuoteBanner.style.display = 'none';
       if (totalRow) totalRow.style.display = 'flex';
+      if (payMethodBox) payMethodBox.style.display = '';
+      if (promoBox) promoBox.style.display = '';
+      if (submitBtnEl) submitBtnEl.innerHTML = '<i class="ph-bold ph-check-circle"></i> Confirm &amp; Submit Booking';
 
       if (activeSvcId === 'ambulance') {
         // CRITICAL: Hide Base Tariff, Discount, and VAT for Ambulance; show ONLY Total Payable
@@ -6239,9 +6590,12 @@
         if (totalCars >= 2) {
           if (ewQuoteBanner) ewQuoteBanner.style.display = 'block';
           if (totalRow) totalRow.style.display = 'none';
+          if (payMethodBox) payMethodBox.style.display = 'none';
+          if (promoBox) promoBox.style.display = 'none';
           totalEl.textContent = 'Awaiting Quote';
           syncCustMobileStickyTotal('Quote on Request');
-          if (noteEl) noteEl.textContent = 'Our representative will contact you very soon.';
+          if (submitBtnEl) submitBtnEl.innerHTML = '<span>Request Custom Quote</span> <i class="ph-bold ph-arrow-right"></i>';
+          if (noteEl) noteEl.textContent = 'For 2 or more cars, price is customized directly by our team after you submit.';
           return;
         }
 
@@ -6272,12 +6626,12 @@
         }
 
         if (ewRowsBox) ewRowsBox.style.display = 'block';
-        const baseRow = document.getElementById('cust-ew-base-row');
+        const ewBaseRow = document.getElementById('cust-ew-base-row');
         const extraHrRow = document.getElementById('cust-ew-extra-hr-row');
         const extraKmRow = document.getElementById('cust-ew-extra-km-row');
         const showEventHourly = (subType === 'event' && isInsideDhaka && calc.pricingSource === 'event_inside_dhaka_hourly');
-        if (baseRow) {
-          baseRow.style.display = showEventHourly ? 'flex' : 'none';
+        if (ewBaseRow) {
+          ewBaseRow.style.display = showEventHourly ? 'flex' : 'none';
           if (showEventHourly) {
             document.getElementById('cust-ew-base-val').textContent = `৳ ${Number(calc.baseFare ?? 0).toLocaleString()}`;
           }
@@ -6323,24 +6677,45 @@
       let noteText = '';
 
       if (activeSvcId === 'airport') {
-        const pickupVal = document.getElementById('air-pickup-select')?.value || 'Gulshan';
+        const manualZone = document.getElementById('air-zone-select')?.value || '';
+        const pickupVal = (activeAirportDirection === 'from_airport'
+          ? (document.getElementById('uber-dropoff-input')?.value || document.getElementById('air-pickup-select')?.value)
+          : (document.getElementById('uber-pickup-input')?.value || document.getElementById('air-pickup-select')?.value)) || 'Gulshan';
         const isRound = activeAirportDirection === 'round_trip';
-        const direction = isRound ? 'Round Trip' : 'Airport Drop-off';
-
-        const normZone = window.PricingEngine._normalizeZone(pickupVal);
-        const p = window.PricingEngine.calculateAirport(normZone, cat, direction, false);
+        const direction = isRound ? 'Round Trip' : (activeAirportDirection === 'from_airport' ? 'Airport Pickup' : 'Airport Drop-off');
+        const isLateNight = isCustomerLateNightPickup();
+        const flightType = document.getElementById('air-flight-type')?.value || 'international';
+        const extraWaitHours = Math.max(0, Math.min(24, parseInt(document.getElementById('air-extra-wait-hours')?.value, 10) || 0));
+        const zoneKey = manualZone || window.PricingEngine._normalizeZone(pickupVal);
+        const zoneSel = document.getElementById('air-zone-select');
+        const zoneBadge = document.getElementById('air-zone-detected-badge');
+        if (zoneSel && !manualZone && /^zone[1-8]$/.test(zoneKey)) {
+          zoneSel.dataset.autoDetected = zoneKey;
+        }
+        const p = window.PricingEngine.calculateAirport(zoneKey, cat, direction, isLateNight, { flightType, extraWaitHours });
+        if (zoneBadge) {
+          if (!manualZone && p && p.zone) {
+            zoneBadge.style.display = 'block';
+            zoneBadge.textContent = `Auto-detected: ${p.zone}`;
+          } else {
+            zoneBadge.style.display = 'none';
+          }
+        }
         if (p) {
           baseAmount = p.total;
-          noteText = `Zone flat fare: ৳${p.baseFare}${p.roundTripSurcharge ? ' + Round Trip Surcharge: ৳' + p.roundTripSurcharge : ''} (${p.freeWaitMinutes}m free wait).`;
+          noteText = `${p.zone}: ৳${p.baseFare}${p.roundTripSurcharge ? ' + Round Trip: ৳' + p.roundTripSurcharge : ''}${p.lateNightCharge ? ' + Late Night (1-5AM): ৳' + p.lateNightCharge : ''}${p.waitHourCharge ? ' + Extra Wait (' + p.extraWaitHours + 'h): ৳' + p.waitHourCharge : ''} (${p.freeWaitMinutes}m free wait [${flightType}], extra wait ৳${p.hourlyWaitRate}/hr).`;
         }
       } else if (activeSvcId === 'hourly') {
         const durVal = document.getElementById('hourly-dur')?.value || '4h';
         const is10h = durVal === '10h';
 
-        const p = window.PricingEngine.calculateHourly(cat, is10h, 0, 0);
+        const hourlyDropVal = document.getElementById('hourly-dropoff')?.value?.trim() || '';
+        const hourlyDistKm = (hourlyDropVal && Number(custDynamicRouteKm.hourly) > 0) ? Number(custDynamicRouteKm.hourly) : 0;
+        const p = window.PricingEngine.calculateHourly(cat, is10h, hourlyDistKm, 0);
         if (p) {
           baseAmount = p.total;
-          noteText = `${p.package} includes ${p.includedDistance}km inside Dhaka Metro. Extra hr: ৳${p.extraHourCharge || 0}, Extra km: ৳${p.extraKmCharge || 0}.`;
+          const matchedHrCat = (window.PricingEngine.config?.hourly?.categories || []).find(c => c.id === p.categoryId) || {};
+          noteText = `${p.package} includes ${p.includedDistance}km inside Dhaka Metro. Extra: ৳${matchedHrCat.extraHour ?? 250}/hr · ৳${matchedHrCat.extraKm ?? 12}/km.`;
         }
       } else if (activeSvcId === 'intercity') {
         const orig = document.getElementById('ic-origin')?.value || 'Dhaka';
@@ -6358,36 +6733,62 @@
 
         const isSameDay = activeIntercityTripType === 'same_day';
         const isMultiDay = activeIntercityTripType === 'multi_day';
+        const isRoundTrip = isSameDay || isMultiDay;
         const nights = isMultiDay ? (parseInt(document.getElementById('ic-nights')?.value, 10) || 1) : 0;
+        const maxSameDist = Number(window.PricingEngine.config?.intercity?.maxSameDayDistance ?? 250);
+        const waitPerNight = Number(window.PricingEngine.config?.intercity?.dailyWaitingCharge ?? 2000);
+        const sameDayHint = document.getElementById('ic-sameday-limit-hint');
+        if (sameDayHint) {
+          if (isSameDay && dist > maxSameDist) {
+            sameDayHint.style.display = 'block';
+            sameDayHint.textContent = `Route distance (~${dist} km) exceeds Max Same-Day limit (${maxSameDist} km) — ৳${waitPerNight.toLocaleString()}/night waiting fee applies.`;
+          } else {
+            sameDayHint.style.display = 'none';
+          }
+        }
 
-        const p = window.PricingEngine.calculateIntercity(cat, dist, isSameDay, nights);
+        const p = window.PricingEngine.calculateIntercity(cat, dist, isRoundTrip, nights);
         if (p) {
           baseAmount = p.total;
-          noteText = `Base Fare: ৳${p.baseFare} + Road Distance (${dist}km × ৳${p.perKm}/km)${p.sameDayReturnSurcharge ? ' + Same-Day 50% Surcharge' : ''}${p.waitingNightsCharge ? ' + Waiting (' + nights + 'n × ৳2000)' : ''}.`;
+          const basePart = p.baseFare !== undefined ? `Base Fare: ৳${p.baseFare} + ${dist}km × ৳${p.perKm}/km` : `One-Way Est: ৳${p.oneWayPrice}`;
+          noteText = `${basePart}${p.returnSurcharge ? ' + Same-Day Surcharge: ৳' + p.returnSurcharge : ''}${p.waitCharge ? ' + Waiting (' + p.nights + 'n × ৳' + waitPerNight + ' = ৳' + p.waitCharge + ')' : ''}.`;
         }
       } else if (activeSvcId === 'corporate') {
-        const days = parseInt(document.getElementById('corp-contract')?.value, 10) || 1;
-        const p = window.PricingEngine.calculateCorporate(cat, days);
-        if (p) {
-          baseAmount = p.total;
-          noteText = `Fixed Daily Rate: ৳${p.dailyRate}/day for ${days} day(s) contract. Fuel, maintenance & driver included.`;
+        const days = getCorporateRequestedDays();
+        const company = document.getElementById('corp-company')?.value?.trim() || 'your organization';
+        if (baseRow) baseRow.style.display = 'none';
+        if (discRow) discRow.style.display = 'none';
+        if (vatRow) vatRow.style.display = 'none';
+        if (totalRow) totalRow.style.display = 'none';
+        if (payMethodBox) payMethodBox.style.display = 'none';
+        if (promoBox) promoBox.style.display = 'none';
+        const sumCarEl = document.getElementById('sum-car');
+        if (sumCarEl && /^\d+x\s/i.test(sumCarEl.textContent || '')) {
+          sumCarEl.textContent = carSelect?.selectedOptions?.[0]?.textContent?.trim() || 'Corporate Fleet';
         }
+        totalEl.textContent = 'Quote on Request';
+        syncCustMobileStickyTotal('Quote on Request');
+        if (submitBtnEl) submitBtnEl.innerHTML = '<span>Submit Corporate Request</span> <i class="ph-bold ph-arrow-right"></i>';
+        if (noteEl) noteEl.textContent = `Corporate Request (${company}, ${days} day(s)) — No upfront price; our team will contact you to finalize the quotation.`;
+        if (typeof refreshUberRideTierPrices === 'function') refreshUberRideTierPrices('corporate');
+        return;
       } else if (activeSvcId === 'tour') {
         const routeId = document.getElementById('tour-route')?.value || 'custom';
         const extraDays = parseInt(document.getElementById('tour-extra-days')?.value, 10) || 0;
         const destTxt = document.getElementById('tour-dest')?.value?.trim() || 'Custom Destination';
+        const extraDayRate = Number(window.PricingEngine.config?.tour?.extraDayRate ?? 2800);
         if (routeId === 'custom') {
-          const tourDist = Math.max(20, Number(custDynamicRouteKm.tour) || 200);
-          const p = window.PricingEngine.calculateIntercity(cat, tourDist, false, extraDays);
-          const roundBase = p ? Math.round(p.total * 1.65) : 14500;
-          const waitExtra = extraDays * 2800;
-          baseAmount = roundBase + waitExtra;
-          noteText = `Custom Tour (${destTxt} · ~${tourDist}km road distance) + ${1 + extraDays} Day(s). Includes fuel, tolls & chauffeur.`;
+          const tourDist = Math.max(20, Number(custDynamicRouteKm.tour) || 180);
+          const p = window.PricingEngine.calculateIntercity(cat, tourDist, true, 0);
+          const waitExtra = extraDays * extraDayRate;
+          baseAmount = (p ? p.total : 14500) + waitExtra;
+          noteText = `Custom Tour (${destTxt} · ~${tourDist}km)${extraDays > 0 ? ' + ' + extraDays + ' Extra Day(s) @ ৳' + extraDayRate + '/day' : ''}.`;
         } else {
           const p = window.PricingEngine.calculateTour(routeId, cat, extraDays);
           if (p) {
             baseAmount = p.total;
-            noteText = `${p.route} (${p.days} Days All-Inclusive)${extraDays > 0 ? ' + ' + extraDays + ' Extra Day(s)' : ''}. Includes fuel, tolls & chauffeur allowance.`;
+            const daysSuffix = new RegExp(`\\(${p.days}\\s*Days?\\)`, 'i').test(p.route || '') ? '' : ` (${p.days} Days)`;
+            noteText = `${p.route}${daysSuffix}${extraDays > 0 ? ' + ' + extraDays + ' Extra Day(s) (+৳' + p.extraCharge + ')' : ''}.`;
           }
         }
       }
@@ -6435,7 +6836,8 @@
     }
 
     function submitForm(btn) {
-      if (btn.disabled) return;
+      btn = btn || document.getElementById('btn-submit') || document.getElementById('btn-see-prices-map');
+      if (!btn || btn.disabled) return;
       const orig = btn.innerHTML;
 
       // Figure out active service
@@ -6497,7 +6899,7 @@
       } else if (activeSvcId === 'corporate') {
         const comp = document.getElementById('corp-company')?.value?.trim() || 'Corporate Client';
         const corpPick = document.getElementById('corp-pickup')?.value?.trim() || '';
-        const days = document.getElementById('corp-contract')?.value || '1';
+        const days = typeof getCorporateRequestedDays === 'function' ? getCorporateRequestedDays() : (parseInt(document.getElementById('corp-contract')?.value, 10) || 1);
         pickup = corpPick ? `${corpPick} (${comp})` : `Corporate HQ: ${comp}`;
         dropoff = `Dedicated Fleet (${days} Days Contract)`;
       } else if (activeSvcId === 'intercity') {
@@ -6506,9 +6908,23 @@
         pickup = orig;
         dropoff = `${dest} (${activeIntercityTripType})`;
       } else if (activeSvcId === 'hourly') {
-        const addr = document.getElementById('hourly-pickup')?.value?.trim() || 'Dhaka Metro';
+        const addr = document.getElementById('hourly-pickup')?.value?.trim() || '';
         const dropOpt = document.getElementById('hourly-dropoff')?.value?.trim() || '';
         const dur = document.getElementById('hourly-dur')?.value || '4h';
+        const hrNote = document.getElementById('hourly-note')?.value?.trim() || '';
+        if (!addr) {
+          if (typeof setUberBookStage === 'function') setUberBookStage('plan');
+          alert('Please enter your Pickup Address for Hourly Rental.');
+          document.getElementById('hourly-pickup')?.focus();
+          return;
+        }
+        if (!hrNote) {
+          if (typeof setUberBookStage === 'function') setUberBookStage('plan');
+          alert('Please enter your booking details in the Additional Note field (mandatory for Hourly Rental).');
+          const hn = document.getElementById('hourly-note');
+          if (hn) { hn.scrollIntoView({ behavior: 'smooth', block: 'center' }); hn.focus(); }
+          return;
+        }
         pickup = addr;
         dropoff = dropOpt ? `${dropOpt} (${dur === '10h' ? '10h Full Day' : '4h Hourly'})` : `Hourly Rental (${dur === '10h' ? '10h Full Day' : '4h Standard'})`;
       } else if (activeSvcId === 'tour') {
@@ -6547,7 +6963,7 @@
       // Validate Bangladesh Phone Number Regex
       const bdPhoneRegex = /^(?:\+?880|0)?1[3-9]\d{8}$/;
       if (!customerPhone || !bdPhoneRegex.test(customerPhone.replace(/[\s-]/g, ''))) {
-        if (window.innerWidth <= 768 && typeof setCustBookWizardStep === 'function') setCustBookWizardStep(1);
+        if (typeof setUberBookStage === 'function') setUberBookStage('plan');
         alert("Please enter a valid Bangladesh contact phone number (e.g. +8801711000000 or 01711000000).");
         const phoneInput = document.getElementById('book-rider-phone');
         if (phoneInput) {
@@ -6568,10 +6984,19 @@
       const manTrxId = document.getElementById('cust-manual-trxid')?.value?.trim().toUpperCase() || '';
       const gwProvider = document.getElementById('cust-gateway-provider')?.value || 'sslcommerz';
 
-      if (activePaymentMethod === 'mfs' && window.location.protocol !== 'file:') {
+      const ewTotalCars = activeSvcId === 'event_wedding' ? (typeof getCustEwTotalCars === 'function' ? getCustEwTotalCars() : 1) : 1;
+      const isNoPriceQuoteFlow = (activeSvcId === 'corporate') || (activeSvcId === 'event_wedding' && ewTotalCars >= 2);
+      const manAmountRaw = document.getElementById('cust-manual-amount')?.value?.trim() || '';
+      const manAmount = Number(manAmountRaw);
+      if (!isNoPriceQuoteFlow && activePaymentMethod === 'mfs' && window.location.protocol !== 'file:') {
         if (!manSender || manSender.length < 6) {
           alert('Please enter your Sender Phone / Bank Account for manual payment verification.');
           document.getElementById('cust-manual-sender')?.focus();
+          return;
+        }
+        if (!manAmountRaw || !Number.isFinite(manAmount) || manAmount <= 0) {
+          alert('Please enter the Amount Paid (৳) you transferred.');
+          document.getElementById('cust-manual-amount')?.focus();
           return;
         }
         if (!manTrxId || manTrxId.length < 4) {
@@ -6614,14 +7039,21 @@
         paymentMode: activePaymentMethod === 'mfs' ? 'manual' : activePaymentMethod,
         transactionRef: activePaymentMethod === 'mfs' ? manTrxId : undefined,
         voucherCode: activeAppliedVoucher ? activeAppliedVoucher.code : null,
-        promoCode: activeAppliedVoucher ? activeAppliedVoucher.code : undefined
+        promoCode: activeAppliedVoucher ? activeAppliedVoucher.code : undefined,
+        notes: activeSvcId === 'hourly' ? (document.getElementById('hourly-note')?.value?.trim() || undefined) : undefined
       };
 
       if (activeSvcId === 'airport') {
-        const pickupArea = document.getElementById('air-pickup-select')?.value || 'Gulshan';
-        payload.zone = pCoords?.zone || (window.PricingEngine ? window.PricingEngine._normalizeZone(pickupArea) : 'zone3');
+        const explicitZone = document.getElementById('air-zone-select')?.value || '';
+        const pickupArea = (activeAirportDirection === 'from_airport'
+          ? (document.getElementById('uber-dropoff-input')?.value || document.getElementById('air-pickup-select')?.value)
+          : (document.getElementById('uber-pickup-input')?.value || document.getElementById('air-pickup-select')?.value)) || 'Gulshan';
+        payload.zone = explicitZone || pCoords?.zone || (window.PricingEngine ? window.PricingEngine._normalizeZone(pickupArea) : 'zone3');
         payload.isRoundTrip = activeAirportDirection === 'round_trip';
-        payload.direction = payload.isRoundTrip ? 'Round Trip' : (activeAirportDirection === 'from_airport' ? 'From Airport' : 'Airport Drop-off');
+        payload.direction = payload.isRoundTrip ? 'Round Trip' : (activeAirportDirection === 'from_airport' ? 'Airport Pickup' : 'Airport Drop-off');
+        payload.isLateNight = isCustomerLateNightPickup();
+        payload.flightType = document.getElementById('air-flight-type')?.value || 'international';
+        payload.extraWaitHours = Math.max(0, Math.min(24, parseInt(document.getElementById('air-extra-wait-hours')?.value, 10) || 0));
       } else if (activeSvcId === 'hourly') {
         payload.zone = pCoords?.zone || (window.PricingEngine ? window.PricingEngine._normalizeZone(pickup) : 'zone3');
         payload.is10Hour = (document.getElementById('hourly-dur')?.value || '4h') === '10h';
@@ -6639,10 +7071,16 @@
         }
         payload.distance = dist;
         payload.distanceKm = dist;
-        payload.isRoundTrip = activeIntercityTripType === 'same_day';
+        payload.isRoundTrip = (activeIntercityTripType === 'same_day' || activeIntercityTripType === 'multi_day');
         payload.nights = activeIntercityTripType === 'multi_day' ? (parseInt(document.getElementById('ic-nights')?.value, 10) || 1) : 0;
       } else if (activeSvcId === 'corporate') {
-        payload.days = parseInt(document.getElementById('corp-contract')?.value, 10) || 1;
+        const corpMode = document.getElementById('corp-contract')?.value || 'fixed';
+        payload.days = getCorporateRequestedDays();
+        payload.durationType = corpMode === '7' ? 'weekly' : (corpMode === '30' ? 'monthly' : 'fixed_days');
+        payload.companyName = document.getElementById('corp-company')?.value?.trim() || '';
+        payload.quoteRequired = true;
+        payload.price = 'Awaiting Quote';
+        payload.notes = [payload.companyName ? `Company: ${payload.companyName}` : '', `Duration: ${payload.durationType} (${payload.days} day(s))`].filter(Boolean).join(' · ');
       } else if (activeSvcId === 'tour') {
         payload.routeId = document.getElementById('tour-route')?.value || 'custom';
         payload.extraDays = parseInt(document.getElementById('tour-extra-days')?.value, 10) || 0;
@@ -6742,8 +7180,8 @@
               label: 'Portal booking confirmed #' + String(createdId).slice(0, 8)
             });
           }
-          const isMultiQuote = activeSvcId === 'event_wedding' && getCustEwTotalCars() >= 2;
-          if (window.location.protocol !== 'file:' && !isMultiQuote) {
+          const isNoPriceQuoteFlow = (activeSvcId === 'event_wedding' && getCustEwTotalCars() >= 2) || activeSvcId === 'corporate';
+          if (window.location.protocol !== 'file:' && !isNoPriceQuoteFlow) {
             const custPayHdrs = { 'Content-Type': 'application/json' };
             try {
               const tok = localStorage.getItem('rownaa_token') || localStorage.getItem('rownaa_session_token');
@@ -6766,6 +7204,7 @@
                   body: JSON.stringify({
                     bookingId: createdId,
                     provider: document.getElementById('cust-manual-provider')?.value || 'bkash_manual',
+                    amount: Number.isFinite(manAmount) && manAmount > 0 ? manAmount : undefined,
                     senderPhone: document.getElementById('cust-manual-sender')?.value?.trim() || '',
                     transactionId: document.getElementById('cust-manual-trxid')?.value?.trim().toUpperCase() || ''
                   })
@@ -6841,7 +7280,7 @@
             mobileBtn.innerHTML = `<i class="ph ph-check-circle"></i> Confirmed!`;
           }
 
-          if (isMultiQuote) {
+          if (isNoPriceQuoteFlow) {
             alert('Our representative will contact you very soon.');
           }
 
@@ -6862,6 +7301,11 @@
             return;
           }
 
+          if (activeSvcId === 'hourly' && typeof openCustHourlyNoticeModal === 'function') {
+            resetConfirmButtons();
+            openCustHourlyNoticeModal();
+            return;
+          }
           setTimeout(() => {
             if (typeof renderTrips === 'function') renderTrips();
             switchTab('trips');
@@ -6940,19 +7384,35 @@
     window.submitForm = submitForm;
     window.calculateCustomerBookingFare = calculateCustomerBookingFare;
 
-    // Real-time Pricing Sync Listeners
-    window.addEventListener('pricingUpdated', () => {
+    // Real-time Pricing & Category Profile Sync Listeners
+    function handleLivePricingOrInventorySync() {
       populateCustAmbulanceCategories();
       syncCustDecorationOptions();
+      if (typeof syncCustDynamicPricingLabels === 'function') syncCustDynamicPricingLabels();
+      if (typeof syncCustTourRoutes === 'function') syncCustTourRoutes();
+      if (typeof renderCustEwRows === 'function') renderCustEwRows();
+      if (typeof syncCustServiceCategories === 'function') syncCustServiceCategories();
+      if (typeof loadCustomerBookingVehicles === 'function') loadCustomerBookingVehicles();
       if (typeof calculateCustomerBookingFare === 'function') calculateCustomerBookingFare();
       if (typeof renderCustomerFleet === 'function') renderCustomerFleet();
-    });
+    }
+    window.addEventListener('pricingUpdated', handleLivePricingOrInventorySync);
+    window.addEventListener('inventoryUpdated', handleLivePricingOrInventorySync);
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        const bc = new BroadcastChannel('rownaa_pricing_channel');
+        bc.onmessage = async (ev) => {
+          if (ev?.data?.type === 'PRICING_UPDATED') {
+            if (ev.data.config && window.PricingEngine) window.PricingEngine.config = ev.data.config;
+            else if (typeof window.getPricingConfig === 'function') await window.getPricingConfig().catch(() => {});
+            handleLivePricingOrInventorySync();
+          }
+        };
+      } catch (_) {}
+    }
     window.addEventListener('storage', (e) => {
-      if (e.key === 'rownaa_master_pricing') {
-        populateCustAmbulanceCategories();
-        syncCustDecorationOptions();
-        if (typeof calculateCustomerBookingFare === 'function') calculateCustomerBookingFare();
-        if (typeof renderCustomerFleet === 'function') renderCustomerFleet();
+      if (e.key === 'rownaa_master_pricing' || e.key === 'rownaa_pricing_updated_timestamp') {
+        handleLivePricingOrInventorySync();
       }
     });
     document.addEventListener('DOMContentLoaded', async () => {
@@ -6961,8 +7421,25 @@
         if (!ok && !window._IS_TEST_ENV) return;
       }
       populateCustAmbulanceCategories();
+      if (typeof syncCustDynamicPricingLabels === 'function') syncCustDynamicPricingLabels();
+      if (typeof syncCustTourRoutes === 'function') syncCustTourRoutes();
       renderCustEwRows();
+      try {
+        const qp = new URLSearchParams(window.location.search);
+        const qSvc = qp.get('service');
+        const qCat = qp.get('category');
+        if (qSvc && typeof window.openBook === 'function') {
+          setTimeout(() => window.openBook(qSvc), 120);
+        } else if (qCat && typeof window.switchTab === 'function') {
+          setTimeout(() => {
+            window.switchTab('book');
+            const selCat = document.getElementById('book-car-select');
+            if (selCat) { selCat.value = qCat; selCat.dispatchEvent(new Event('change')); }
+          }, 150);
+        }
+      } catch (_) {}
       syncCustDecorationOptions();
+      if (typeof syncCustServiceCategories === 'function') syncCustServiceCategories();
       loadCustomerPaymentMethods();
       loadCustomerVouchersAndSettings().then(() => {
         if (typeof calculateCustomerBookingFare === 'function') calculateCustomerBookingFare();
@@ -6975,7 +7452,11 @@
         else if (payOut === 'cancelled') alert('Online payment was cancelled. You can retry payment or submit manual TrxID from My Trips.');
         else alert('Online payment failed. Please retry or use Manual MFS transfer.');
       }
-      onAirportPickupChange(document.getElementById('air-pickup-select')?.value || 'Gulshan 2 Circle, Dhaka');
+      const airAptInit = document.getElementById('air-airport-select');
+      if (airAptInit) {
+        airAptInit.placeholder = 'Hazrat Shahjalal International Airport (DAC), Dhaka';
+      }
+      onAirportPickupChange(document.getElementById('air-pickup-select')?.value || '');
       if (typeof syncUberVehicleSelectHighlight === 'function') syncUberVehicleSelectHighlight();
       if (typeof calculateCustomerBookingFare === 'function') calculateCustomerBookingFare();
     });
@@ -7381,6 +7862,8 @@
       if (!modal) return;
       document.getElementById('cust-pay-modal-bookingId').value = bookingId || '';
       document.getElementById('cust-pay-modal-isquote').value = isQuote ? '1' : '0';
+      const amtModalEl = document.getElementById('cust-pay-modal-amount');
+      if (amtModalEl) amtModalEl.value = '';
       const summaryEl = document.getElementById('cust-pay-modal-summary');
       const allTrips = window._cachedCustomerTrips || [];
       const b = allTrips.find(x => x.id === bookingId);
@@ -7417,11 +7900,26 @@
         if (mode === 'manual') {
           const provider = document.getElementById('cust-pay-modal-provider')?.value || 'bkash_manual';
           const senderPhone = document.getElementById('cust-pay-modal-sender')?.value?.trim() || '';
+          const modalAmtRaw = document.getElementById('cust-pay-modal-amount')?.value?.trim() || '';
+          const modalAmtNum = Number(modalAmtRaw);
           const transactionId = document.getElementById('cust-pay-modal-trxid')?.value?.trim().toUpperCase() || '';
           const proofNote = document.getElementById('cust-pay-modal-note')?.value?.trim() || '';
-          if (!senderPhone || senderPhone.length < 6 || !transactionId || transactionId.length < 4) {
-            alert('Please enter valid Sender Number and Transaction ID (TrxID).');
+          if (!senderPhone || senderPhone.length < 6) {
+            alert('Please enter your Sender Phone / Bank Account.');
             if (btn) { btn.disabled = false; btn.textContent = 'Submit Payment'; }
+            document.getElementById('cust-pay-modal-sender')?.focus();
+            return;
+          }
+          if (!modalAmtRaw || !Number.isFinite(modalAmtNum) || modalAmtNum <= 0) {
+            alert('Please enter the Amount Paid (৳) you transferred.');
+            if (btn) { btn.disabled = false; btn.textContent = 'Submit Payment'; }
+            document.getElementById('cust-pay-modal-amount')?.focus();
+            return;
+          }
+          if (!transactionId || transactionId.length < 4) {
+            alert('Please enter valid Transaction ID (TrxID).');
+            if (btn) { btn.disabled = false; btn.textContent = 'Submit Payment'; }
+            document.getElementById('cust-pay-modal-trxid')?.focus();
             return;
           }
           const modalPayHdrs = { 'Content-Type': 'application/json' };
@@ -7441,7 +7939,7 @@
             method: 'POST',
             headers: modalPayHdrs,
             credentials: 'include',
-            body: JSON.stringify({ bookingId, provider, senderPhone, transactionId, proofNote })
+            body: JSON.stringify({ bookingId, provider, amount: modalAmtNum, senderPhone, transactionId, proofNote })
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.success) {
@@ -7586,25 +8084,37 @@
         } else if (b.paymentStatus !== 'paid' && b.paymentStatus !== 'pending_verification' && b.status !== 'Cancelled' && b.quoteStatus !== 'awaiting_quote' && !isCompletedSettled) {
           actionBtnHtml += `<button type="button" class="btn btn-accent btn-sm" data-trip-action="pay" data-booking-id="${escHtml(b.id)}" onclick="openCustomerPayModal(this.dataset.bookingId, false)"><i class="ph ph-credit-card"></i> Pay Now</button>`;
         }
+        const totalTripAmt = b.quoteStatus === 'awaiting_quote' ? 0 : (Number(b.customerTotalPrice ?? b.carFare ?? 0) || (parseInt(String(b.price || '0').replace(/[^0-9]/g, ''), 10) || 0));
+        const fallbackAdvPct = Number(window._custFinancials?.advanceBookingPercent ?? 20);
+        const advTripPct = Number(b.advancePercent) > 0 ? Number(b.advancePercent) : fallbackAdvPct;
+        const explicitPaidAmt = Number(b.paidAmount || 0);
+        const paidTripAmt = (b.paymentStatus === 'paid')
+          ? (explicitPaidAmt > 0 ? explicitPaidAmt : (Number(b.advanceAmount) > 0 && Number(b.driverBalance) > 0 ? Number(b.advanceAmount) : totalTripAmt))
+          : 0;
+        const advDisplayTrip = Number(b.advanceAmount) > 0
+          ? Number(b.advanceAmount)
+          : (advTripPct > 0 ? Math.round(totalTripAmt * (advTripPct / 100)) : 0);
+        const afterTripAmt = Math.max(0, totalTripAmt - (b.paymentStatus === 'paid' ? paidTripAmt : advDisplayTrip));
+
         const payStatusColors = {
-          paid: 'background:rgba(16,185,129,0.16);color:#10b981;',
-          settled: 'background:rgba(16,185,129,0.16);color:#10b981;',
-          pending_verification: 'background:rgba(245,158,11,0.18);color:#f59e0b;',
+          paid: 'background:rgba(16,185,129,0.18);color:#10b981;',
+          settled: 'background:rgba(16,185,129,0.18);color:#10b981;',
+          pending_verification: 'background:rgba(245,158,11,0.2);color:#fbbf24;',
           unpaid: 'background:rgba(148,163,184,0.14);color:#cbd5e1;',
           rejected: 'background:rgba(239,68,68,0.18);color:#f87171;',
           failed: 'background:rgba(239,68,68,0.18);color:#f87171;'
         };
         const payStatusLabels = {
-          paid: 'Payment Verified',
-          settled: 'Settled (Cash)',
-          pending_verification: 'TrxID Pending Review',
-          unpaid: isCashMode ? 'Cash on Completion' : 'Payment Due',
+          paid: (b.status === 'Completed' && afterTripAmt <= 0) ? '✔ Paid' : '✔ Advance Paid',
+          settled: 'Settled',
+          pending_verification: 'Verification Pending',
+          unpaid: 'Payment Details',
           rejected: 'Payment Rejected',
           failed: 'Payment Failed'
         };
         const pStatKey = isCompletedSettled ? 'settled' : (b.paymentStatus || 'unpaid');
         const payChipHtml = payStatusLabels[pStatKey]
-          ? `<span class="badge" style="${payStatusColors[pStatKey] || ''}">${escHtml(payStatusLabels[pStatKey])}${b.transactionRef ? ' (' + escHtml(b.transactionRef) + ')' : ''}</span>`
+          ? `<span class="badge" style="${payStatusColors[pStatKey] || ''}">${escHtml(payStatusLabels[pStatKey])}${b.transactionRef && b.paymentStatus !== 'paid' && b.paymentStatus !== 'pending_verification' ? ' (' + escHtml(b.transactionRef) + ')' : ''}</span>`
           : '';
         if (b.status === 'Pending' || b.status === 'Confirmed') {
           actionBtnHtml += `<button type="button" class="btn btn-sm" data-trip-action="cancel" data-booking-id="${escHtml(b.id)}" style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.65); color:#f87171; font-weight:700;" onclick="cancelCustomerBooking(this.dataset.bookingId)"><i class="ph ph-x-circle"></i> Cancel</button>`;
@@ -7626,9 +8136,9 @@
           actionBtnHtml += `<a href="invoice.html?id=${encodeURIComponent(b.id)}" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none" title="View Invoice"><i class="ph ph-receipt"></i> Invoice</a>`;
         }
 
-        // Assigned Vehicle details (name, plate/registration, category, ambulance equipment)
+        // Assigned Vehicle details (name, category, plate/photo ONLY after Admin assigns driver/vehicle #7)
         const firstAssign = Array.isArray(b.assignments) && b.assignments.length > 0 ? b.assignments[0] : null;
-        const plateStr = b.vehicleRegistration || firstAssign?.vehicleRegistration || meta.vehicleRegistration || '';
+        const plateStr = hasDriver ? (b.vehicleRegistration || firstAssign?.vehicleRegistration || meta.vehicleRegistration || '') : '';
         const catLabel = _formatCustLabel(b.ambulanceCategoryId || firstAssign?.requestedCategory || '', '');
         const cleanVehicleName = _formatCustLabel(b.vehicle || 'Pending Assignment', 'Pending Assignment');
         const equipmentList = b.vehicleEquipment || meta.equipmentNeeds || meta.equipment || [];
@@ -7739,10 +8249,11 @@
         }
 
         const invList = window._cachedCustomerInventory || [];
-        const matchedCar = invList.find(c =>
-          c.name && b.vehicle && String(b.vehicle).toLowerCase().includes(String(c.name).toLowerCase())
-        );
-        const carThumbHtml = matchedCar && matchedCar.image
+        const matchedCar = hasDriver ? invList.find(c =>
+          (b.vehicleId && c.id === b.vehicleId) ||
+          (c.name && b.vehicle && String(b.vehicle).toLowerCase().includes(String(c.name).toLowerCase()))
+        ) : null;
+        const carThumbHtml = (hasDriver && matchedCar && matchedCar.image)
           ? `<img src="${safeImgUrl(matchedCar.image, '')}" alt="${escHtml(b.vehicle || 'Vehicle')}" style="width:76px;height:56px;border-radius:8px;object-fit:cover;border:1px solid rgba(255,255,255,0.12);flex-shrink:0;" onerror="this.style.display='none'">`
           : `<div class="tr-icon" style="width:56px;height:56px;border-radius:8px;flex-shrink:0;"><i class="ph ${icon}"></i></div>`;
 
@@ -7796,6 +8307,20 @@
           <button type="button" class="ct-mobile-toggle">
             <span>Trip Details &amp; Actions</span> <i class="ph-bold ph-caret-right"></i>
           </button>
+          ${(b.status !== 'Cancelled' && b.quoteStatus !== 'awaiting_quote' && totalTripAmt > 0) ? `
+          <div class="ct-pay-box" style="width:100%;">
+            <div class="ct-pay-head">
+              <span>PAYMENT DETAILS</span>
+              ${b.paymentStatus === 'paid'
+                ? `<span class="badge" style="background:rgba(16,185,129,0.2);color:#34d399;font-size:0.7rem;">${(b.status === 'Completed' && afterTripAmt <= 0) ? '✔ Paid' : '✔ Advance Paid'}</span>`
+                : (b.paymentStatus === 'pending_verification'
+                  ? '<span class="badge" style="background:rgba(245,158,11,0.22);color:#fbbf24;font-size:0.7rem;">Verification Pending</span>'
+                  : '<span style="font-size:0.7rem;color:#94a3b8;">Advance + Balance Schedule</span>')}
+            </div>
+            <div class="ct-pay-row"><span>Total Amount</span><strong>৳${totalTripAmt.toLocaleString()}</strong></div>
+            <div class="ct-pay-row"><span>Advance${advTripPct > 0 ? ' (' + advTripPct + '%)' : ''}</span><strong style="color:var(--accent);">৳${(b.paymentStatus === 'paid' ? paidTripAmt : advDisplayTrip).toLocaleString()}</strong></div>
+            <div class="ct-pay-row"><span>After Trip Completion</span><strong>৳${afterTripAmt.toLocaleString()}</strong></div>
+          </div>` : ''}
           <div class="tr-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             ${actionBtnHtml}
           </div>
@@ -7946,6 +8471,7 @@
       if (customerState.fleet.page > totalPages) customerState.fleet.page = totalPages;
       if (customerState.fleet.page < 1) customerState.fleet.page = 1;
       const page = customerState.fleet.page;
+      window._cachedFleetGalleryCars = cars;
       const pageCars = cars.slice((page - 1) * limit, page * limit);
 
       let html = '';
@@ -7963,11 +8489,22 @@
         const zoneDisplay = escHtml(car.currentZone || car.zone || 'Dhaka');
         const addedDisplay = escHtml(_formatAddedDate(car.createdAt || car.updatedAt));
 
+        const extraPhotosList = Array.isArray(car.photos)
+          ? car.photos
+          : (car.photos && typeof car.photos === 'object' ? Object.values(car.photos) : []);
+        const carPhotos = [car.image, ...extraPhotosList]
+          .map(u => String(u || '').trim())
+          .filter((u, idx, arr) => u && arr.indexOf(u) === idx);
+        if (carPhotos.length === 0) carPhotos.push(defaultImg);
+        const photoCountBadge = carPhotos.length > 1
+          ? `<div class="cc-badge" style="left:auto;right:12px;background:rgba(12,12,16,0.88);color:#fff;"><i class="ph ph-images"></i> ${carPhotos.length} Photos</div>`
+          : '';
         html += `
         <div class="car-card">
-          <div class="cc-img">
-            <img src="${safeImgUrl(car.image, defaultImg)}" alt="${escHtml(vehicleName)}" onerror="this.src='${defaultImg}'"/>
+          <div class="cc-img" style="cursor:pointer;" data-car-id="${escHtml(car.id || '')}" data-car-name="${escHtml(vehicleName)}" onclick="openCustomerCarGallery(this.dataset.carId, this.dataset.carName)" title="View all car photos">
+            <img src="${safeImgUrl(carPhotos[0], defaultImg)}" alt="${escHtml(vehicleName)}" onerror="this.src='${defaultImg}'"/>
             <div class="cc-badge">${escHtml(category)}</div>
+            ${photoCountBadge}
           </div>
           <div class="cc-body">
             <div class="cc-title">${escHtml(vehicleName)}</div>
@@ -7983,6 +8520,7 @@
               </div>
             </div>
             <div class="inv-detail-drawer">
+              ${carPhotos.length > 1 ? `<div style="margin-bottom:10px;"><button type="button" class="btn btn-outline btn-sm" style="width:100%;" data-car-id="${escHtml(car.id || '')}" data-car-name="${escHtml(vehicleName)}" onclick="openCustomerCarGallery(this.dataset.carId, this.dataset.carName)"><i class="ph ph-images"></i> View All ${carPhotos.length} Photos</button></div>` : ''}
               <div class="inv-detail-grid">
                 <div class="inv-detail-kv">
                   <span class="inv-detail-k">Reg / Model Year</span>
@@ -8320,7 +8858,10 @@
 
       // Live real-time cross-panel event listeners via unified AppState socket
       if (window.location.protocol !== 'file:') {
-        const refreshCustomerLive = () => {
+        const refreshCustomerLive = async () => {
+          if (window.ReviewsManager && typeof window.ReviewsManager.fetchAll === 'function') {
+            await window.ReviewsManager.fetchAll().catch(() => {});
+          }
           renderTrips();
           if (window.renderNotifications) window.renderNotifications(customerState.trips.customerId || '', 'notif-list', 'notif-badge');
         };
@@ -8559,12 +9100,12 @@
         const uDate = document.getElementById('uber-date');
         const uTime = document.getElementById('uber-time');
         if (uDate && dInp) {
-          if (!dInp.value) dInp.value = uDate.value || new Date().toISOString().slice(0, 10);
-          uDate.value = dInp.value;
+          if (uDate.value) dInp.value = uDate.value;
+          else if (dInp.value) uDate.value = dInp.value;
         }
         if (uTime && tInp) {
-          if (!tInp.value) tInp.value = uTime.value || '09:00';
-          uTime.value = tInp.value;
+          if (uTime.value) tInp.value = uTime.value;
+          else if (tInp.value) uTime.value = tInp.value;
         }
       }
       if (typeof updateDateTime === 'function') updateDateTime();
@@ -9246,11 +9787,8 @@
         const ud = document.getElementById('uber-dropoff-input');
         const ovp = document.getElementById('ov-quick-pickup');
         const ovd = document.getElementById('ov-quick-dropoff');
-        if (up) window.RownaaGeo.attachAutocomplete(up, (item) => onUberLocationTyped('pickup', item.name, item), { onMapPick: () => openCustomerRouteModalForActive('pickup') });
-        if (ud) window.RownaaGeo.attachAutocomplete(ud, (item) => onUberLocationTyped('dropoff', item.name, item), { onMapPick: () => openCustomerRouteModalForActive('dropoff') });
         if (ovp) window.RownaaGeo.attachAutocomplete(ovp);
         if (ovd) window.RownaaGeo.attachAutocomplete(ovd);
-        setUberScheduleNow();
         syncServiceFieldsToUber();
         setTimeout(() => refreshCustInlineRouteMap(), 250);
       }
@@ -9321,6 +9859,60 @@
         showMsg(false, 'Network error updating password.');
       } finally {
         if (btn) btn.disabled = false;
+      }
+    };
+
+    window.downloadMyPersonalData = async function () {
+      const btn = document.getElementById('btnDownloadMyData');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/me/export-data', { credentials: 'include' });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok || !payload.success) {
+          alert(payload.error || 'Could not export your data.');
+          return;
+        }
+        const blob = new Blob([JSON.stringify(payload.data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'rownaa-my-data.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (_) {
+        alert('Network error exporting your personal data.');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    window.requestMyAccountDeletion = async function () {
+      const confirmPhrase = prompt('Type DELETE MY ACCOUNT to permanently deactivate and anonymize your account:');
+      if (confirmPhrase === null) return;
+      if (String(confirmPhrase).trim().toUpperCase() !== 'DELETE MY ACCOUNT') {
+        alert('Cancelled: Confirmation phrase did not match DELETE MY ACCOUNT.');
+        return;
+      }
+      const currentPassword = prompt('Enter your current password to confirm:');
+      if (currentPassword === null) return;
+      try {
+        const res = await fetch('/api/auth/me/delete-account', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmText: 'DELETE MY ACCOUNT', currentPassword })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          alert(data.error || 'Could not deactivate account.');
+          return;
+        }
+        alert(data.message || 'Your account has been deactivated.');
+        window.location.href = 'index.html';
+      } catch (_) {
+        alert('Network error processing account deletion.');
       }
     };
     window.cancelCustomerBooking = cancelCustomerBooking;
@@ -9509,12 +10101,19 @@
     window._cachedCustomerInventory = window._cachedCustomerInventory || [];
 
     function mapCategoryToSelectValue(cat, name) {
+      const raw = String(cat || '').trim().toLowerCase();
+      const cfgCats = window.PricingEngine?.config?.hourly?.categories || [];
+      const exact = cfgCats.find(c => String(c.id || '').toLowerCase() === raw || String(c.name || '').toLowerCase() === raw);
+      if (exact) return exact.id;
       const s = `${cat || ''} ${name || ''}`.toLowerCase();
-      if (s.includes('prado') || s.includes('luxury suv') || s.includes('harrier')) return 'luxury_prado';
+      if (s.includes('prado') || s.includes('luxury') || s.includes('harrier')) return 'luxury_prado';
+      if (s.includes('chander') || s.includes('gari')) return 'chander_gari';
       if (s.includes('hiace') || s.includes('van')) return 'hiace';
       if (s.includes('noah') || s.includes('voxy') || s.includes('microbus')) return 'noah';
       if (s.includes('premium')) return 'sedan_premium';
       if (s.includes('economy') || s.includes('axio')) return 'sedan_economy';
+      if (s.includes('standard')) return 'sedan_standard';
+      if (raw && /^[a-z0-9_-]{2,}$/.test(raw)) return raw;
       return 'sedan_standard';
     }
 
@@ -9562,38 +10161,56 @@
       const activeSvcId = svcOverride || getActiveBookSvcId();
       const custFin = window._custFinancials || {};
       const vatRate = custFin.vatEnabled === false ? 0 : (Number(custFin.vatPercent ?? 5) / 100);
+      const hrIs10h = (document.getElementById('hourly-dur')?.value || '4h') === '10h';
+      const hrCfg = window.PricingEngine?.config?.hourly || {};
+      const hrPkgKm = hrIs10h
+        ? Number(hrCfg.includedDistance10h ?? hrCfg.includedDistance ?? 80)
+        : Number(hrCfg.includedDistance4h ?? hrCfg.includedDistance ?? 40);
+      const hrPkgHours = hrIs10h ? 10 : 4;
       document.querySelectorAll('.book-veh-card').forEach(card => {
+        const pkgEl = card.querySelector('.uber-tier-pkg');
+        if (pkgEl) {
+          pkgEl.style.display = activeSvcId === 'hourly' ? 'block' : 'none';
+          if (activeSvcId === 'hourly') pkgEl.textContent = `${hrPkgHours} Hours · ${hrPkgKm} km`;
+        }
         const cat = card.dataset.tierCat || 'sedan_standard';
+        const priceEl = card.querySelector('.uber-tier-price');
+        if (activeSvcId === 'corporate') {
+          if (priceEl) priceEl.textContent = 'Quote on Request';
+          return;
+        }
         let base = 0;
         if (activeSvcId === 'airport') {
-          const area = document.getElementById('air-pickup-select')?.value || 'Gulshan';
-          const normZone = window.PricingEngine._normalizeZone ? window.PricingEngine._normalizeZone(area) : area;
+          const explicitZone = document.getElementById('air-zone-select')?.value || '';
+          const area = (activeAirportDirection === 'from_airport'
+            ? (document.getElementById('uber-dropoff-input')?.value || document.getElementById('air-pickup-select')?.value)
+            : (document.getElementById('uber-pickup-input')?.value || document.getElementById('air-pickup-select')?.value)) || 'Gulshan';
+          const normZone = explicitZone || (window.PricingEngine._normalizeZone ? window.PricingEngine._normalizeZone(area) : area);
           const isRound = activeAirportDirection === 'round_trip';
-          const dir = isRound ? 'Round Trip' : 'Airport Drop-off';
-          base = window.PricingEngine.calculateAirport(normZone, cat, dir, false)?.total || 0;
+          const dir = isRound ? 'Round Trip' : (activeAirportDirection === 'from_airport' ? 'Airport Pickup' : 'Airport Drop-off');
+          const flightType = document.getElementById('air-flight-type')?.value || 'international';
+          const extraWaitHours = Math.max(0, Math.min(24, parseInt(document.getElementById('air-extra-wait-hours')?.value, 10) || 0));
+          base = window.PricingEngine.calculateAirport(normZone, cat, dir, isCustomerLateNightPickup(), { flightType, extraWaitHours })?.total || 0;
         } else if (activeSvcId === 'hourly') {
           const is10h = (document.getElementById('hourly-dur')?.value || '4h') === '10h';
           base = window.PricingEngine.calculateHourly(cat, is10h, 0, 0)?.total || 0;
         } else if (activeSvcId === 'intercity') {
           const dKm = Math.max(20, Number(custDynamicRouteKm.intercity) || 240);
-          const isSame = activeIntercityTripType === 'same_day';
+          const isRound = (activeIntercityTripType === 'same_day' || activeIntercityTripType === 'multi_day');
           const nts = activeIntercityTripType === 'multi_day' ? (parseInt(document.getElementById('ic-nights')?.value, 10) || 1) : 0;
-          base = window.PricingEngine.calculateIntercity(cat, dKm, isSame, nts)?.total || 0;
-        } else if (activeSvcId === 'corporate') {
-          const days = parseInt(document.getElementById('corp-contract')?.value, 10) || 1;
-          base = window.PricingEngine.calculateCorporate(cat, days)?.total || 0;
+          base = window.PricingEngine.calculateIntercity(cat, dKm, isRound, nts)?.total || 0;
         } else if (activeSvcId === 'tour') {
           const routeId = document.getElementById('tour-route')?.value || 'custom';
           const ex = parseInt(document.getElementById('tour-extra-days')?.value, 10) || 0;
+          const extraDayRate = Number(window.PricingEngine.config?.tour?.extraDayRate ?? 2800);
           if (routeId === 'custom') {
-            const td = Math.max(20, Number(custDynamicRouteKm.tour) || 200);
-            const p = window.PricingEngine.calculateIntercity(cat, td, false, ex);
-            base = (p ? Math.round(p.total * 1.65) : 14500) + ex * 2800;
+            const td = Math.max(20, Number(custDynamicRouteKm.tour) || 180);
+            const p = window.PricingEngine.calculateIntercity(cat, td, true, Math.max(0, ex));
+            base = (p ? p.total : 14500) + ex * extraDayRate;
           } else {
             base = window.PricingEngine.calculateTour(routeId, cat, ex)?.total || 0;
           }
         }
-        const priceEl = card.querySelector('.uber-tier-price');
         if (priceEl && base > 0) {
           let discountAmount = 0;
           if (activeAppliedVoucher) {
@@ -9730,6 +10347,7 @@
                   <div style="font-size:0.72rem;color:#a1a1aa;margin-top:2px;">
                     <i class="ph-fill ph-users"></i> ${vt.seats} · ~${etaMins} min away · AC
                   </div>
+                  <div class="uber-tier-pkg" style="display:none;font-size:0.74rem;font-weight:700;color:var(--accent);margin-top:2px;">4 Hours · 40 km</div>
                 </div>
                 <div class="uber-tier-price" style="font-weight:800;font-size:0.95rem;color:var(--accent);white-space:nowrap;">
                   ${vt.minRate > 0 ? '৳' + vt.minRate.toLocaleString() : 'Standard'}
@@ -9737,7 +10355,10 @@
               </div>
             `;
           }).join('');
-          setTimeout(() => { if (typeof refreshUberRideTierPrices === 'function') refreshUberRideTierPrices(); }, 100);
+          setTimeout(() => {
+            if (typeof syncCustServiceCategories === 'function') syncCustServiceCategories();
+            if (typeof refreshUberRideTierPrices === 'function') refreshUberRideTierPrices();
+          }, 100);
         }
       }
 
@@ -9960,6 +10581,348 @@
       </div>
     </div>
   </div>
+
+  <!-- Full-Screen Enter Pickup / Enter Drop Suggestions Overlay (#4) -->
+  <div id="cust-loc-picker-modal" style="display:none;position:fixed;inset:0;z-index:10060;background:#0b0d12;flex-direction:column;">
+    <div style="padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.1);display:flex;align-items:center;gap:12px;background:#11131a;">
+      <button type="button" onclick="closeCustLocationPicker()" aria-label="Close location picker"
+        style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.16);background:#181b25;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">
+        <i class="ph-bold ph-arrow-left"></i>
+      </button>
+      <div id="cust-loc-picker-title" style="font-family:var(--font-display);font-size:1.08rem;font-weight:800;color:#fff;">Enter Pickup</div>
+    </div>
+    <div style="padding:12px 16px;background:#11131a;border-bottom:1px solid rgba(255,255,255,0.08);">
+      <div style="display:flex;align-items:center;gap:8px;background:#181b25;border:1.5px solid var(--accent);border-radius:12px;padding:6px 10px;">
+        <span id="cust-loc-picker-dot" style="width:9px;height:9px;border-radius:50%;background:#10b981;flex-shrink:0;"></span>
+        <input type="text" id="cust-loc-picker-input" class="uber-loc-input" aria-label="Search location address"
+          placeholder="Search street, area, landmark..." style="padding:8px 4px;font-size:0.95rem;"
+          oninput="renderCustLocPickerSuggestions(this.value)" />
+        <button type="button" onclick="const inp=document.getElementById('cust-loc-picker-input');if(inp){inp.value='';inp.focus();renderCustLocPickerSuggestions('');}"
+          aria-label="Clear search" style="background:transparent;border:none;color:#94a3b8;padding:4px 6px;cursor:pointer;">
+          <i class="ph-bold ph-x"></i>
+        </button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <button type="button" onclick="useGpsInCustLocPicker()"
+          style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:rgba(212,255,0,0.14);border:1px solid rgba(212,255,0,0.38);color:var(--accent);font-size:0.78rem;font-weight:700;cursor:pointer;">
+          <i class="ph-bold ph-crosshair"></i> Use Current GPS Location
+        </button>
+        <button type="button" onclick="const r=_custLocPickerRole;closeCustLocationPicker();openCustomerRouteModalForActive(r);"
+          style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);color:#e2e8f0;font-size:0.78rem;font-weight:700;cursor:pointer;">
+          <i class="ph-bold ph-map-pin"></i> Pin on Map
+        </button>
+      </div>
+    </div>
+    <div id="cust-loc-picker-list" style="flex:1;overflow-y:auto;padding:8px 12px 24px;"></div>
+  </div>
+
+  <!-- Hourly Rental Post-Submit Note Popup (#16) -->
+  <div id="cust-hourly-note-modal" style="display:none;position:fixed;inset:0;z-index:10070;background:rgba(0,0,0,0.78);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#ffffff;color:#111315;border-radius:16px;max-width:440px;width:100%;padding:22px 24px;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
+      <h3 style="margin:0 0 8px;font-family:var(--font-display);font-size:1.15rem;font-weight:800;color:#111315;">Note</h3>
+      <p style="margin:0 0 18px;font-size:0.92rem;line-height:1.5;color:#374151;">Extra hours or extra kilometres beyond your booked package will be charged additionally.</p>
+      <button type="button" onclick="closeCustHourlyNoticeModal()" style="width:100%;min-height:44px;border:none;border-radius:10px;background:#0a6847;color:#ffffff;font-weight:800;font-size:0.92rem;cursor:pointer;">OK</button>
+    </div>
+  </div>
+
+  <!-- Customer Car Multi-Photo Slider / Gallery Modal (#20) -->
+  <div id="cust-car-gallery-modal" onclick="if(event.target===this) closeCustomerCarGallery()"
+    style="display:none;position:fixed;inset:0;z-index:10075;background:rgba(0,0,0,0.88);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#14161a;color:#fff;border:1px solid rgba(255,255,255,0.14);border-radius:16px;max-width:680px;width:100%;padding:18px;position:relative;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div>
+          <strong id="cust-gal-title" style="font-size:1.05rem;">Vehicle Gallery</strong>
+          <span id="cust-gal-counter" style="margin-left:10px;font-size:0.78rem;color:#94a3b8;">1 / 1</span>
+        </div>
+        <button type="button" onclick="closeCustomerCarGallery()" aria-label="Close gallery"
+          style="width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.1);color:#fff;border:none;cursor:pointer;"><i class="ph ph-x"></i></button>
+      </div>
+      <div ontouchstart="_custGalTouchX=event.touches[0].clientX"
+        ontouchend="const dx=event.changedTouches[0].clientX-_custGalTouchX;if(Math.abs(dx)>40)shiftCustomerCarGallery(dx<0?1:-1);"
+        style="position:relative;border-radius:12px;overflow:hidden;background:#090a0d;height:320px;display:flex;align-items:center;justify-content:center;">
+        <img id="cust-gal-main-img" src="" alt="Car photo" style="width:100%;height:100%;object-fit:contain;" />
+        <button type="button" onclick="shiftCustomerCarGallery(-1)" aria-label="Previous photo"
+          style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,0.65);color:#fff;border:1px solid rgba(255,255,255,0.25);cursor:pointer;"><i class="ph-bold ph-caret-left"></i></button>
+        <button type="button" onclick="shiftCustomerCarGallery(1)" aria-label="Next photo"
+          style="position:absolute;right:10px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,0.65);color:#fff;border:1px solid rgba(255,255,255,0.25);cursor:pointer;"><i class="ph-bold ph-caret-right"></i></button>
+      </div>
+      <div id="cust-gal-thumbs" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+        <button type="button" class="btn-primary" onclick="const n=_custGalCarName;closeCustomerCarGallery();if(n){window.location.href='checkout.html?car='+encodeURIComponent(n);}">Book This Vehicle</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.onHourlyDurationChanged = function () {
+      if (typeof calculateCustomerBookingFare === 'function') calculateCustomerBookingFare();
+      if (typeof refreshUberRideTierPrices === 'function') refreshUberRideTierPrices('hourly');
+    };
+
+    window.proceedToUberRidesStage = function () {
+      const activeSvcId = getActiveBookSvcId();
+      const up = document.getElementById('uber-pickup-input')?.value?.trim() || '';
+      const ud = document.getElementById('uber-dropoff-input')?.value?.trim() || '';
+      const uDate = document.getElementById('uber-date')?.value || '';
+      const uTime = document.getElementById('uber-time')?.value || '';
+      if (!up && activeSvcId !== 'corporate') {
+        alert('Please enter your Pickup Location first.');
+        openCustLocationPicker('pickup');
+        return;
+      }
+      if (!ud && activeSvcId !== 'hourly' && activeSvcId !== 'corporate') {
+        alert('Please enter your Drop Off Location first.');
+        openCustLocationPicker('dropoff');
+        return;
+      }
+      if (!uDate || !uTime) {
+        alert('Please select Pick Up Date & Time.');
+        document.getElementById(!uDate ? 'uber-date' : 'uber-time')?.focus();
+        return;
+      }
+      if (activeSvcId === 'hourly') {
+        const hn = document.getElementById('hourly-note')?.value?.trim() || '';
+        if (!hn) {
+          alert('Please enter your booking details in Additional Note before viewing prices.');
+          document.getElementById('hourly-note')?.focus();
+          return;
+        }
+      }
+      const rPhone = document.getElementById('book-rider-phone')?.value?.trim() || '';
+      const bdRx = /^(?:\+?880|0)?1[3-9]\d{8}$/;
+      if (rPhone && !bdRx.test(rPhone.replace(/[\s-]/g, ''))) {
+        alert('Please enter a valid Bangladesh contact phone number (e.g. 017XXXXXXXX).');
+        document.getElementById('book-rider-phone')?.focus();
+        return;
+      }
+      if (!rPhone && window.innerWidth <= 768) {
+        alert('Please enter your Contact Phone Number before viewing prices.');
+        document.getElementById('book-rider-phone')?.focus();
+        return;
+      }
+      if (typeof onUberScheduleChanged === 'function') onUberScheduleChanged();
+      if (activeSvcId === 'corporate') {
+        const comp = document.getElementById('corp-company')?.value?.trim() || '';
+        if (!comp) {
+          alert('Please enter your Company / Organization Name.');
+          document.getElementById('corp-company')?.focus();
+          return;
+        }
+        if (typeof submitForm === 'function') submitForm(document.getElementById('btn-see-prices-map') || document.getElementById('btn-submit'));
+        return;
+      }
+      if (typeof calculateCustomerBookingFare === 'function') calculateCustomerBookingFare();
+      if (typeof refreshUberRideTierPrices === 'function') refreshUberRideTierPrices(activeSvcId);
+      setUberBookStage('rides');
+    };
+
+    let _custLocPickerRole = 'pickup';
+    window.openCustLocationPicker = function (role) {
+      _custLocPickerRole = role === 'dropoff' ? 'dropoff' : 'pickup';
+      const modal = document.getElementById('cust-loc-picker-modal');
+      if (!modal) return;
+      const titleEl = document.getElementById('cust-loc-picker-title');
+      const dotEl = document.getElementById('cust-loc-picker-dot');
+      const inpEl = document.getElementById('cust-loc-picker-input');
+      const srcEl = document.getElementById(_custLocPickerRole === 'dropoff' ? 'uber-dropoff-input' : 'uber-pickup-input');
+      if (titleEl) titleEl.textContent = _custLocPickerRole === 'dropoff' ? 'Enter Drop' : 'Enter Pickup';
+      if (dotEl) {
+        dotEl.style.background = _custLocPickerRole === 'dropoff' ? '#f59e0b' : '#10b981';
+        dotEl.style.borderRadius = _custLocPickerRole === 'dropoff' ? '2px' : '50%';
+      }
+      modal.style.display = 'flex';
+      if (inpEl) {
+        inpEl.value = srcEl ? srcEl.value : '';
+        renderCustLocPickerSuggestions(inpEl.value);
+        setTimeout(() => inpEl.focus(), 60);
+      }
+    };
+    window.closeCustLocationPicker = function () {
+      const modal = document.getElementById('cust-loc-picker-modal');
+      if (modal) modal.style.display = 'none';
+    };
+    window.renderCustLocPickerSuggestions = function (query) {
+      const list = document.getElementById('cust-loc-picker-list');
+      if (!list) return;
+      const q = String(query || '').trim().toLowerCase();
+      const catalog = (window.RownaaGeo && Array.isArray(window.RownaaGeo.CURATED_LOCATIONS))
+        ? window.RownaaGeo.CURATED_LOCATIONS
+        : [];
+      let savedEntries = [];
+      try {
+        const rawSaved = JSON.parse(localStorage.getItem('rownaa_saved_places') || '{}');
+        if (rawSaved && typeof rawSaved === 'object') {
+          Object.entries(rawSaved).forEach(([k, v]) => {
+            if (v && (v.name || typeof v === 'string')) {
+              savedEntries.push({
+                name: typeof v === 'string' ? v : v.name,
+                area: `Saved · ${k.toUpperCase()}`,
+                zone: v.zone || 'Dhaka',
+                lat: Number(v.lat) || 23.7936,
+                lng: Number(v.lng) || 90.4137
+              });
+            }
+          });
+        }
+      } catch (_) {}
+      const combinedPool = [...savedEntries, ...catalog];
+      let matches = q
+        ? combinedPool.filter(l => (l.name + ' ' + (l.area || '') + ' ' + (l.zone || '')).toLowerCase().includes(q))
+        : combinedPool;
+      matches = matches.slice(0, 5);
+      if (q.length >= 3 && matches.length < 5 && window.RownaaGeo && typeof window.RownaaGeo.geocode === 'function') {
+        clearTimeout(window._custLocGeoTimer);
+        const capturedQ = q;
+        window._custLocGeoTimer = setTimeout(async () => {
+          try {
+            const geoRes = await window.RownaaGeo.geocode(capturedQ);
+            if (!geoRes || !geoRes.lat) return;
+            const curVal = String(document.getElementById('cust-loc-picker-input')?.value || '').trim().toLowerCase();
+            if (curVal !== capturedQ) return;
+            const liveBox = document.getElementById('cust-loc-picker-list');
+            if (!liveBox || liveBox.querySelector('[data-live-geo-row="1"]')) return;
+            const gName = escHtml(geoRes.displayName || geoRes.name || capturedQ);
+            const gZone = escHtml(geoRes.zone || 'Bangladesh');
+            const liveBtn = document.createElement('button');
+            liveBtn.type = 'button';
+            liveBtn.className = 'uber-sugg-row';
+            liveBtn.setAttribute('data-live-geo-row', '1');
+            liveBtn.onclick = () => window.pickCustLocationChoice(geoRes.displayName || geoRes.name || capturedQ, geoRes.lat, geoRes.lng, geoRes.zone || '');
+            liveBtn.innerHTML = '<span class="uber-sugg-ico" style="color:#38bdf8;"><i class="ph-bold ph-globe"></i></span>'
+              + '<span style="flex:1;min-width:0;"><div style="font-weight:700;font-size:0.9rem;color:#fff;">' + gName + '</div>'
+              + '<div style="font-size:0.74rem;color:#94a3b8;">Live Map Match · ' + gZone + '</div></span>';
+            liveBox.appendChild(liveBtn);
+          } catch (_) {}
+        }, 350);
+      }
+      let rowsHtml = '';
+      if (q && !matches.some(m => m.name.toLowerCase() === q)) {
+        const cleanQ = escHtml(String(query).trim());
+        rowsHtml += `
+          <button type="button" class="uber-sugg-row" data-loc-name="${cleanQ}" data-loc-lat="" data-loc-lng="" data-loc-zone="" onclick="pickCustLocationFromBtn(this)">
+            <span class="uber-sugg-ico" style="color:var(--accent);"><i class="ph-bold ph-map-pin"></i></span>
+            <span style="flex:1;min-width:0;">
+              <div style="font-weight:700;font-size:0.9rem;color:#fff;">Use "${cleanQ}"</div>
+              <div style="font-size:0.74rem;color:#94a3b8;">Custom entered location</div>
+            </span>
+          </button>`;
+      }
+      rowsHtml += matches.map(loc => {
+        const sName = escHtml(loc.name);
+        const sArea = escHtml(loc.area || loc.zone || 'Bangladesh');
+        const sZone = escHtml(loc.zone || 'Dhaka');
+        return `
+          <button type="button" class="uber-sugg-row" data-loc-name="${sName}" data-loc-lat="${Number(loc.lat)}" data-loc-lng="${Number(loc.lng)}" data-loc-zone="${sZone}" onclick="pickCustLocationFromBtn(this)">
+            <span class="uber-sugg-ico"><i class="ph-fill ph-map-pin"></i></span>
+            <span style="flex:1;min-width:0;">
+              <div style="font-weight:700;font-size:0.9rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sName}</div>
+              <div style="font-size:0.74rem;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sArea}</div>
+            </span>
+          </button>`;
+      }).join('');
+      list.innerHTML = rowsHtml || '<div style="padding:18px;text-align:center;color:#94a3b8;font-size:0.85rem;">Type any address or use GPS above.</div>';
+    };
+    window.pickCustLocationFromBtn = function (btn) {
+      if (!btn) return;
+      const latRaw = btn.dataset.locLat;
+      const lngRaw = btn.dataset.locLng;
+      window.pickCustLocationChoice(
+        btn.dataset.locName || '',
+        latRaw === '' ? null : Number(latRaw),
+        lngRaw === '' ? null : Number(lngRaw),
+        btn.dataset.locZone || ''
+      );
+    };
+    window.pickCustLocationChoice = function (name, lat, lng, zone) {
+      const targetId = _custLocPickerRole === 'dropoff' ? 'uber-dropoff-input' : 'uber-pickup-input';
+      const inp = document.getElementById(targetId);
+      const hasCoords = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && lat !== null && lng !== null;
+      if (inp && !inp.disabled) {
+        inp.value = name;
+        if (hasCoords) {
+          inp.dataset.lat = String(lat);
+          inp.dataset.lng = String(lng);
+          inp.dataset.zone = zone || '';
+        } else {
+          delete inp.dataset.lat; delete inp.dataset.lng; delete inp.dataset.zone;
+        }
+      }
+      onUberLocationTyped(_custLocPickerRole, name, hasCoords ? { lat: Number(lat), lng: Number(lng), zone } : null);
+      closeCustLocationPicker();
+    };
+    window.useGpsInCustLocPicker = function () {
+      if (!navigator.geolocation) { alert('Geolocation not supported.'); return; }
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const lat = pos.coords.latitude, lng = pos.coords.longitude;
+        const rev = window.RownaaGeo ? await window.RownaaGeo.reverse(lat, lng) : null;
+        const label = rev?.name || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+        const zone = rev?.zone || 'Gulshan 2';
+        pickCustLocationChoice(label, lat, lng, zone);
+      }, () => alert('Unable to read GPS location.'), { enableHighAccuracy: true, timeout: 7000 });
+    };
+
+    window.openCustHourlyNoticeModal = function () {
+      const m = document.getElementById('cust-hourly-note-modal');
+      if (m) m.style.display = 'flex';
+    };
+    window.closeCustHourlyNoticeModal = function () {
+      const m = document.getElementById('cust-hourly-note-modal');
+      if (m) m.style.display = 'none';
+      if (typeof renderTrips === 'function') renderTrips();
+      switchTab('trips');
+    };
+
+    let _custGalPhotos = [];
+    let _custGalIdx = 0;
+    let _custGalCarName = '';
+    let _custGalTouchX = 0;
+    window.openCustomerCarGallery = function (carId, carName) {
+      const listCars = window._cachedFleetGalleryCars || window._cachedCustomerInventory || [];
+      const car = listCars.find(c => (carId && c.id === carId) || (carName && c.name === carName)) || { name: carName };
+      const defImg = 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80';
+      const extraPics = Array.isArray(car.photos)
+        ? car.photos
+        : (car.photos && typeof car.photos === 'object' ? Object.values(car.photos) : []);
+      const pics = [car.image, ...extraPics]
+        .map(u => String(u || '').trim())
+        .filter((u, i, arr) => u && arr.indexOf(u) === i);
+      if (pics.length === 0) pics.push(defImg);
+      _custGalPhotos = pics;
+      _custGalIdx = 0;
+      _custGalCarName = car.name || carName || 'Vehicle';
+      const modal = document.getElementById('cust-car-gallery-modal');
+      if (!modal) return;
+      document.getElementById('cust-gal-title').textContent = _custGalCarName;
+      modal.style.display = 'flex';
+      renderCustomerCarGallerySlide();
+    };
+    window.closeCustomerCarGallery = function () {
+      const modal = document.getElementById('cust-car-gallery-modal');
+      if (modal) modal.style.display = 'none';
+    };
+    window.shiftCustomerCarGallery = function (delta) {
+      if (_custGalPhotos.length <= 1) return;
+      _custGalIdx = (_custGalIdx + delta + _custGalPhotos.length) % _custGalPhotos.length;
+      renderCustomerCarGallerySlide();
+    };
+    function renderCustomerCarGallerySlide() {
+      const img = document.getElementById('cust-gal-main-img');
+      const cnt = document.getElementById('cust-gal-counter');
+      const th = document.getElementById('cust-gal-thumbs');
+      if (img && _custGalPhotos[_custGalIdx]) img.src = _custGalPhotos[_custGalIdx];
+      if (cnt) cnt.textContent = `${_custGalIdx + 1} / ${_custGalPhotos.length}`;
+      if (th) {
+        th.innerHTML = _custGalPhotos.map((src, i) => `
+          <button type="button" onclick="window._custGalSelectSlide(${i})" style="padding:0;border:2px solid ${i === _custGalIdx ? 'var(--accent)' : 'rgba(255,255,255,0.2)'};border-radius:8px;overflow:hidden;width:62px;height:44px;cursor:pointer;background:#111;">
+            <img src="${safeImgUrl(src, '')}" alt="Photo ${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;" />
+          </button>`).join('');
+      }
+    }
+    window._custGalSelectSlide = function (i) {
+      _custGalIdx = i;
+      renderCustomerCarGallerySlide();
+    };
+  </script>
 </body>
 
 </html>

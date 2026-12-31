@@ -1,21 +1,26 @@
 FROM node:20-alpine
 
-# Set working directory
-WORKDIR /usr/src/app
+# Create secure app directory matching production compose volumes
+WORKDIR /app
 
-# Set Node environment to production
+# Enforce production mode
 ENV NODE_ENV=production
 
-# Install dependencies first for better caching
+# Install only production dependencies deterministically without running postinstall scripts
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
-# Copy application code
+# Copy application source (secrets, DBs, backups & tests excluded via .dockerignore)
 COPY . .
 
-# Expose port
+# Ensure writable runtime directories owned by non-root user
+RUN mkdir -p /app/backups /app/uploads && chown -R node:node /app
+
 EXPOSE 3000
 
-# Start the application using standard non-root user for security
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+# Run as unprivileged non-root user
 USER node
-CMD ["npm", "start"]
+CMD ["node", "server.js"]

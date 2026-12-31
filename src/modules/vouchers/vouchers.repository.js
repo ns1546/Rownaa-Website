@@ -156,15 +156,39 @@ class VouchersRepository {
 
     async recordRedemption({ id, voucherId, code, userId, bookingId, discountAmount, createdAt }, tx = null) {
         const exec = tx || db;
+        const incRes = await exec.execute(
+            `UPDATE vouchers
+             SET usedCount = COALESCE(usedCount, 0) + 1
+             WHERE id = ?
+               AND (usageLimitTotal IS NULL OR usageLimitTotal = 0 OR COALESCE(usedCount, 0) < usageLimitTotal)`,
+            [voucherId]
+        );
+        if (!incRes || Number(incRes.changes || 0) === 0) {
+            const { AppError } = require('../../middlewares/errorHandler');
+            throw new AppError('This voucher redemption limit has been reached.', 409);
+        }
         await exec.execute(
             `INSERT INTO voucher_redemptions (id, voucherId, code, userId, bookingId, discountAmount, createdAt)
              VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [id, voucherId, code, userId || null, bookingId || null, discountAmount || 0, createdAt]
         );
-        await exec.execute(
-            'UPDATE vouchers SET usedCount = COALESCE(usedCount, 0) + 1 WHERE id = ?',
-            [voucherId]
-        );
+    }
+
+    async rollbackRedemptionByBooking(bookingId, tx = null) {
+        if (!bookingId) return 0;
+        const exec = tx || db;
+        const rows = await exec.queryAll('SELECT id, voucherId FROM voucher_redemptions WHERE bookingId = ?', [bookingId]);
+        if (!rows || rows.length === 0) return 0;
+        for (const r of rows) {
+            const delRes = await exec.execute('DELETE FROM voucher_redemptions WHERE id = ?', [r.id]);
+            if (delRes && Number(delRes.changes || 0) > 0 && r.voucherId) {
+                await exec.execute(
+                    'UPDATE vouchers SET usedCount = CASE WHEN COALESCE(usedCount, 0) > 0 THEN COALESCE(usedCount, 0) - 1 ELSE 0 END WHERE id = ?',
+                    [r.voucherId]
+                );
+            }
+        }
+        return rows.length;
     }
 }
 

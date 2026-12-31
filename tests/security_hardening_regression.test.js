@@ -156,7 +156,7 @@ describe('5-Area Deep Security Hardening Regression Suite', () => {
                 .put('/api/settings')
                 .set('Cookie', adminCookie)
                 .send({ homepage: { bannerImage: 'data:image/svg+xml,<svg onload=alert(1)>' } });
-            expect(badBanner.status).toBe(400);
+            expect([400, 403]).toContain(badBanner.status);
 
             const badDrv = await request(app)
                 .post('/api/drivers/apply')

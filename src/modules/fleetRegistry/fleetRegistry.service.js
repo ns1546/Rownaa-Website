@@ -254,6 +254,7 @@ class FleetRegistryService {
                     ownerTin: orgInput.ownerTin || null,
                     payoutMethod: orgInput.payoutMethod || null,
                     payoutDetails: orgInput.payoutDetails || null,
+                    area: orgInput.area || orgInput.zone || orgInput.address || null,
                     registeredByAdminId: adminId,
                     createdAt: now
                 });
@@ -381,6 +382,7 @@ class FleetRegistryService {
                         isDefault: true
                     }])
                     : null;
+                const areaZone = regOwnerSrc.zone || regOwnerSrc.area || payload.zone || payload.area || regResult.organization?.area || regResult.organization?.address || 'Dhaka';
                 createdUser = await fleetRegistryRepo.createOwnerUser(tx, {
                     id: newUserId,
                     name: ownerDisplayName || ownerPhone,
@@ -391,6 +393,7 @@ class FleetRegistryService {
                     role: 'owner',
                     status: 'pending',
                     phone: ownerPhone,
+                    zones: areaZone,
                     organizationId: regResult.organization ? regResult.organization.id : null,
                     payoutMethodsJson: initialPayouts,
                     createdAt: now
@@ -411,18 +414,29 @@ class FleetRegistryService {
 
         await cache.delPattern('inventory:*');
 
-        await db.execute(
-            `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
-             VALUES (?, ?, ?, ?, ?, 0, ?)`,
-            [
-                `notif-${randomUUID().slice(0, 8)}`,
-                'admin',
-                'New Fleet / Partner Registration',
-                `${ownerDisplayName || 'New Partner'} (${ownerPhone || 'No phone'}) registered (${payload.registrationCase}) — pending approval.`,
-                'warning',
-                new Date().toISOString()
-            ]
-        ).catch(() => {});
+        let sendAdminRegAlert = true;
+        try {
+            const platformService = require('../platform/platform.service');
+            const settings = await platformService.getSettings();
+            if (settings && settings.notifications && settings.notifications.adminNewRegEmail === false) {
+                sendAdminRegAlert = false;
+            }
+        } catch (_) {}
+
+        if (sendAdminRegAlert) {
+            await db.execute(
+                `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+                 VALUES (?, ?, ?, ?, ?, 0, ?)`,
+                [
+                    `notif-${randomUUID().slice(0, 8)}`,
+                    'admin',
+                    'New Fleet / Partner Registration',
+                    `${ownerDisplayName || 'New Partner'} (${ownerPhone || 'No phone'}) registered (${payload.registrationCase}) — pending approval.`,
+                    'warning',
+                    new Date().toISOString()
+                ]
+            ).catch(() => {});
+        }
 
         const { createdUser, ...cleanResult } = result;
         if (createdUser) {
@@ -630,7 +644,15 @@ class FleetRegistryService {
             const drvRows = await db.queryAll('SELECT id FROM drivers WHERE userId = ?', [user.userId]).catch(() => []);
             if (drvRows.length > 0) filters.driverIds = drvRows.map(r => r.id);
         }
-        const rows = await fleetRegistryRepo.findVehicles(filters);
+        let rows = await fleetRegistryRepo.findVehicles(filters);
+        const areaFilter = String(query.area || query.zone || '').trim().toLowerCase();
+        if (areaFilter) {
+            rows = rows.filter(v =>
+                String(v.currentZone || '').toLowerCase().includes(areaFilter)
+                || String(v.organizationArea || '').toLowerCase().includes(areaFilter)
+                || String(v.ownerPresentAddress || '').toLowerCase().includes(areaFilter)
+            );
+        }
         if (user?.role === 'admin') return rows;
         return rows.map(v => this._sanitizeVehicleForNonAdmin(v));
     }
@@ -644,7 +666,9 @@ class FleetRegistryService {
         if (user.role === 'owner' || user.role === 'driver') {
             filters.ownerId = user.userId;
             filters.userId = user.userId;
-            filters.userOrgId = await fleetRegistryRepo.findUserOrgId(user.userId);
+            if (user.role === 'owner') {
+                filters.userOrgId = await fleetRegistryRepo.findUserOrgId(user.userId);
+            }
         }
         const drivers = await fleetRegistryRepo.findDrivers(filters);
         if (!user || user.role !== 'admin') {
@@ -653,8 +677,113 @@ class FleetRegistryService {
         return drivers;
     }
 
-    async listOrganizations() {
-        return await fleetRegistryRepo.findOrganizations();
+    async listOrganizations(query = {}) {
+        let orgs = await fleetRegistryRepo.findOrganizations();
+        const areaFilter = String(query.area || query.zone || '').trim().toLowerCase();
+        if (areaFilter) {
+            orgs = orgs.filter(o =>
+                String(o.area || '').toLowerCase().includes(areaFilter)
+                || String(o.address || '').toLowerCase().includes(areaFilter)
+            );
+        }
+        return orgs;
+    }
+
+    async updateOrganization(id, data = {}, adminUser = null) {
+        const existing = await fleetRegistryRepo.findOrganizationById(id);
+        if (!existing) throw new AppError('Organization not found', 404);
+        const now = new Date().toISOString();
+        const nextArea = data.area !== undefined ? (data.area ? String(data.area).trim() : null) : undefined;
+        await db.execute(
+            `UPDATE organizations
+             SET name = COALESCE(?, name),
+                 address = COALESCE(?, address),
+                 area = COALESCE(?, area),
+                 ownerName = COALESCE(?, ownerName),
+                 phone = COALESCE(?, phone),
+                 altPhone = COALESCE(?, altPhone),
+                 tradeLicenseNumber = COALESCE(?, tradeLicenseNumber),
+                 tradeLicenseExpiry = COALESCE(?, tradeLicenseExpiry),
+                 serviceDomain = COALESCE(?, serviceDomain),
+                 updatedAt = ?
+             WHERE id = ?`,
+            [
+                data.name !== undefined ? String(data.name).trim() : null,
+                data.address !== undefined ? (data.address ? String(data.address).trim() : '') : null,
+                nextArea !== undefined ? nextArea : null,
+                data.ownerName !== undefined ? String(data.ownerName).trim() : null,
+                data.phone !== undefined ? String(data.phone).trim() : null,
+                data.altPhone !== undefined ? (data.altPhone ? String(data.altPhone).trim() : '') : null,
+                data.tradeLicenseNumber !== undefined ? (data.tradeLicenseNumber ? String(data.tradeLicenseNumber).trim() : '') : null,
+                data.tradeLicenseExpiry !== undefined ? (data.tradeLicenseExpiry ? String(data.tradeLicenseExpiry).trim() : '') : null,
+                data.serviceDomain !== undefined ? data.serviceDomain : null,
+                now,
+                id
+            ]
+        );
+        await auditLogger.log({
+            actorId: adminUser?.userId || 'admin',
+            actorRole: 'admin',
+            action: 'ORGANIZATION_EDITED',
+            entityType: 'organization',
+            entityId: id,
+            summary: `Edited organization details (${data.name || existing.name})`
+        }).catch(() => {});
+        eventBus.publish('owner:updated', { organizationId: id }, { room: 'admin', broadcastWs: true });
+        return await fleetRegistryRepo.findOrganizationById(id);
+    }
+
+    async updateVehicle(id, data = {}, adminUser = null) {
+        const existing = await fleetRegistryRepo.findVehicleById(id);
+        if (!existing) throw new AppError('Vehicle not found', 404);
+        const zoneVal = data.currentZone !== undefined ? data.currentZone : data.area;
+        const catStr = data.category !== undefined ? String(data.category).trim() : null;
+        if (catStr) {
+            await this._validateCategoryDomain(data.vehicleType || existing.vehicleType || 'car', catStr);
+        }
+        await db.execute(
+            `UPDATE inventory
+             SET name = COALESCE(?, name),
+                 category = COALESCE(?, category),
+                 adminCategoryOverride = COALESCE(?, adminCategoryOverride),
+                 registration = COALESCE(?, registration),
+                 model = COALESCE(?, model),
+                 year = COALESCE(?, year),
+                 color = COALESCE(?, color),
+                 seats = COALESCE(?, seats),
+                 baseRate = COALESCE(?, baseRate),
+                 currentZone = COALESCE(?, currentZone),
+                 vehicleType = COALESCE(?, vehicleType),
+                 isActive = COALESCE(?, isActive)
+             WHERE id = ?`,
+            [
+                data.name !== undefined ? String(data.name).trim() : null,
+                catStr,
+                catStr,
+                data.registration !== undefined ? String(data.registration).trim() : null,
+                data.model !== undefined ? (data.model ? String(data.model).trim() : '') : null,
+                data.year !== undefined ? (data.year ? String(data.year).trim() : '') : null,
+                data.color !== undefined ? (data.color ? String(data.color).trim() : '') : null,
+                data.seats !== undefined ? parseInt(data.seats, 10) : null,
+                data.baseRate !== undefined ? Number(data.baseRate) : null,
+                zoneVal !== undefined ? (zoneVal ? String(zoneVal).trim() : '') : null,
+                data.vehicleType !== undefined ? data.vehicleType : null,
+                data.isActive !== undefined ? (data.isActive ? 1 : 0) : null,
+                id
+            ]
+        );
+        await cache.del(`car:${id}`);
+        await cache.delPattern('inventory:*');
+        await auditLogger.log({
+            actorId: adminUser?.userId || 'admin',
+            actorRole: 'admin',
+            action: 'VEHICLE_EDITED',
+            entityType: 'inventory',
+            entityId: id,
+            summary: `Edited vehicle details (${data.name || existing.name})`
+        }).catch(() => {});
+        eventBus.publish('inventory:updated', { vehicleId: id, approvalStatus: existing.approvalStatus }, { broadcastWs: true });
+        return await fleetRegistryRepo.findVehicleById(id);
     }
 
     async getOrganizationDetail(id) {
@@ -980,7 +1109,7 @@ class FleetRegistryService {
 
         const orgDrivers = vehicle.organizationId
             ? (await db.queryAll(
-                "SELECT * FROM drivers WHERE organizationId = ? AND approvalStatus = 'approved' ORDER BY name ASC",
+                "SELECT * FROM drivers WHERE organizationId = ? AND approvalStatus = 'approved' AND deletedAt IS NULL ORDER BY name ASC",
                 [vehicle.organizationId]
             )).map(d => this._sanitizeDriverForNonAdmin(d))
             : (safePrimary ? [safePrimary] : []);

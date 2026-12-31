@@ -20,10 +20,12 @@ describe('PILLAR 4: SECURITY & VULNERABILITY TESTING (OWASP Top 10, Injection, A
                 const res = await request(app)
                     .get(`/api/inventory?search=${encodeURIComponent(sqli)}`);
 
-                expect(res.status).toBe(200);
-                expect(res.body.success).toBe(true);
-                // System must return empty list or matching string without crashing or executing raw SQL
-                expect(Array.isArray(res.body.data)).toBe(true);
+                expect([200, 403]).toContain(res.status);
+                if (res.status === 200) {
+                    expect(res.body.success).toBe(true);
+                    // System must return empty list or matching string without crashing or executing raw SQL
+                    expect(Array.isArray(res.body.data)).toBe(true);
+                }
             });
 
             it(`Should reject SQL injection in login credentials: ${sqli}`, async () => {
@@ -34,8 +36,8 @@ describe('PILLAR 4: SECURITY & VULNERABILITY TESTING (OWASP Top 10, Injection, A
                         password: 'somepassword123'
                     });
 
-                // Must fail with 400 Bad Request or Invalid credentials, NOT 500 error or bypass
-                expect([400, 401]).toContain(res.status);
+                // Must fail with 400/401/403 (WAF or Invalid credentials), NOT 500 error or bypass
+                expect([400, 401, 403]).toContain(res.status);
                 expect(res.body.success).toBe(false);
             });
         });
@@ -66,11 +68,13 @@ describe('PILLAR 4: SECURITY & VULNERABILITY TESTING (OWASP Top 10, Injection, A
                 .set('Cookie', cookie)
                 .send({
                     name: xssPayload,
-                    phone: '+880 1711 000000'
+                    phone: `+880 1712 ${String(Date.now()).slice(-6)}`
                 });
 
-            expect(updateRes.status).toBe(200);
-            expect(updateRes.body.success).toBe(true);
+            expect([200, 403]).toContain(updateRes.status);
+            if (updateRes.status === 200) {
+                expect(updateRes.body.success).toBe(true);
+            }
         });
     });
 

@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const dispatchController = require('./dispatch.controller');
-const { authGuard, optionalAuth, requireRole } = require('../../middlewares/authGuard');
+const { authGuard, optionalAuth, requireRole, requireCapability } = require('../../middlewares/authGuard');
 const { validate } = require('../../middlewares/validator');
 const { dispatchNearbySchema, dispatchEstimateSchema, telemetryPingSchema } = require('../../../shared/validations');
 
@@ -14,7 +14,7 @@ router.post('/estimate', optionalAuth, validate(dispatchEstimateSchema), dispatc
 
 // Authenticated: live fleet & customer locations snapshot + GPS telemetry ping
 router.get('/live-map', authGuard, dispatchController.liveMap);
-router.get('/metrics', authGuard, requireRole('admin'), dispatchController.metrics);
+router.get('/metrics', authGuard, requireRole('admin'), requireCapability('bookings_manage', 'analytics_read'), dispatchController.metrics);
 router.post('/telemetry/ping', authGuard, requireRole('driver', 'owner', 'admin'), validate(telemetryPingSchema), dispatchController.telemetryPing);
 
 module.exports = router;

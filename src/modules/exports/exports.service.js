@@ -67,7 +67,11 @@ function safeJsonParse(raw, fallback) {
 }
 
 function csvEscape(val) {
-    const s = String(val === null || val === undefined ? '' : val);
+    let s = String(val === null || val === undefined ? '' : val);
+    // Prevent CSV / Spreadsheet Formula Injection (DDE / Excel / Sheets)
+    if (/^[=+\-@\t\r]/.test(s)) {
+        s = `'${s}`;
+    }
     if (/[",\r\n]/.test(s)) {
         return `"${s.replace(/"/g, '""')}"`;
     }

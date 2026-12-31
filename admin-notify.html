@@ -716,9 +716,6 @@
             btn.disabled = false;
             return;
           }
-          if (data.token) {
-            try { localStorage.setItem('rownaa_token', data.token); } catch (_) {}
-          }
           showAppView(data.user || { name: 'Admin', username });
         } catch (_) {
           errEl.textContent = 'Connection error signing in.';

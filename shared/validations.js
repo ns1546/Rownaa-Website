@@ -16,12 +16,28 @@ const safePasswordStr = z.string()
 
 const safeImageDataOrPath = (maxLen = 8_000_000) => z.string()
     .max(maxLen)
-    .refine(v => !/^data:image\/svg\+xml/i.test(v.trim()), 'SVG image uploads are not permitted for security reasons');
+    .refine(v => {
+        const s = v.trim();
+        if (!s) return true;
+        if (/^data:image\/svg\+xml/i.test(s)) return false;
+        return /^(https?:\/\/|\/?(assets|uploads)\/|data:image\/(png|jpeg|jpg|webp|gif);base64,)/i.test(s);
+    }, 'Only safe image URLs, local asset paths, or PNG/JPEG/WebP/GIF data URIs are permitted');
 
 // Auth Schemas
 const loginSchema = z.object({
     username: z.string().trim().min(3).max(120),
     password: z.string().min(6).max(100),
+    totpCode: z.string().trim().max(32).optional(),
+});
+
+const enable2faSchema = z.object({
+    secret: z.string().trim().min(16).max(128),
+    code: z.string().trim().regex(/^\d{6}$/, 'Authenticator code must be a 6-digit number'),
+});
+
+const disable2faSchema = z.object({
+    currentPassword: z.string().min(1).max(128),
+    code: z.string().trim().min(6).max(24),
 });
 
 const registerSchema = z.object({
@@ -85,6 +101,7 @@ const createBookingSchema = z.object({
     subType: z.enum(['wedding_groom', 'wedding_guest', 'event']).optional(),
     customerName: z.string().max(300).optional(),
     customerPhone: z.string().max(300).optional(),
+    notes: z.string().max(1000).optional(),
     pickupLocation: z.string().max(300).optional(),
     dropoffLocation: z.string().max(300).optional(),
     ownerId: z.string().max(100).optional(),
@@ -94,6 +111,8 @@ const createBookingSchema = z.object({
     distanceKm: z.number().min(0).max(5000).optional(),
     nights: z.number().int().min(0).max(60).optional(),
     extraHours: z.number().min(0).max(48).optional(),
+    flightType: z.enum(['domestic', 'international']).optional(),
+    extraWaitHours: z.number().min(0).max(24).optional(),
     quantity: z.number().int().min(1).max(50).optional(),
     approximateGuestCount: z.number().int().min(0).max(10000).optional(),
     vehicleRows: z.array(z.object({
@@ -138,6 +157,11 @@ const swapDriverSchema = z.object({
     assignmentId: z.string().optional(),
 }).passthrough();
 
+const applyOvertimeSchema = z.object({
+    extraHours: z.number().min(0).max(48).default(0),
+    extraKm: z.number().min(0).max(2000).default(0),
+});
+
 const confirmQuoteSchema = z.object({
     paymentMethod: z.string().max(60).optional(),
     transactionRef: z.string().max(120).optional(),
@@ -160,6 +184,8 @@ const calculatePricingSchema = z.object({
     extraDays: z.number().int().min(0).optional(),
     direction: z.string().optional(),
     isLateNight: z.boolean().optional(),
+    flightType: z.enum(['domestic', 'international']).optional(),
+    extraWaitHours: z.number().min(0).max(24).optional(),
     routeId: z.string().optional(),
     promoCode: z.string().optional(),
     subType: z.enum(['wedding_groom', 'wedding_guest', 'event']).optional(),
@@ -199,7 +225,9 @@ const staffVehicleSchema = z.object({
     documentsJson: z.string().optional(),
     primaryDriverId: z.string().optional(),
     primaryDriverIndex: z.number().int().min(-1).optional(),
-    image: z.string().optional(),
+    currentZone: z.string().max(120).optional().nullable(),
+    area: z.string().max(120).optional().nullable(),
+    image: safeImageDataOrPath().optional(),
 }).passthrough();
 
 const staffDriverSchema = z.object({
@@ -244,6 +272,8 @@ const staffOwnerSchema = z.object({
 const staffOrganizationSchema = z.object({
     name: z.string().min(2).max(150),
     address: z.string().optional(),
+    area: z.string().max(120).optional().nullable(),
+    zone: z.string().max(120).optional().nullable(),
     ownerName: z.string().min(2).max(120),
     ownerPhoto: z.string().optional(),
     phone: z.string().min(5).max(40),
@@ -328,7 +358,7 @@ const ownerAddVehicleSchema = z.object({
     documents: z.union([z.record(z.string(), z.any()), z.array(z.any()), z.string()]).optional(),
     documentsJson: z.string().optional(),
     primaryDriverId: z.string().optional(),
-    image: z.string().optional(),
+    image: safeImageDataOrPath().optional(),
     registrationCase: z.enum(['case_1', 'case_2', 'case_3']).optional(),
     vehicle: staffVehicleSchema.optional(),
     driver: staffDriverSchema.optional(),
@@ -347,13 +377,18 @@ const createCarSchema = z.object({
     id: z.string().optional(),
     name: z.string().min(2).max(100),
     category: z.string().min(2).max(50),
-    image: z.string().optional(),
+    categoryId: z.string().trim().max(100).optional().nullable(),
+    image: safeImageDataOrPath().optional(),
     seats: z.number().int().min(1).max(50).optional(),
     bags: z.number().int().optional(),
     hasAc: z.boolean().optional(),
     serviceTags: z.union([z.array(z.string()), z.string()]).optional(),
     baseRate: z.number().min(0),
     isActive: z.union([z.boolean(), z.number()]).transform(v => Boolean(v)).optional(),
+    kycCompleted: z.union([z.boolean(), z.number()]).transform(v => Boolean(v)).optional(),
+    isFlashProfile: z.union([z.boolean(), z.number()]).transform(v => Boolean(v)).optional(),
+    currentZone: z.string().trim().max(120).optional().nullable(),
+    area: z.string().trim().max(120).optional().nullable(),
     ownerId: z.string().nullable().optional(),
     registration: z.string().optional(),
     organizationId: z.string().nullable().optional(),
@@ -564,6 +599,33 @@ const toggleStaffStatusSchema = z.object({
     status: z.enum(['Active', 'Suspended']).optional(),
 });
 
+const updateOrganizationSchema = z.object({
+    name: z.string().trim().min(2).max(150).optional(),
+    address: z.string().trim().max(300).optional().nullable(),
+    area: z.string().trim().max(120).optional().nullable(),
+    ownerName: z.string().trim().min(2).max(120).optional(),
+    phone: z.string().trim().min(5).max(40).optional(),
+    altPhone: z.string().trim().max(40).optional().nullable(),
+    tradeLicenseNumber: z.string().trim().max(100).optional().nullable(),
+    tradeLicenseExpiry: z.string().trim().max(40).optional().nullable(),
+    serviceDomain: z.enum(['car', 'ambulance', 'both']).optional(),
+});
+
+const updateRegistryVehicleSchema = z.object({
+    name: z.string().trim().min(2).max(120).optional(),
+    category: z.string().trim().min(2).max(80).optional(),
+    registration: z.string().trim().min(2).max(80).optional(),
+    model: z.string().trim().max(120).optional().nullable(),
+    year: z.union([z.string(), z.number()]).transform(v => String(v)).optional().nullable(),
+    color: z.string().trim().max(60).optional().nullable(),
+    seats: z.union([z.number(), z.string()]).transform(v => parseInt(v, 10)).pipe(z.number().int().min(1).max(60)).optional(),
+    baseRate: z.union([z.number(), z.string()]).transform(v => Number(v)).pipe(z.number().min(0)).optional(),
+    currentZone: z.string().trim().max(120).optional().nullable(),
+    area: z.string().trim().max(120).optional().nullable(),
+    vehicleType: z.enum(['car', 'ambulance']).optional(),
+    isActive: z.union([z.boolean(), z.number()]).transform(v => Boolean(v)).optional(),
+});
+
 // Drivers & Fleet Schemas
 const publicDriverApplySchema = z.object({
     name: z.string().trim().min(2).max(120),
@@ -584,14 +646,41 @@ const publicDriverApplySchema = z.object({
 });
 
 const registerDriverSchema = z.object({
-    name: z.string().min(2).max(120),
-    phone: z.string().min(5).max(40),
-    licenseNumber: z.string().max(80).optional(),
-    nidNumber: z.string().max(60).optional(),
-    vehicleAssigned: z.string().max(120).optional(),
+    name: z.string().trim().min(2).max(120),
+    phone: z.string().trim().min(5).max(40),
+    licenseNumber: z.string().trim().max(80).optional().nullable(),
+    licenseExpiry: z.string().trim().max(40).optional().nullable(),
+    nidNumber: z.string().trim().max(60).optional().nullable(),
+    emergencyPhone: z.string().trim().max(40).optional().nullable(),
+    permanentAddress: z.string().trim().max(400).optional().nullable(),
+    presentAddress: z.string().trim().max(400).optional().nullable(),
+    vehicleId: z.string().trim().max(100).optional().nullable(),
+    vehicleAssigned: z.string().trim().max(120).optional().nullable(),
+    photo: safeImageDataOrPath(8_000_000).optional().nullable(),
+    licensePhoto: safeImageDataOrPath(8_000_000).optional().nullable(),
+    nidFront: safeImageDataOrPath(8_000_000).optional().nullable(),
+    nidBack: safeImageDataOrPath(8_000_000).optional().nullable(),
     rating: z.union([z.number(), z.string()]).transform(v => Number(v)).pipe(z.number().min(1).max(5)).optional(),
     status: z.enum(['available', 'on_trip', 'offline', 'suspended']).optional(),
-    organizationId: z.string().max(100).optional(),
+    organizationId: z.string().max(100).optional().nullable(),
+});
+
+const updateDriverSchema = z.object({
+    name: z.string().trim().min(2).max(120).optional(),
+    phone: z.string().trim().min(5).max(40).optional(),
+    licenseNumber: z.string().trim().max(80).optional().nullable(),
+    licenseExpiry: z.string().trim().max(40).optional().nullable(),
+    nidNumber: z.string().trim().max(60).optional().nullable(),
+    emergencyPhone: z.string().trim().max(40).optional().nullable(),
+    permanentAddress: z.string().trim().max(400).optional().nullable(),
+    presentAddress: z.string().trim().max(400).optional().nullable(),
+    vehicleId: z.string().trim().max(100).optional().nullable(),
+    vehicleAssigned: z.string().trim().max(120).optional().nullable(),
+    photo: safeImageDataOrPath(8_000_000).optional().nullable(),
+    licensePhoto: safeImageDataOrPath(8_000_000).optional().nullable(),
+    nidFront: safeImageDataOrPath(8_000_000).optional().nullable(),
+    nidBack: safeImageDataOrPath(8_000_000).optional().nullable(),
+    status: z.enum(['available', 'on_trip', 'offline', 'suspended']).optional(),
 });
 
 const updateDriverStatusSchema = z.object({
@@ -811,6 +900,15 @@ const markPaidSchema = z.object({
     reference: z.string().max(120).optional(),
 });
 
+const createPayoutRequestSchema = z.object({
+    method: z.string().trim().min(2).max(40),
+    accountNumber: z.string().trim().max(80).optional(),
+});
+
+const markPayoutRequestPaidSchema = z.object({
+    reference: z.string().trim().max(120).optional(),
+});
+
 const analyticsEventItemSchema = z.object({
     page: z.string().trim().min(1).max(120),
     section: z.string().trim().min(1).max(120),
@@ -897,9 +995,9 @@ const analyticsContactCustomerSchema = z.object({
     outreachStatus: z.enum(['uncontacted', 'contacted', 'follow_up_needed', 'recovered', 'lost']).optional()
 });
 
-const safePosterImage = z.string().trim().min(1).max(8_000_000).refine(
-    v => !/^data:image\/svg\+xml/i.test(v),
-    'SVG poster uploads are not permitted for security reasons'
+const safePosterImage = safeImageDataOrPath(8_000_000).refine(
+    v => v.trim().length > 0,
+    'Poster image is required'
 );
 
 const customerPosterCreateSchema = z.object({
@@ -1037,7 +1135,7 @@ const exportZipSchema = z.object({
     zipPassword: z.string()
         .refine(v => v.trim().length >= 4 && !/[\r\n\0]/.test(v), 'ZIP password must be at least 4 characters without line breaks')
         .refine(v => Buffer.byteLength(v, 'utf8') <= 64, 'ZIP password must not exceed 64 bytes'),
-    encryptionMethod: z.enum(['zip20', 'aes256']).default('zip20'),
+    encryptionMethod: z.enum(['zip20', 'aes256']).default('aes256'),
     driverIds: z.array(z.string().trim().min(1).max(120)).max(500).optional(),
     ownerIds: z.array(z.string().trim().min(1).max(120)).max(500).optional(),
     lookupQuery: z.string().trim().max(120).optional()
@@ -1065,6 +1163,8 @@ const exportZipSchema = z.object({
 module.exports = {
     validate,
     loginSchema,
+    enable2faSchema,
+    disable2faSchema,
     registerSchema,
     changePasswordSchema,
     forgotPasswordSchema,
@@ -1073,6 +1173,7 @@ module.exports = {
     quoteBookingSchema,
     assignBookingSchema,
     swapDriverSchema,
+    applyOvertimeSchema,
     confirmQuoteSchema,
     calculatePricingSchema,
     staffRegisterSchema,
@@ -1095,8 +1196,11 @@ module.exports = {
     assignUserPasswordSchema,
     createStaffSchema,
     toggleStaffStatusSchema,
+    updateOrganizationSchema,
+    updateRegistryVehicleSchema,
     publicDriverApplySchema,
     registerDriverSchema,
+    updateDriverSchema,
     updateDriverStatusSchema,
     renewDocumentSchema,
     dispatchNearbySchema,
@@ -1127,6 +1231,8 @@ module.exports = {
     createPlanSchema,
     updatePlanSchema,
     markPaidSchema,
+    createPayoutRequestSchema,
+    markPayoutRequestPaidSchema,
     analyticsTrackSchema,
     analyticsOutreachSchema,
     analyticsContactCustomerSchema,

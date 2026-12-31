@@ -2,13 +2,14 @@ const http = require('http');
 const jwt = require('jsonwebtoken');
 const { Server: SocketIOServer } = require('socket.io');
 const app = require('./src/app');
-const { PORT, NODE_ENV, JWT_SECRET, ALLOWED_ORIGINS } = require('./src/config/env');
+const { PORT, NODE_ENV, JWT_SECRET, ALLOWED_ORIGINS, TRUST_PROXY } = require('./src/config/env');
 const bookingsService = require('./src/modules/bookings/bookings.service');
 const driversService = require('./src/modules/drivers/drivers.service');
 const paymentsService = require('./src/modules/payments/payments.service');
 const eventBus = require('./src/infrastructure/eventBus');
 const db = require('./src/config/db');
 const backupManager = require('./src/infrastructure/backupManager');
+const errorTracker = require('./src/infrastructure/errorTracker');
 const emailService = require('./src/infrastructure/emailService');
 const emailEngineService = require('./src/modules/email/email.service');
 const authService = require('./src/modules/auth/auth.service');
@@ -16,19 +17,42 @@ const { resolveVerifiedSession } = require('./src/middlewares/authGuard');
 
 const server = http.createServer(app);
 
-const allowedOrigins = new Set(ALLOWED_ORIGINS.map(o => o.trim()).filter(Boolean));
+// Slowloris & Slow-HTTP DoS Protection (Suricata / ModSecurity / OWASP hardening)
+server.keepAliveTimeout = 15000;
+server.headersTimeout = 16000;
+server.requestTimeout = 30000;
+server.maxHeadersCount = 64;
+server.maxRequestsPerSocket = 200;
 
-// Initialize Enterprise Socket.IO Real-Time Engine
+const allowedOrigins = new Set(ALLOWED_ORIGINS.map(o => String(o || '').trim().replace(/\/+$/, '')).filter(Boolean));
+
+function isSameHostSocketOrigin(req) {
+    const origin = req.headers?.origin;
+    if (!origin) return true;
+    try {
+        const parsed = new URL(origin);
+        const normalizedOrigin = parsed.origin;
+        if (allowedOrigins.has(normalizedOrigin)) return true;
+        const reqHost = String(req.headers?.host || '').split(',')[0].trim().toLowerCase();
+        const xfHost = TRUST_PROXY ? String(req.headers?.['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase() : '';
+        const origHost = String(parsed.host || '').toLowerCase();
+        if (origHost && ((reqHost && origHost === reqHost) || (xfHost && origHost === xfHost))) return true;
+        if (NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedOrigin)) return true;
+        return false;
+    } catch (_) {
+        return false;
+    }
+}
+
+// Initialize Enterprise Socket.IO Real-Time Engine (allows explicit ALLOWED_ORIGINS + safe same-host handshakes)
 const io = new SocketIOServer(server, {
     cors: {
-        origin: (origin, callback) => {
-            if (!origin || allowedOrigins.has(origin)) return callback(null, true);
-            if (NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
-                return callback(null, true);
-            }
-            return callback(new Error('Socket origin not allowed'));
-        },
+        origin: true,
         credentials: true
+    },
+    allowRequest: (req, callback) => {
+        if (isSameHostSocketOrigin(req)) return callback(null, true);
+        return callback('Socket origin not allowed', false);
     }
 });
 
@@ -128,7 +152,12 @@ if (require.main === module) {
         backupManager.stopScheduler();
         emailEngineService.stopScheduler();
         server.close(async () => {
-            try { await db.close(); } catch (_) {}
+            try {
+                if (!db.isPostgres()) {
+                    await db.execute('PRAGMA wal_checkpoint(TRUNCATE);');
+                }
+                await db.close();
+            } catch (_) {}
             console.log('[Server] HTTP, Socket & Database closed cleanly.');
             process.exit(0);
         });
@@ -137,9 +166,11 @@ if (require.main === module) {
     process.on('SIGTERM', shutdown);
     process.on('SIGINT', shutdown);
     process.on('unhandledRejection', (reason) => {
+        errorTracker.capture(reason instanceof Error ? reason : new Error(String(reason)), { unhandled: true, route: 'process:unhandledRejection' });
         console.error('[Server] Unhandled Promise Rejection:', reason?.message || reason);
     });
     process.on('uncaughtException', (err) => {
+        errorTracker.capture(err, { unhandled: true, route: 'process:uncaughtException' });
         console.error('[Server] Uncaught Exception:', err?.message || err);
         shutdown();
     });

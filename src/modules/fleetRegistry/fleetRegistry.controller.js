@@ -75,8 +75,26 @@ class FleetRegistryController {
 
     async listOrganizations(req, res, next) {
         try {
-            const organizations = await fleetRegistryService.listOrganizations();
+            const organizations = await fleetRegistryService.listOrganizations(req.query);
             res.json({ success: true, count: organizations.length, organizations });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async updateOrganization(req, res, next) {
+        try {
+            const organization = await fleetRegistryService.updateOrganization(req.params.id, req.body || {}, req.user);
+            res.json({ success: true, message: 'Organization details updated successfully', organization });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async updateVehicle(req, res, next) {
+        try {
+            const vehicle = await fleetRegistryService.updateVehicle(req.params.id, req.body || {}, req.user);
+            res.json({ success: true, message: 'Vehicle details updated successfully', vehicle });
         } catch (err) {
             next(err);
         }

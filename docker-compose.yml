@@ -24,7 +24,7 @@ services:
       - NODE_ENV=production
       - DB_HOST=postgres-primary
       - REDIS_HOST=redis-cache
-      - JWT_SECRET=ub3r_s3cur3_faang_l3v3l_k3y_9988776655
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in environment}
     depends_on:
       - postgres-primary
       - redis-cache
@@ -38,7 +38,7 @@ services:
       - NODE_ENV=production
       - DB_HOST=postgres-primary
       - RABBITMQ_URL=amqp://rabbitmq
-      - JWT_SECRET=ub3r_s3cur3_faang_l3v3l_k3y_9988776655
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in environment}
     depends_on:
       - postgres-primary
       - rabbitmq
@@ -63,7 +63,7 @@ services:
     image: postgres:15
     environment:
       - POSTGRES_USER=rownaa
-      - POSTGRES_PASSWORD=secure_password
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in environment}
       - POSTGRES_DB=rownaa_db
     volumes:
       - pg-primary-data:/var/lib/postgresql/data
@@ -74,7 +74,7 @@ services:
     image: postgres:15
     environment:
       - POSTGRES_USER=rownaa
-      - POSTGRES_PASSWORD=secure_password
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in environment}
     depends_on:
       - postgres-primary
     networks:
@@ -90,7 +90,7 @@ services:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.7.0
     environment:
       - discovery.type=single-node
-      - xpack.security.enabled=false
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD:?Set ELASTIC_PASSWORD in environment}
     networks:
       - rownaa-net
 
@@ -98,7 +98,7 @@ services:
   rabbitmq:
     image: rabbitmq:3-management-alpine
     ports:
-      - "15672:15672" # Management UI
+      - "127.0.0.1:15672:15672" # Local-only Management UI
     networks:
       - rownaa-net
 
@@ -113,7 +113,7 @@ services:
   grafana:
     image: grafana/grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - prometheus
     networks:

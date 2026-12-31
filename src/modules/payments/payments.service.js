@@ -19,13 +19,17 @@ const PROVIDER_LABELS = {
     nagad: 'Nagad Online Gateway'
 };
 
-function parseBookingPayable(booking) {
+function parseBookingPayable(booking, configuredAdvPct = 20) {
     if (!booking) return 0;
     if (booking.quoteStatus === 'awaiting_quote') return 0;
     if (Number(booking.advanceAmount) > 0) return Number(booking.advanceAmount);
-    if (Number(booking.customerTotalPrice) > 0) return Number(booking.customerTotalPrice);
-    const digits = String(booking.price || '').replace(/[^\d.]/g, '');
-    return Number(digits) || 0;
+    const total = Number(booking.customerTotalPrice) > 0
+        ? Number(booking.customerTotalPrice)
+        : (Number(String(booking.price || '').replace(/[^\d.]/g, '')) || 0);
+    if (total > 0 && (booking.paymentMode === 'cash' || Number(booking.advanceAmount || 0) === 0) && Number(configuredAdvPct) > 0 && Number(configuredAdvPct) < 100) {
+        return Math.round(total * (Number(configuredAdvPct) / 100));
+    }
+    return total;
 }
 
 class PaymentsService {
@@ -209,12 +213,22 @@ class PaymentsService {
                 throw new AppError('Forbidden: You can only submit payment for your own booking', 403);
             }
         }
-        if (booking.paymentStatus === 'paid') {
+        if (['Cancelled', 'Completed'].includes(booking.status)) {
+            throw new AppError(`Cannot submit payment for a ${booking.status} booking`, 400);
+        }
+        const bookingTotalAmt = Number(booking.customerTotalPrice ?? booking.carFare ?? 0);
+        const alreadyPaidAmt = Number(booking.paidAmount || 0);
+        const remainingDueAmt = Math.max(0, Number(booking.driverBalance ?? (bookingTotalAmt - alreadyPaidAmt)));
+        if (booking.paymentStatus === 'paid' && (remainingDueAmt <= 0 || (bookingTotalAmt > 0 && alreadyPaidAmt >= bookingTotalAmt))) {
             throw new AppError('This booking is already marked as paid', 409);
         }
 
         const isCash = payload.provider === 'cash';
-        const expectedAmount = parseBookingPayable(booking);
+        if (isCash && (alreadyPaidAmt > 0 || booking.paymentStatus === 'paid')) {
+            throw new AppError('Advance payment is already verified for this booking; remaining balance is already set as Cash to Driver.', 409);
+        }
+        const configuredAdvPct = Number(settings.financials?.advanceBookingPercent ?? 20);
+        const expectedAmount = parseBookingPayable(booking, configuredAdvPct);
         if (!isCash && booking.quoteStatus === 'awaiting_quote' && !(Number(payload.amount) > 0)) {
             throw new AppError('Quote is awaiting admin pricing before advance payment can be submitted', 400);
         }
@@ -240,6 +254,12 @@ class PaymentsService {
         const methodLabel = PROVIDER_LABELS[payload.provider] || payload.provider;
 
         const created = await db.transaction(async (tx) => {
+            if (!isCash) {
+                await tx.execute(
+                    `UPDATE payments SET deletedAt = ?, updatedAt = ? WHERE bookingId = ? AND mode = 'cash' AND status = 'unpaid' AND deletedAt IS NULL`,
+                    [now, now, booking.id]
+                );
+            }
             const row = await paymentsRepo.create({
                 id: paymentId,
                 bookingId: booking.id,
@@ -256,18 +276,36 @@ class PaymentsService {
                 updatedAt: now
             }, tx);
 
-            await tx.execute(
-                `UPDATE bookings
-                 SET paymentMethod = ?, transactionRef = ?, paymentMode = ?, paymentStatus = ?
-                 WHERE id = ?`,
-                [
-                    methodLabel,
-                    cleanTrxId || booking.transactionRef || null,
-                    mode,
-                    paymentStatus,
-                    booking.id
-                ]
-            );
+            if (isCash) {
+                const cashDriverBalance = Math.max(0, Number(booking.customerTotalPrice ?? booking.carFare ?? 0));
+                await tx.execute(
+                    `UPDATE bookings
+                     SET paymentMethod = ?, transactionRef = ?, paymentMode = ?, paymentStatus = ?,
+                         advancePercent = 0, advanceAmount = 0, driverBalance = ?
+                     WHERE id = ?`,
+                    [
+                        methodLabel,
+                        cleanTrxId || booking.transactionRef || null,
+                        mode,
+                        paymentStatus,
+                        cashDriverBalance,
+                        booking.id
+                    ]
+                );
+            } else {
+                await tx.execute(
+                    `UPDATE bookings
+                     SET paymentMethod = ?, transactionRef = ?, paymentMode = ?, paymentStatus = ?
+                     WHERE id = ?`,
+                    [
+                        methodLabel,
+                        cleanTrxId || booking.transactionRef || null,
+                        mode,
+                        paymentStatus,
+                        booking.id
+                    ]
+                );
+            }
 
             await tx.execute(
                 `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
@@ -341,39 +379,57 @@ class PaymentsService {
 
         const result = await db.transaction(async (tx) => {
             const booking = await bookingsRepo.findById(existing.bookingId, tx);
-            if (!booking) {
+            if (!booking || booking.deletedAt) {
                 throw new AppError('Linked booking not found', 404);
             }
 
             if (action === 'approve') {
-                const updatedPay = await paymentsRepo.updateFields(paymentId, {
-                    status: 'paid',
-                    verifiedBy: adminUser.userId,
-                    verifiedAt: now,
-                    rejectionReason: null,
-                    proofNote: note || existing.proofNote || null,
-                    updatedAt: now
-                }, tx);
+                if (booking.status === 'Cancelled') {
+                    throw new AppError('Cannot approve payment for a Cancelled booking', 409);
+                }
+                const lockRes = await tx.execute(
+                    "UPDATE payments SET status = 'paid', verifiedBy = ?, verifiedAt = ?, rejectionReason = NULL, proofNote = ?, updatedAt = ? WHERE id = ? AND status <> 'paid'",
+                    [adminUser.userId, now, note || existing.proofNote || null, now, paymentId]
+                );
+                if (!lockRes || Number(lockRes.changes || 0) === 0) {
+                    const freshPay = await paymentsRepo.findById(paymentId, tx);
+                    return { payment: freshPay, nextStatus: booking.status, alreadySettled: true };
+                }
+                const updatedPay = await paymentsRepo.findById(paymentId, tx);
 
                 const nextStatus = booking.status === 'Pending' ? 'Confirmed' : booking.status;
                 const nextQuoteStatus = ((booking.quoteStatus === 'priced' || booking.quoteStatus === 'quoted') && (Number(booking.advanceAmount) > 0 || booking.serviceType === 'event_wedding'))
                     ? 'confirmed'
                     : booking.quoteStatus;
 
+                const totalPaidRow = await tx.queryOne(
+                    "SELECT COALESCE(SUM(amount), 0) AS paidTotal FROM payments WHERE bookingId = ? AND status = 'paid' AND deletedAt IS NULL",
+                    [booking.id]
+                );
+                const totalPaidAmt = Number(totalPaidRow?.paidTotal || existing.amount || 0);
+                const totalCustomerDue = Number(booking.customerTotalPrice ?? booking.carFare ?? 0);
+                const updatedDriverBalance = totalCustomerDue > 0
+                    ? Math.max(0, totalCustomerDue - totalPaidAmt)
+                    : Number(booking.driverBalance || 0);
+
+                const nextPayMode = existing.mode === 'cash' ? 'cash' : 'manual';
                 await tx.execute(
                     `UPDATE bookings
                      SET paymentStatus = 'paid',
-                         paymentMode = 'manual',
+                         paymentMode = ?,
                          paymentMethod = ?,
                          transactionRef = ?,
                          status = ?,
-                         quoteStatus = ?
+                         quoteStatus = ?,
+                         driverBalance = ?
                      WHERE id = ?`,
                     [
+                        nextPayMode,
                         methodLabel,
                         existing.transactionId || booking.transactionRef || null,
                         nextStatus,
                         nextQuoteStatus,
+                        updatedDriverBalance,
                         booking.id
                     ]
                 );
@@ -406,11 +462,16 @@ class PaymentsService {
                 updatedAt: now
             }, tx);
 
+            const otherPaidRow = await tx.queryOne(
+                "SELECT COALESCE(SUM(amount), 0) AS paidTotal FROM payments WHERE bookingId = ? AND status = 'paid' AND deletedAt IS NULL",
+                [booking.id]
+            );
+            const nextPayStatusAfterReject = Number(otherPaidRow?.paidTotal || 0) > 0 ? 'paid' : 'rejected';
             await tx.execute(
                 `UPDATE bookings
-                 SET paymentStatus = 'rejected', paymentMode = 'manual'
+                 SET paymentStatus = ?, paymentMode = 'manual'
                  WHERE id = ?`,
-                [booking.id]
+                [nextPayStatusAfterReject, booking.id]
             );
 
             if (booking.customerId) {
@@ -456,6 +517,88 @@ class PaymentsService {
         return { payment: result.payment, booking: updatedBooking };
     }
 
+    async settleRemainingBalance(bookingId, { method = 'cash', note = '' } = {}, adminUser) {
+        if (adminUser?.role !== 'admin') {
+            throw new AppError('Forbidden: Admin access required to settle remaining trip balance', 403);
+        }
+        const booking = await bookingsRepo.findById(bookingId);
+        if (!booking || booking.deletedAt) {
+            throw new AppError('Booking not found', 404);
+        }
+        if (booking.status === 'Cancelled') {
+            throw new AppError('Cannot settle balance for a Cancelled booking', 409);
+        }
+        const totalDue = Number(booking.customerTotalPrice ?? booking.carFare ?? 0)
+            || (parseInt(String(booking.price || '0').replace(/[^0-9]/g, ''), 10) || 0);
+        const alreadyPaid = Number(booking.paidAmount || 0);
+        const remaining = Math.max(0, totalDue - alreadyPaid);
+        if (remaining <= 0) {
+            return { alreadySettled: true, booking };
+        }
+
+        const now = new Date().toISOString();
+        const paymentId = `pay-${randomUUID().slice(0, 12)}`;
+        const provider = ['cash', 'bkash_manual', 'nagad_manual', 'bank_manual'].includes(method) ? method : 'cash';
+        const mode = provider === 'cash' ? 'cash' : 'manual';
+        const trxRef = `FINAL-${booking.id.slice(0, 8).toUpperCase()}`;
+
+        const createdPay = await db.transaction(async (tx) => {
+            const payRow = await paymentsRepo.create({
+                id: paymentId,
+                bookingId: booking.id,
+                customerId: booking.customerId || null,
+                amount: remaining,
+                currency: 'BDT',
+                mode,
+                provider,
+                status: 'paid',
+                senderPhone: booking.customerPhone || null,
+                transactionId: trxRef,
+                proofNote: note ? String(note).slice(0, 300) : 'Final balance paid on trip completion',
+                verifiedBy: adminUser.userId,
+                verifiedAt: now,
+                createdAt: now,
+                updatedAt: now
+            }, tx);
+
+            if (provider === 'cash') {
+                await tx.execute(
+                    `UPDATE bookings SET paymentStatus = 'paid' WHERE id = ?`,
+                    [booking.id]
+                );
+            } else {
+                await tx.execute(
+                    `UPDATE bookings SET paymentStatus = 'paid', driverBalance = 0 WHERE id = ?`,
+                    [booking.id]
+                );
+            }
+
+            if (booking.customerId) {
+                await tx.execute(
+                    `INSERT INTO notifications (id, userId, title, message, type, isRead, createdAt)
+                     VALUES (?, ?, ?, ?, 'success', 0, ?)`,
+                    [
+                        `notif-${randomUUID().slice(0, 8)}`,
+                        booking.customerId,
+                        'Final Trip Payment Confirmed',
+                        `Your remaining balance of ৳${remaining.toLocaleString()} for Booking #${booking.id.slice(0, 8)} has been confirmed. Your invoice is now marked PAID.`,
+                        now
+                    ]
+                );
+            }
+            return payRow;
+        });
+
+        const updatedBooking = await bookingsRepo.findById(booking.id);
+        if (this.io && updatedBooking) {
+            const evt = { id: updatedBooking.id, status: updatedBooking.status, paymentStatus: updatedBooking.paymentStatus };
+            this.io.to('admin').emit('booking_updated', evt);
+            if (updatedBooking.customerId) this.io.to(`user_${updatedBooking.customerId}`).emit('booking_updated', evt);
+            if (updatedBooking.ownerId) this.io.to(`owner_${updatedBooking.ownerId}`).emit('booking_updated', evt);
+        }
+        return { payment: createdPay, booking: updatedBooking };
+    }
+
     async initGatewayPayment({ bookingId, provider, amount, returnPage = 'checkout' }, user, clientIp = '127.0.0.1') {
         const settings = await platformService.getSettings();
         const payCfg = settings.payments || {};
@@ -486,7 +629,13 @@ class PaymentsService {
                 throw new AppError('Forbidden: You can only pay for your own booking', 403);
             }
         }
-        if (booking.paymentStatus === 'paid') {
+        if (['Cancelled', 'Completed'].includes(booking.status)) {
+            throw new AppError(`Cannot initiate payment for a ${booking.status} booking`, 400);
+        }
+        const gwTotalAmt = Number(booking.customerTotalPrice ?? booking.carFare ?? 0);
+        const gwPaidAmt = Number(booking.paidAmount || 0);
+        const gwRemaining = Math.max(0, Number(booking.driverBalance ?? (gwTotalAmt - gwPaidAmt)));
+        if (booking.paymentStatus === 'paid' && (gwRemaining <= 0 || (gwTotalAmt > 0 && gwPaidAmt >= gwTotalAmt))) {
             throw new AppError('This booking has already been paid', 409);
         }
         if (booking.quoteStatus === 'awaiting_quote') {
@@ -643,6 +792,16 @@ class PaymentsService {
                     ? 'confirmed'
                     : booking.quoteStatus;
 
+                const totalPaidRow = await tx.queryOne(
+                    "SELECT COALESCE(SUM(amount), 0) AS paidTotal FROM payments WHERE bookingId = ? AND status = 'paid'",
+                    [booking.id]
+                );
+                const totalPaidAmt = Number(totalPaidRow?.paidTotal || freshPay.amount || 0);
+                const totalCustomerDue = Number(booking.customerTotalPrice ?? booking.carFare ?? 0);
+                const updatedDriverBalance = totalCustomerDue > 0
+                    ? Math.max(0, totalCustomerDue - totalPaidAmt)
+                    : Number(booking.driverBalance || 0);
+
                 await tx.execute(
                     `UPDATE bookings
                      SET paymentStatus = 'paid',
@@ -650,9 +809,10 @@ class PaymentsService {
                          paymentMethod = ?,
                          transactionRef = ?,
                          status = ?,
-                         quoteStatus = ?
+                         quoteStatus = ?,
+                         driverBalance = ?
                      WHERE id = ?`,
-                    [methodLabel, trxRef, nextStatus, nextQuoteStatus, booking.id]
+                    [methodLabel, trxRef, nextStatus, nextQuoteStatus, updatedDriverBalance, booking.id]
                 );
 
                 if (booking.customerId) {

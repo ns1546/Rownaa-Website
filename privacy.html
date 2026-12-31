@@ -1,158 +1,101 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0c0a09" />
-  <link rel="manifest" href="manifest.json" />
-  <title>Privacy &amp; Security Policy — Rownaa Bangladesh</title>
-  <meta name="description"
-    content="How Rownaa Technologies protects passenger records, chauffeur location data, and session credentials across Bangladesh." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Figtree:ital,wght@0,300..800;1,300..800&family=IBM+Plex+Mono:wght@400;500&display=swap"
-    rel="stylesheet" />
-  <link rel="stylesheet" href="css/mobile-app.css?v=5" />
-  <link rel="stylesheet" href="css/uber-theme.css?v=44" />
-  <script src="js/auth.js"></script>
-  <script src="js/mobile-ux.js?v=4" defer></script>
-  <script src="js/subnav.js?v=4" defer></script>
-  <script src="js/site-media.js" defer></script>
+  <title>Privacy &amp; Data Protection Policy — Rownaa</title>
   <link rel="icon" type="image/png" href="assets/rownaa-logo.png" />
+  <link rel="stylesheet" href="css/mobile-app.css?v=6" />
+  <script src="js/mobile-ux.js?v=6" defer></script>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --card: #14181f;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #d4ff00;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font-weight: 800; font-size: 1.1rem; }
+    .brand img { width: 32px; height: 32px; border-radius: 6px; object-fit: contain; }
+    .back-link { color: var(--accent); text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+    main { max-width: 960px; margin: 32px auto; padding: 0 20px 60px; }
+    h1 { font-size: 2rem; margin: 0 0 8px; }
+    .updated { color: var(--muted); font-size: 0.9rem; margin-bottom: 28px; }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+    }
+    h2 { margin: 0 0 10px; font-size: 1.15rem; color: var(--accent); }
+    p, li { color: #d1d5db; font-size: 0.95rem; }
+    ul { padding-left: 20px; margin: 8px 0 0; }
+  </style>
 </head>
-
-<body class="uber-theme">
-
-  <header class="rn-subnav" id="site-nav">
-    <div class="uber-container rn-subnav-inner">
-      <a href="index.html" class="pwh-brand">
-        <img src="assets/rownaa-logo.png" alt="Rownaa" class="rn-brand-logo" width="407" height="269" />
-      </a>
-      <nav class="rn-subnav-links" aria-label="Primary navigation">
-        <a href="services.html">Services</a>
-        <a href="find-cars.html">Fleet</a>
-        <a href="for-owners.html">For owners</a>
-        <a href="drive-with-us.html">Drive with us</a>
-        <a href="corporate.html">Corporate</a>
-        <a href="how-it-works.html">How it works</a>
-      </nav>
-      <div class="rn-subnav-actions">
-        <a href="login-sliding.html" class="rn-subnav-ghost">Log in</a>
-        <a href="register.html" class="rn-subnav-solid">Get started</a>
-        <button type="button" class="pwh-burger" id="rn-menu-btn" aria-label="Open menu" aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <line x1="4" y1="8" x2="20" y2="8" />
-            <line x1="4" y1="16" x2="20" y2="16" />
-          </svg>
-        </button>
-      </div>
-    </div>
+<body>
+  <header>
+    <a class="brand" href="index.html">
+      <img src="assets/rownaa-logo.png" alt="Rownaa Logo" />
+      <span>ROWNAA</span>
+    </a>
+    <a class="back-link" href="index.html">Back to Home</a>
   </header>
 
-  <main id="main-content">
-    <section class="rn-subhero rn-subhero--stone">
-      <div class="uber-container">
-        <span class="rn-wl-eyebrow">LEGAL &amp; DATA PROTECTION · EFFECTIVE 2026</span>
-        <h1 class="rn-subhero-title">Privacy &amp; <strong>security policy.</strong></h1>
-        <p class="rn-subhero-sub">How Rownaa Technologies collects, encrypts, and safeguards rider, chauffeur, and fleet owner information across all 64 districts.</p>
-      </div>
+  <main>
+    <h1>Privacy &amp; Data Protection Policy</h1>
+    <p class="updated">Plain-English summary of how Rownaa protects your personal information, trips, and payment records.</p>
+
+    <section>
+      <h2>1. Information We Collect</h2>
+      <ul>
+        <li><strong>Account Details:</strong> Name, email address, phone number, and encrypted password hash (we never store plain-text passwords).</li>
+        <li><strong>Booking &amp; Trip Details:</strong> Pickup and drop-off addresses, selected vehicle category, trip date/time, and payment settlement records.</li>
+        <li><strong>Partner &amp; Driver Verification (KYC):</strong> National ID (NID), driving license, and BRTA vehicle documents submitted by car owners and drivers.</li>
+      </ul>
     </section>
 
-    <section class="uber-section uber-section--white">
-      <div class="uber-container">
-        <article class="rn-legal-article">
-          <section class="rn-legal-block">
-            <span class="rn-legal-num">01</span>
-            <div>
-              <h2>Passenger data protection</h2>
-              <p>Rider records, pickup and drop-off addresses, flight numbers, and contact details are encrypted in transit over TLS and stored securely. We collect only the information required to dispatch your chauffeur, issue digital VAT invoices, and provide 24/7 trip support.</p>
-            </div>
-          </section>
+    <section>
+      <h2>2. How We Protect Your Data</h2>
+      <ul>
+        <li><strong>Strong Encryption:</strong> Sensitive KYC/NID fields and automated database backups are encrypted using AES-256-GCM.</li>
+        <li><strong>Protected Login Sessions:</strong> Sessions use secure HttpOnly cookies that cannot be read by browser scripts and are invalidated immediately on the server when you log out.</li>
+        <li><strong>Strict Role Isolation:</strong> Customers only see their own bookings and payments; partners and drivers only see their own vehicles, assigned trips, and earnings.</li>
+        <li><strong>Active Firewall &amp; Tamper-Evident Logs:</strong> Automated firewall filtering, brute-force IP banning, magic-byte file verification, and cryptographically signed audit logs protect all accounts.</li>
+      </ul>
+    </section>
 
-          <section class="rn-legal-block">
-            <span class="rn-legal-num">02</span>
-            <div>
-              <h2>Chauffeur &amp; trip location sharing</h2>
-              <p>Trip coordinates and contact numbers are shared strictly during active dispatched bookings between the customer, the assigned chauffeur, the vehicle's registered fleet owner, and Rownaa operations. Location access ends automatically once a trip is completed.</p>
-            </div>
-          </section>
+    <section>
+      <h2>3. Your Privacy Rights &amp; Self-Service Controls</h2>
+      <p>Every signed-in customer can exercise these rights directly from the <strong>Customer Panel → Profile &amp; Security</strong> section:</p>
+      <ul>
+        <li><strong>Download Your Data:</strong> Export a complete copy of your profile, bookings, payments, reviews, and notifications at any time.</li>
+        <li><strong>Delete Your Account:</strong> Deactivate and anonymize your personal profile information directly (settled financial receipts and invoices are retained securely for statutory accounting compliance).</li>
+      </ul>
+    </section>
 
-          <section class="rn-legal-block">
-            <span class="rn-legal-num">03</span>
-            <div>
-              <h2>Credential &amp; MFS handling</h2>
-              <p>Authenticated sessions use HttpOnly, Secure cookies. Rownaa never stores your bKash, Nagad, or banking PINs, passcodes, or card CVV numbers. Advance 20% confirmations are processed with transaction reference verification only.</p>
-            </div>
-          </section>
-
-          <section class="rn-legal-block">
-            <span class="rn-legal-num">04</span>
-            <div>
-              <h2>KYC document retention &amp; deletion</h2>
-              <p>Chauffeur National IDs (NID), BRTA driving licenses, and fleet fitness/tax-token documents are reviewed solely for safety compliance. You may request account export or deletion anytime by emailing <a href="mailto:support@rownaa.com" class="rn-wl-text-link">support@rownaa.com</a>.</p>
-            </div>
-          </section>
-        </article>
-
-        <div class="rn-bolt-actions" style="margin-top:40px;">
-          <a href="terms.html" class="rn-wl-btn rn-wl-btn--light">READ TERMS OF SERVICE</a>
-          <a href="index.html" class="rn-wl-text-link">Back to home →</a>
-        </div>
-      </div>
+    <section>
+      <h2>4. Data Retention &amp; Contact</h2>
+      <p>We keep operational and payment records only as long as required to provide mobility services, resolve disputes, and comply with tax and financial laws. For privacy inquiries, contact Rownaa Support through the official support channels listed on our homepage.</p>
     </section>
   </main>
-
-  <footer class="site-footer">
-    <div class="sf-top">
-      <div class="sf-header-row">
-        <div class="sf-brand-wrap">
-          <img src="assets/rownaa-logo.png" alt="Rownaa" class="rn-footer-logo" width="407" height="269" />
-        </div>
-        <p class="sf-brand-desc">Chauffeur-driven sedans, Noah, HiAce &amp; 24/7 ambulance dispatch across 64 districts of Bangladesh.</p>
-      </div>
-      <div class="sf-nav-groups">
-        <div class="sf-group">
-          <h5>Company</h5>
-          <a href="index.html">Home</a>
-          <a href="how-it-works.html">How it works</a>
-          <a href="corporate.html">Corporate mobility</a>
-          <a href="mailto:support@rownaa.com">Support</a>
-        </div>
-        <div class="sf-group">
-          <h5>Services</h5>
-          <a href="services.html">All services</a>
-          <a href="find-cars.html?service=airport">Airport transfer</a>
-          <a href="find-cars.html?service=hourly">Hourly rental</a>
-          <a href="find-cars.html?service=intercity">Intercity travel</a>
-        </div>
-        <div class="sf-group">
-          <h5>Drive and fleet</h5>
-          <a href="for-owners.html">For fleet owners</a>
-          <a href="drive-with-us.html">Drive with us</a>
-          <a href="owner-register.html">Register your car</a>
-          <a href="driver-register.html">Apply as chauffeur</a>
-        </div>
-        <div class="sf-group">
-          <h5>Account</h5>
-          <a href="login-sliding.html">Log in</a>
-          <a href="register.html">Sign up</a>
-          <a href="customer-panel.html">Customer dashboard</a>
-          <a href="invoice.html">Invoice lookup</a>
-        </div>
-      </div>
-    </div>
-    <div class="sf-bottom">
-      <span>© 2026 Rownaa Technologies, Bangladesh</span>
-      <span class="sf-dev-credit">Developed by <a href="https://www.facebook.com/EvoRiseSolutions/" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;">EvoRise Solutions</a></span>
-      <div class="sf-legal-links">
-        <a href="privacy.html">Privacy</a>
-        <a href="terms.html">Terms</a>
-      </div>
-    </div>
-  </footer>
-
 </body>
-
 </html>

@@ -51,7 +51,10 @@ class SmsService {
     async _sendViaGateway({ number, message }) {
         const cfg = env.SMS || {};
         const provider = String(cfg.provider || 'bulksmsbd').toLowerCase();
-        const endpoint = cfg.baseUrl || 'http://bulksmsbd.net/api/smsapi';
+        const endpoint = cfg.baseUrl || 'https://bulksmsbd.net/api/smsapi';
+        if (env.NODE_ENV === 'production' && !/^https:\/\//i.test(endpoint)) {
+            throw new Error('Insecure SMS gateway URL blocked in production: HTTPS is required.');
+        }
 
         if (provider === 'bulksmsbd' || endpoint.includes('bulksmsbd')) {
             const body = new URLSearchParams({

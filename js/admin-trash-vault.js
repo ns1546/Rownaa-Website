@@ -82,9 +82,17 @@
     if (tds.length <= 1 && tr.querySelector('td[colspan]')) return null;
 
     const attrCandidates = [
-      'data-booking-id', 'data-vehicle-id', 'data-driver-id', 'data-org-id',
-      'data-user-id', 'data-payment-id', 'data-voucher-id', 'data-review-id',
-      'data-session-id', 'data-notif-id', 'data-id', 'data-ca-session'
+      'data-booking-id', 'data-bk-id', 'data-bid',
+      'data-vehicle-id', 'data-veh-id',
+      'data-driver-id', 'data-drv-id',
+      'data-org-id', 'data-biz-id',
+      'data-user-id', 'data-uid', 'data-cust-id',
+      'data-payment-id', 'data-pay-id',
+      'data-voucher-id', 'data-vch-id',
+      'data-review-id', 'data-rev-id',
+      'data-session-id', 'data-ca-session',
+      'data-notif-id', 'data-ntf-id',
+      'data-id', 'data-record-id'
     ];
     for (const attr of attrCandidates) {
       const el = tr.querySelector(`[${attr}]`);
@@ -96,21 +104,25 @@
 
     // Parse inline onclick / onchange IDs from buttons or links inside the row
     const actionEls = tr.querySelectorAll('[onclick], [onchange]');
-    const idPrefixRe = /['"`]((?:bk|pay|drv|org|veh|car|usr|adm|cust|own|vch|rev|ntf|sess|pst|poster|admin|owner|driver)[-_A-Za-z0-9]{2,})['"`]/i;
+    const idPrefixRe = /['"`]((?:bk|bkg|pay|drv|org|biz|veh|car|usr|adm|stf|cust|own|vch|rev|notif|ntf|sess|pst|poster|admin|owner|driver)[-_A-Za-z0-9]{2,})['"`]/i;
     for (const el of actionEls) {
       const code = el.getAttribute('onclick') || el.getAttribute('onchange') || '';
       const m = code.match(idPrefixRe);
       if (m && m[1]) return m[1];
     }
 
-    // Fallback: look for first <code> tag or first cell ID token (e.g. bk-1234, car-12, etc.)
+    // Fallback: look for first <code> tag, UUID token, or prefixed ID token anywhere in the row text
     const codeEl = tr.querySelector('code');
     if (codeEl && codeEl.textContent.trim().length >= 3) {
       return codeEl.textContent.trim();
     }
 
+    const rowText = (tr.textContent || '').trim();
+    const uuidMatch = rowText.match(/\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i);
+    if (uuidMatch && uuidMatch[1]) return uuidMatch[1];
+
     const firstText = (tds[0]?.textContent || '').trim();
-    const tokenMatch = firstText.match(/\b((?:bk|pay|drv|org|veh|car|usr|vch|rev|ntf|sess|pst)[-_A-Za-z0-9]{2,})\b/i);
+    const tokenMatch = firstText.match(/\b((?:bk|bkg|pay|drv|org|biz|veh|car|usr|adm|stf|vch|rev|notif|ntf|sess|pst)[-_A-Za-z0-9]{2,}|[0-9a-f]{8}-[0-9a-f-]{12,})\b/i);
     if (tokenMatch && tokenMatch[1]) return tokenMatch[1];
 
     // Special case: analytics session IDs sometimes use uuid/session strings in row attributes
@@ -207,6 +219,22 @@
         font-size: 0.84rem;
         max-width: 420px;
       }
+      #pnl-trash .card {
+        background: var(--bg-panel, #111319);
+        border: 1px solid var(--border-subtle, rgba(255,255,255,0.1));
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      #pnl-trash .card-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border-subtle, rgba(255,255,255,0.08));
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      #pnl-trash .card-title { font-size: 1.05rem; font-weight: 800; color: var(--text-primary); }
+      #pnl-trash .card-subtitle { font-size: 0.8rem; color: var(--text-tertiary); margin-top: 2px; }
+      #pnl-trash .card-body { padding: 16px 20px; }
       .rownaa-poster-cb-wrap {
         position: absolute;
         bottom: 10px;
@@ -270,7 +298,15 @@
     `;
   }
 
+  function hasTrashCap() {
+    if (typeof window._adminHasCap === 'function') return window._adminHasCap('trash_manage');
+    const caps = window._adminStaffCapabilities;
+    if (!Array.isArray(caps)) return true;
+    return caps.includes('*') || caps.includes('trash_manage');
+  }
+
   function decorateTable(tbodyId, entityType) {
+    if (!hasTrashCap()) return;
     const tbody = document.getElementById(tbodyId);
     if (!tbody) return;
     const table = tbody.closest('table');
@@ -400,7 +436,7 @@
   function installObserver() {
     if (state.observerInstalled) return;
     state.observerInstalled = true;
-    const root = document.querySelector('.main-content') || document.body;
+    const root = document.querySelector('.main-wrapper') || document.querySelector('.main-content') || document.body;
     const obs = new MutationObserver((mutations) => {
       if (decorating) return;
       let touchesTable = false;
@@ -425,10 +461,11 @@
   function refreshAllAdminSections() {
     const fns = [
       'renderAdminDashboardKPIs', 'renderAdminBookings', 'renderInventory',
-      'renderAdminBusiness', 'renderAdminFleetRegistry', 'renderAdminCustomers',
-      'renderAllSystemUsers', 'renderAdminPayments', 'renderAdminVouchers',
-      'renderAdminExperience', 'renderAdminCustomerAnalytics', 'renderAdminPostersManager',
-      'renderAdminNotificationsArchive', 'refreshLiveDispatchMetrics'
+      'renderAdminBusiness', 'loadFleetVehicles', 'loadFleetDrivers', 'loadFleetOrganizations',
+      'renderAdminCustomerList', 'renderAllSystemUsers', 'renderAdminPayments',
+      'renderAdminCustomerPayments', 'renderAdminPayoutRequests',
+      'renderAdminVouchers', 'renderAdminExperience', 'renderAdminCustomerAnalytics',
+      'renderAdminPostersManager', 'renderAdminNotificationArchive', 'refreshLiveDispatchMetrics'
     ];
     for (const fn of fns) {
       try {
@@ -568,6 +605,7 @@
   };
 
   async function refreshTrashBadge() {
+    if (!hasTrashCap()) return;
     try {
       const res = await fetch('/api/trash?entityType=all', {
         credentials: 'include',

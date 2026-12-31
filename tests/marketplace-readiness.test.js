@@ -263,6 +263,18 @@ describe('Marketplace Production Readiness & Full-System Integration Suite', () 
             expect(searchRes.body.data.length).toBe(1);
             expect(searchRes.body.data[0].id).toBe(testBookingId);
 
+            // Transition booking to Completed before payout settlement
+            await request(app)
+                .patch(`/api/bookings/${testBookingId}/status`)
+                .set('Cookie', adminCookie)
+                .send({ status: 'Confirmed' })
+                .expect(200);
+            await request(app)
+                .patch(`/api/bookings/${testBookingId}/status`)
+                .set('Cookie', adminCookie)
+                .send({ status: 'Completed' })
+                .expect(200);
+
             const payRes = await request(app)
                 .post(`/api/payouts/${testBookingId}/mark-paid`)
                 .set('Cookie', adminCookie)

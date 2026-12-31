@@ -98,13 +98,23 @@ class NotificationsRepository {
 
     async deleteOne(id, userId) {
         const { clause, params } = this._userFilterClause(userId);
-        const res = await db.execute(`DELETE FROM notifications WHERE id = ? AND ${clause}`, [id, ...params]);
+        const now = new Date().toISOString();
+        const actor = Array.isArray(userId) ? (userId[0] || 'system') : (userId || 'system');
+        const res = await db.execute(
+            `UPDATE notifications SET deletedAt = ?, deletedBy = ? WHERE id = ? AND deletedAt IS NULL AND ${clause}`,
+            [now, actor, id, ...params]
+        );
         return Boolean(res && res.changes > 0);
     }
 
     async clearAll(userId, filters = {}) {
         const { whereSql, params } = this._buildFilterConditions(userId, filters);
-        const res = await db.execute(`DELETE FROM notifications WHERE ${whereSql}`, params);
+        const now = new Date().toISOString();
+        const actor = Array.isArray(userId) ? (userId[0] || 'system') : (userId || 'system');
+        const res = await db.execute(
+            `UPDATE notifications SET deletedAt = ?, deletedBy = ? WHERE ${whereSql}`,
+            [now, actor, ...params]
+        );
         return Number(res?.changes || 0);
     }
 }

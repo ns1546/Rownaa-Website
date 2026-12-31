@@ -1460,6 +1460,22 @@
       flex-wrap: wrap;
     }
 
+    .file-url-row {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+    }
+    .file-url-row .f-input {
+      width: 100%;
+    }
+    .file-url-row input[type="file"] {
+      width: 100%;
+      max-width: 100%;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
     .modal-close-btn {
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1947,6 +1963,11 @@
         <a href="javascript:void(0)" role="button" class="nav-item" onclick="switchTab('cars', this); return false;">
           <i class="ph ph-car-profile"></i> My Cars
         </a>
+        <a href="javascript:void(0)" role="button" class="nav-item" onclick="switchTab('drivers', this); return false;">
+          <i class="ph ph-steering-wheel"></i> Drivers
+          <span id="owner-sidebar-drivers-badge"
+            style="margin-left:auto; background:rgba(255,255,255,0.12); color:var(--text-primary); font-size:0.7rem; padding:2px 8px; border-radius:10px; font-weight:700; display:none">0</span>
+        </a>
         <a href="javascript:void(0)" role="button" class="nav-item"
           onclick="switchTab('earnings', this); return false;">
           <i class="ph ph-wallet"></i> Earnings
@@ -1982,6 +2003,8 @@
           id="owner-mobile-booking-badge" class="mn-badge" data-count="0" style="display:none">0</span></button>
       <button type="button" class="mn-item" onclick="switchTab('cars', null, this)"><i
           class="ph ph-car-profile mn-icon"></i><span class="mn-label">Cars</span></button>
+      <button type="button" class="mn-item" onclick="switchTab('drivers', null, this)"><i
+          class="ph ph-steering-wheel mn-icon"></i><span class="mn-label">Drivers</span></button>
       <button type="button" class="mn-item" onclick="switchTab('earnings', null, this)"><i
           class="ph ph-wallet mn-icon"></i><span class="mn-label">Earnings</span></button>
       <button type="button" class="mn-item" onclick="switchTab('profile', null, this)"><i
@@ -2011,7 +2034,7 @@
               style="padding:14px 16px; font-weight:700; border-bottom:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:center;">
               <span>Notifications</span>
               <button type="button" class="btn-icon" aria-label="Close notifications" style="border:none"
-                onclick="toggleOwnerNotifs()"><i class="ph ph-x"></i></button>
+                onclick="toggleOwnerNotifs()">&times;</button>
             </div>
             <div id="notif-list"
               style="max-height:300px; overflow-y:auto; display:flex; flex-direction:column; padding:8px;">
@@ -2062,26 +2085,45 @@
                 <i class="ph-bold ph-plus" style="font-size:1.1rem;"></i>
                 <span style="font-size:0.68rem; font-weight:800;">Add Car</span>
               </button>
+              <button type="button" class="m-app-partner-pill"
+                style="border-color:rgba(212,255,0,0.45); color:var(--accent); align-items:center; justify-content:center; text-align:center;"
+                onclick="openAddDriverModal()">
+                <i class="ph-bold ph-user-plus" style="font-size:1.1rem;"></i>
+                <span style="font-size:0.68rem; font-weight:800;">Add Driver</span>
+              </button>
             </div>
           </div>
         </div>
 
-        <div class="page-heading animate-slide m-app-desktop-only">
-          <h1 class="ph-title" id="owner-welcome">Hello, Partner.</h1>
-          <p class="ph-subtitle" id="owner-home-subtitle">Your account is Active. Here are your live booking requests.
-          </p>
+        <div class="page-heading animate-slide m-app-desktop-only"
+          style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;">
+          <div>
+            <h1 class="ph-title" id="owner-welcome">Hello, Partner.</h1>
+            <p class="ph-subtitle" id="owner-home-subtitle">Your account is Active. Here are your live booking requests.
+            </p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-accent btn-sm" onclick="openAddVehicleModal()"><i
+                class="ph-bold ph-plus"></i> Add Car</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openAddDriverModal()"><i
+                class="ph-bold ph-user-plus"></i> Add Driver</button>
+          </div>
         </div>
 
         <!-- Flash Profile Incomplete KYC Gate Banner -->
-        <div class="alert-banner animate-slide d-1" id="owner-flash-kyc-banner" style="display:none; border-color:rgba(245,158,11,0.45); background:rgba(245,158,11,0.10);">
+        <div class="alert-banner animate-slide d-1" id="owner-flash-kyc-banner"
+          style="display:none; border-color:rgba(245,158,11,0.45); background:rgba(245,158,11,0.10);">
           <div class="ab-content">
             <i class="ph-fill ph-shield-warning" style="color:#f59e0b;"></i>
             <div>
-              <div style="font-size:1rem; font-weight:800; color:#fbbf24;">⚡ Flash Profile Incomplete — Action Required Before Customer Rides</div>
-              <div style="font-size:0.84rem; font-weight:400; margin-top:2px" id="owner-flash-kyc-msg">Complete your NID, Driving License, Address, Payout &amp; Vehicle BRTA documents to receive customer bookings.</div>
+              <div style="font-size:1rem; font-weight:800; color:#fbbf24;">⚡ Flash Profile Incomplete — Action Required
+                Before Customer Rides</div>
+              <div style="font-size:0.84rem; font-weight:400; margin-top:2px" id="owner-flash-kyc-msg">Complete your
+                NID, Driving License, Address, Payout &amp; Vehicle BRTA documents to receive customer bookings.</div>
             </div>
           </div>
-          <button type="button" class="btn btn-primary" onclick="openCompleteFlashProfileModal()">Complete KYC Profile →</button>
+          <button type="button" class="btn btn-primary" onclick="openCompleteFlashProfileModal()">Complete KYC Profile
+            →</button>
         </div>
 
         <!-- Expiry Alert (Dynamically populated from vehicle documentsJson) -->
@@ -2270,8 +2312,11 @@
             <h1 class="ph-title">My Fleet.</h1>
             <p class="ph-subtitle">Manage your registered vehicles and documents.</p>
           </div>
-          <button type="button" class="btn btn-accent m-app-desktop-only" onclick="openAddVehicleModal()">+ Add
-            Vehicle</button>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;" class="m-app-desktop-only">
+            <button type="button" class="btn btn-outline" onclick="openAddDriverModal()"><i
+                class="ph-bold ph-user-plus"></i> Add Driver</button>
+            <button type="button" class="btn btn-accent" onclick="openAddVehicleModal()">+ Add Vehicle</button>
+          </div>
         </div>
 
         <!-- Compact 1-Row Mobile Search + Filter + Add Bar (<= 768px) -->
@@ -2334,7 +2379,7 @@
                 Approval. Only Admin-approved vehicles receive bookings.</p>
             </div>
             <button type="button" class="modal-close-btn" aria-label="Close Register Vehicle Modal"
-              onclick="document.getElementById('addVehicleModal').style.display='none'"><i class="ph ph-x"></i></button>
+              onclick="document.getElementById('addVehicleModal').style.display='none'">&times;</button>
           </div>
 
           <div style="display:flex; flex-direction:column; gap:16px;">
@@ -2730,20 +2775,215 @@
         </div>
       </div>
 
+      <!-- ===================== PANEL: DRIVERS ===================== -->
+      <div class="panel" id="pnl-drivers">
+        <div class="page-heading animate-slide cars-header-row m-hide-heading-text">
+          <div>
+            <h1 class="ph-title">My Drivers. <span id="owner-drivers-count-chip" class="status-badge active"
+                style="font-size:0.85rem;vertical-align:middle;margin-left:8px;">0 Drivers</span></h1>
+            <p class="ph-subtitle">Add, view, edit, and manage drivers linked to your fleet or agency.</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;" class="m-app-desktop-only">
+            <button type="button" class="btn btn-outline" onclick="openAddVehicleModal()"><i
+                class="ph-bold ph-plus"></i> Add Car</button>
+            <button type="button" class="btn btn-accent" onclick="openAddDriverModal()"><i
+                class="ph-bold ph-user-plus"></i> Add Driver</button>
+          </div>
+        </div>
+
+        <div class="m-compact-toolbar" id="owner-drivers-mobile-bar">
+          <div class="m-compact-search-box">
+            <i class="ph ph-magnifying-glass"></i>
+            <input type="text" id="owner-drivers-mobile-search" aria-label="Search drivers mobile"
+              placeholder="Search driver name, phone, license..." oninput="onOwnerDriversSearch(this.value)" />
+          </div>
+          <button type="button" class="m-compact-pill-btn" aria-label="Toggle driver status filters"
+            onclick="document.getElementById('owner-drivers-filter-bar')?.classList.toggle('open')">
+            <i class="ph ph-funnel"></i> Filter
+          </button>
+          <button type="button" class="m-compact-pill-btn accent" onclick="openAddDriverModal()">
+            <i class="ph-bold ph-user-plus"></i> Add Driver
+          </button>
+        </div>
+
+        <div class="fleet-filter-bar m-collapsible-filters" id="owner-drivers-filter-bar"
+          style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px;">
+          <div class="fleet-search-wrap" style="flex:1;min-width:200px;position:relative;">
+            <input type="text" id="owner-drivers-search" aria-label="Search drivers" class="f-input"
+              placeholder="Search driver by name, phone, license, or assigned car..."
+              oninput="onOwnerDriversSearch(this.value)"
+              style="width:100%; padding-left:36px; height:40px; font-size:0.85rem;" />
+            <i class="ph ph-magnifying-glass"
+              style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-tertiary);"></i>
+          </div>
+          <select id="owner-drivers-status-filter" class="f-input" onchange="renderOwnerDrivers()"
+            style="width:170px; height:40px; font-size:0.85rem;" aria-label="Filter Drivers by Status">
+            <option value="">All Statuses</option>
+            <option value="available">Available</option>
+            <option value="on_trip">On Trip</option>
+            <option value="offline">Offline</option>
+          </select>
+        </div>
+
+        <div class="list-container animate-slide d-1" id="owner-drivers-list">
+          <div style="text-align:center; padding:32px; color:var(--text-tertiary);">Loading drivers...</div>
+        </div>
+      </div>
+
+      <!-- Modal for Adding / Editing Driver -->
+      <div id="driverFormModal" class="owner-modal-overlay owner-modal-top">
+        <div class="owner-modal-card owner-modal-card-lg">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:14px;">
+            <div style="min-width:0;">
+              <h3 id="driverFormModalTitle"
+                style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;color:#fff;">Add New Driver
+              </h3>
+              <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:2px;">Register or update driver
+                details for your fleet &amp; trip dispatch.</p>
+            </div>
+            <button type="button" class="modal-close-btn" aria-label="Close Driver Modal"
+              onclick="document.getElementById('driverFormModal').style.display='none'">&times;</button>
+          </div>
+          <input type="hidden" id="drvFormId" value="" />
+          <div class="modal-grid-2col">
+            <div>
+              <label for="drvFormName"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">Driver
+                Full Name *</label>
+              <input type="text" id="drvFormName" class="f-input"
+                style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;"
+                placeholder="Full Name" />
+            </div>
+            <div>
+              <label for="drvFormPhone"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">Mobile
+                Number *</label>
+              <input type="tel" id="drvFormPhone" class="f-input"
+                style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;"
+                placeholder="017XXXXXXXX" />
+            </div>
+            <div>
+              <label for="drvFormLicense"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">Driving
+                License # *</label>
+              <input type="text" id="drvFormLicense" class="f-input"
+                style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;"
+                placeholder="DL-DH-XXXXXX" />
+            </div>
+            <div>
+              <label for="drvFormLicenseExpiry"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">License
+                Expiry</label>
+              <input type="date" id="drvFormLicenseExpiry" class="f-input"
+                style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;" />
+            </div>
+            <div>
+              <label for="drvFormEmergency"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">Emergency
+                Contact</label>
+              <input type="tel" id="drvFormEmergency" class="f-input"
+                style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;"
+                placeholder="018XXXXXXXX" />
+            </div>
+            <div>
+              <label for="drvFormNid"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">NID
+                Number</label>
+              <input type="text" id="drvFormNid" class="f-input"
+                style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;"
+                placeholder="NID Number (optional on edit)" />
+            </div>
+            <div>
+              <label for="drvFormVehicleId"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">Assign
+                Vehicle (Optional)</label>
+              <select id="drvFormVehicleId" class="f-input"
+                style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;">
+                <option value="">-- Unassigned --</option>
+              </select>
+            </div>
+            <div>
+              <label for="drvFormStatus"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">Availability
+                Status</label>
+              <select id="drvFormStatus" class="f-input"
+                style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;">
+                <option value="available">Available</option>
+                <option value="on_trip">On Trip</option>
+                <option value="offline">Offline</option>
+              </select>
+            </div>
+            <div>
+              <label for="drvFormPermAddr"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">Permanent
+                Address</label>
+              <input type="text" id="drvFormPermAddr" class="f-input"
+                style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;"
+                placeholder="Permanent address" />
+            </div>
+            <div>
+              <label for="drvFormPresAddr"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">Present
+                Address</label>
+              <input type="text" id="drvFormPresAddr" class="f-input"
+                style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;"
+                placeholder="Present address" />
+            </div>
+            <div>
+              <label for="drvFormPhoto"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">Driver
+                Photo</label>
+              <div class="file-url-row">
+                <input type="text" id="drvFormPhoto" class="f-input"
+                  style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;"
+                  placeholder="URL or upload" />
+                <input type="file" id="drvFormPhotoFile" accept="image/*" aria-label="Upload Driver Photo"
+                  onchange="handleOwnerModalFileUpload(this, 'drvFormPhoto')" />
+              </div>
+            </div>
+            <div>
+              <label for="drvFormLicensePhoto"
+                style="font-size:0.75rem; color:var(--text-tertiary); text-transform:uppercase; font-weight:700; display:block; margin-bottom:6px;">License
+                Photo</label>
+              <div class="file-url-row">
+                <input type="text" id="drvFormLicensePhoto" class="f-input"
+                  style="padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:white;"
+                  placeholder="URL or upload" />
+                <input type="file" id="drvFormLicensePhotoFile" accept="image/*" aria-label="Upload License Photo"
+                  onchange="handleOwnerModalFileUpload(this, 'drvFormLicensePhoto')" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-actions-row">
+            <button type="button" class="btn btn-outline" style="border-radius:9999px; padding:8px 18px;"
+              onclick="document.getElementById('driverFormModal').style.display='none'">Cancel</button>
+            <button type="button" class="btn btn-accent" id="btnSubmitDriverForm"
+              style="border-radius:9999px; padding:8px 22px; font-weight:800;" onclick="submitDriverForm()">Save
+              Driver</button>
+          </div>
+        </div>
+      </div>
+
       <!-- ===================== PANEL: EARNINGS ===================== -->
       <div class="panel" id="pnl-earnings">
         <div class="page-heading animate-slide m-hide-heading-text">
           <div>
             <h1 class="ph-title">Earnings.</h1>
-            <p class="ph-subtitle">Track your revenue and payouts.</p>
+            <p class="ph-subtitle">Track your base-fare revenue, commissions, and payout withdrawals.</p>
           </div>
         </div>
 
-        <div class="kpi-grid kpi-grid-4 animate-slide d-1">
+        <div class="kpi-grid kpi-grid-5 animate-slide d-1">
           <div class="kpi-box">
             <div class="kpi-head"><i class="ph ph-money"></i></div>
             <div class="kpi-val" id="kpi-total-earned">৳ 0</div>
-            <div class="kpi-lbl">Total Earned (All Time)</div>
+            <div class="kpi-lbl">Total Car Fare (Excl. VAT)</div>
+          </div>
+          <div class="kpi-box" style="border-color:rgba(56,189,248,0.35);">
+            <div class="kpi-head" style="color:#38bdf8"><i class="ph ph-hand-coins"></i></div>
+            <div class="kpi-val" id="kpi-paid-from-rowna">৳ 0</div>
+            <div class="kpi-lbl">Total Earned from Rownaa</div>
           </div>
           <div class="kpi-box" style="border-color:var(--accent-glow); background:var(--bg-elevated)">
             <div class="kpi-head" style="color:var(--accent)"><i class="ph ph-wallet"></i></div>
@@ -2753,12 +2993,53 @@
           <div class="kpi-box">
             <div class="kpi-head"><i class="ph ph-chart-line-down" style="color:var(--warning)"></i></div>
             <div class="kpi-val" id="kpi-commission">৳ 0</div>
-            <div class="kpi-lbl">Platform Commission (10%)</div>
+            <div class="kpi-lbl" id="kpi-commission-label">Platform Commission (10%)</div>
           </div>
           <div class="kpi-box">
-            <div class="kpi-head"><i class="ph ph-bank"></i></div>
+            <div class="kpi-head" style="display:flex;justify-content:space-between;align-items:center;"><i
+                class="ph ph-bank"></i><button type="button" id="btn-open-withdraw-payout" class="btn btn-accent btn-sm"
+                style="padding:4px 12px;font-size:0.75rem;min-height:30px;" onclick="openWithdrawPayoutModal()"
+                disabled><i class="ph-bold ph-arrow-up-right" style="color:#090b10;font-size:0.9rem;"></i> Withdraw</button></div>
             <div class="kpi-val" id="kpi-pending">৳ 0</div>
             <div class="kpi-lbl">Pending Payout</div>
+          </div>
+        </div>
+
+        <div class="animate-slide d-2" style="margin-bottom:28px;">
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <h3 style="font-family:var(--font-display);font-size:1.15rem;font-weight:700;">Payout Withdrawal Requests
+            </h3>
+            <span style="font-size:0.78rem;color:var(--text-tertiary);">Submit a withdraw request using your saved
+              bKash, Nagad, or Bank method.</span>
+          </div>
+          <div class="table-wrapper">
+            <table class="table mobile-card-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Amount</th>
+                  <th>Method &amp; Account</th>
+                  <th>Reference</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="owner-payout-requests-list">
+                <tr>
+                  <td colspan="5" style="text-align:center;color:var(--text-tertiary);">No withdrawal requests yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="owner-feedback-section" class="animate-slide d-2" style="margin-bottom:28px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <h3 style="font-family:var(--font-display);font-size:1.15rem;font-weight:700;">Customer Feedback &amp; Admin Responses</h3>
+            <span style="font-size:0.78rem;color:var(--text-tertiary);">Live trip ratings &amp; official Admin support replies for your trips.</span>
+          </div>
+          <div id="owner-feedback-list" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr));gap:12px;">
+            <div style="padding:14px;border-radius:10px;border:1px solid var(--border-subtle);color:var(--text-tertiary);font-size:0.84rem;">Loading trip feedback...</div>
           </div>
         </div>
 
@@ -2790,9 +3071,9 @@
                 <tr>
                   <th>Service &amp; Booking</th>
                   <th>Customer &amp; Trip</th>
-                  <th>Total Fare</th>
-                  <th>Fee (10%)</th>
-                  <th>Net Payout</th>
+                  <th>Trip Fare</th>
+                  <th>Commission</th>
+                  <th>Your Net Earning</th>
                   <th>Status</th>
                   <th>Invoice</th>
                 </tr>
@@ -2803,6 +3084,41 @@
             </table>
           </div>
           <div id="owner-pagination" class="owner-pagination-bar"></div>
+        </div>
+      </div>
+
+      <!-- Modal for Withdrawing Pending Payout -->
+      <div id="withdrawPayoutModal" class="owner-modal-overlay">
+        <div class="owner-modal-card owner-modal-card-md">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.2rem;font-weight:700;color:#fff;">Request Payout
+                Withdrawal</h3>
+              <p style="font-size:0.78rem;color:var(--text-secondary);margin-top:2px;">Select your saved payment method
+                to withdraw your pending balance.</p>
+            </div>
+            <button type="button" class="modal-close-btn" aria-label="Close Withdraw Modal"
+              onclick="document.getElementById('withdrawPayoutModal').style.display='none'">&times;</button>
+          </div>
+          <div
+            style="padding:14px 16px;border-radius:10px;background:rgba(212,255,0,0.08);border:1px solid rgba(212,255,0,0.28);margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:0.84rem;color:var(--text-secondary);font-weight:600;">Available Pending Payout</span>
+            <strong id="withdraw-available-amt" style="font-size:1.35rem;color:var(--accent);font-weight:800;">৳
+              0</strong>
+          </div>
+          <div
+            style="font-size:0.78rem;color:var(--text-tertiary);text-transform:uppercase;font-weight:700;margin-bottom:8px;">
+            Select Saved Payment Method</div>
+          <div id="withdraw-methods-container" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
+          </div>
+          <div class="modal-actions-row">
+            <button type="button" class="btn btn-outline" style="border-radius:9999px; padding:8px 18px;"
+              onclick="document.getElementById('withdrawPayoutModal').style.display='none'">Cancel</button>
+            <button type="button" class="btn btn-accent" id="btnSubmitWithdraw"
+              style="border-radius:9999px; padding:8px 22px; font-weight:800;" onclick="submitWithdrawPayout()">Submit
+              Request</button>
+          </div>
         </div>
       </div>
 
@@ -2944,8 +3260,7 @@
             <h3 style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;color:#fff;">Edit Business
               Details</h3>
             <button type="button" class="modal-close-btn" aria-label="Close Edit Business Details Modal"
-              onclick="document.getElementById('editBusinessModal').style.display='none'"><i
-                class="ph ph-x"></i></button>
+              onclick="document.getElementById('editBusinessModal').style.display='none'">&times;</button>
           </div>
           <div style="display:flex; flex-direction:column; gap:16px;">
             <input type="text" id="ebName" aria-label="Business Name" class="f-input"
@@ -2976,7 +3291,7 @@
             <h3 style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;color:#fff;" id="pmModalTitle">
               Add Payment Method</h3>
             <button type="button" class="modal-close-btn" aria-label="Close Payment Method Modal"
-              onclick="document.getElementById('addPaymentModal').style.display='none'"><i class="ph ph-x"></i></button>
+              onclick="document.getElementById('addPaymentModal').style.display='none'">&times;</button>
           </div>
           <div style="display:flex; flex-direction:column; gap:16px;">
             <select id="pmType" aria-label="Payment Method Type" class="f-input"
@@ -3006,7 +3321,7 @@
             <h3 style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;color:#fff;"
               id="docModalTitle">Renew / Update Document</h3>
             <button type="button" class="modal-close-btn" aria-label="Close Document Renewal Modal"
-              onclick="document.getElementById('docRenewModal').style.display='none'"><i class="ph ph-x"></i></button>
+              onclick="document.getElementById('docRenewModal').style.display='none'">&times;</button>
           </div>
           <p style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:20px" id="docModalSubtitle">Upload
             valid certificates to keep your vehicle active in the fleet.</p>
@@ -3062,7 +3377,7 @@
 
   <script>
     // Navigation Logic
-    const titles = { home: 'Partner Home', bookings: 'Bookings', cars: 'My Fleet', earnings: 'Earnings', profile: 'Settings' };
+    const titles = { home: 'Partner Home', bookings: 'Bookings', cars: 'My Fleet', drivers: 'Drivers', earnings: 'Earnings', profile: 'Settings' };
     function switchTab(id, elDesktop, elMobile) {
       // Desktop Nav
       if (elDesktop) {
@@ -3086,9 +3401,11 @@
         });
       }
 
-      document.getElementById('head-title').textContent = titles[id];
+      document.getElementById('head-title').textContent = titles[id] || 'Partner Home';
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       document.getElementById('pnl-' + id).classList.add('active');
+      if (id === 'drivers' && typeof renderOwnerDrivers === 'function') renderOwnerDrivers();
+      if (id === 'earnings' && typeof renderOwnerBookings === 'function') renderOwnerBookings();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -3144,8 +3461,9 @@
           const iconBg = isBkash ? '#e2136e' : (isNagad ? '#f7941d' : 'var(--bg-elevated)');
           const iconColor = (isBkash || isNagad) ? '#fff' : 'var(--text-secondary)';
           const iconCls = isBank ? 'ph-fill ph-bank' : 'ph-fill ph-device-mobile';
-          const idAttr = isBkash ? 'id="pm-bkash-number"' : (isBank ? 'id="pm-bank-number"' : '');
-          const accText = isBank ? `Acc: ${m.account || ''}` : (m.account || '');
+          const idAttr = isBkash ? 'id="pm-bkash-number"' : (isBank ? 'id="pm-bank-number"' : (isNagad ? 'id="pm-nagad-number"' : ''));
+          const rawAcc = m.account || m.accountNumber || '';
+          const accText = isBank ? `Acc: ${rawAcc}` : rawAcc;
           return `
                 <div class="payout-method-row" style="margin-bottom:${idx === list.length - 1 ? '24px' : '16px'}">
                   <div style="display:flex;align-items:center;gap:12px;min-width:0;">
@@ -3296,7 +3614,6 @@
     async function renderOwnerBookings() {
       if (!window.BookingsManager) return;
 
-      // Calculate KPIs for this specific owner (strictly on carFare, zero decoration exposure)
       const targetOwnerId = ownerState.ownerId || (window.AppState && window.AppState.user && window.AppState.user.id);
       const allRawBooks = await window.BookingsManager.getAll();
       const allBooks = (window.location.protocol !== 'file:')
@@ -3307,48 +3624,104 @@
           return b.ownerId === targetOwnerId || b.driverId === targetOwnerId || inAssign;
         });
 
-      // Fetch real settled payout ledger from /api/payouts
+      // Fetch real settled payout ledger & authoritative earnings summary (excl. VAT)
       const payoutByBooking = new Map();
-      let payoutLoadError = false;
+      let summaryData = null;
       if (window.location.protocol !== 'file:') {
         try {
-          const pRes = await fetch('/api/payouts', { credentials: 'include', headers: getOwnerAuthHeaders() });
+          const [pRes, sumRes] = await Promise.all([
+            fetch('/api/payouts', { credentials: 'include', headers: getOwnerAuthHeaders() }),
+            fetch('/api/payouts/summary', { credentials: 'include', headers: getOwnerAuthHeaders() })
+          ]);
           if (pRes.ok) {
             const pData = await pRes.json();
             (pData.payouts || []).forEach(p => payoutByBooking.set(p.bookingId, p));
-          } else {
-            payoutLoadError = true;
           }
-        } catch (_) {
-          payoutLoadError = true;
-        }
+          if (sumRes.ok) {
+            const sJson = await sumRes.json();
+            if (sJson.success) summaryData = sJson;
+          }
+        } catch (_) { }
       }
 
       let totalEarned = 0;
-      let pendingPayout = 0;
+      let commission = 0;
+      let net = 0;
+      let pendingNet = 0;
+      let currentCommPct = 10;
+      let payoutRequests = [];
 
-      allBooks.forEach(b => {
-        const val = extractOwnerCarFare(b);
-        const settled = payoutByBooking.get(b.id);
-        if (b.status === 'Completed') {
+      if (summaryData) {
+        totalEarned = Number(summaryData.totalEarned || 0);
+        commission = Number(summaryData.totalCommission || 0);
+        net = Number(summaryData.netEarned || 0);
+        pendingNet = Number(summaryData.pendingPayout || 0);
+        currentCommPct = Number(summaryData.currentCommissionPercent ?? 10);
+        payoutRequests = Array.isArray(summaryData.requests) ? summaryData.requests : [];
+      } else {
+        let unsettledNet = 0;
+        let unsettledCash = 0;
+        allBooks.forEach(b => {
+          if (b.status !== 'Completed') return;
+          const val = extractOwnerCarFare(b);
+          const bCommPct = (b.commissionPercent !== undefined && b.commissionPercent !== null) ? Number(b.commissionPercent) : currentCommPct;
+          const bFee = Math.round(val * (bCommPct / 100));
+          const bNet = Math.max(0, val - bFee);
+          const settled = payoutByBooking.get(b.id);
           totalEarned += val;
-          if (!settled) pendingPayout += val;
-        } else if (b.status === 'Confirmed') {
-          pendingPayout += val;
-        }
-      });
+          commission += bFee;
+          net += bNet;
+          if (!settled) {
+            const cashCol = (b.driverBalance !== undefined && b.driverBalance !== null && Number(b.driverBalance) > 0)
+              ? Number(b.driverBalance)
+              : ((b.paymentMode === 'cash' && b.paymentStatus !== 'paid') ? val : 0);
+            unsettledNet += bNet;
+            unsettledCash += cashCol;
+          }
+        });
+        pendingNet = Math.max(0, unsettledNet - unsettledCash);
+      }
 
-      const commission = Math.round(totalEarned * 0.10);
-      const net = totalEarned - commission;
-      const pendingNet = Math.round(pendingPayout * 0.90);
+      window._ownerCurrentCommPct = currentCommPct;
+      window._ownerPendingPayoutAmt = pendingNet;
 
       const fmt = num => '৳ ' + num.toLocaleString();
       if (document.getElementById('kpi-total-earned')) document.getElementById('kpi-total-earned').textContent = fmt(totalEarned);
+      if (document.getElementById('kpi-paid-from-rowna')) document.getElementById('kpi-paid-from-rowna').textContent = fmt(Number(summaryData?.totalEarnedFromRowna ?? summaryData?.paidRequestsAmount ?? 0));
+      if (typeof window.renderOwnerFeedbackAndResponses === 'function') window.renderOwnerFeedbackAndResponses();
       if (document.getElementById('kpi-net-earned')) document.getElementById('kpi-net-earned').textContent = fmt(net);
       if (document.getElementById('kpi-owner-home-earnings')) document.getElementById('kpi-owner-home-earnings').textContent = fmt(net);
       if (document.getElementById('kpi-owner-mobile-earnings')) document.getElementById('kpi-owner-mobile-earnings').textContent = fmt(net);
       if (document.getElementById('kpi-commission')) document.getElementById('kpi-commission').textContent = fmt(commission);
+      if (document.getElementById('kpi-commission-label')) document.getElementById('kpi-commission-label').textContent = `Platform Commission (${currentCommPct}%)`;
       if (document.getElementById('kpi-pending')) document.getElementById('kpi-pending').textContent = fmt(pendingNet);
+      const withdrawBtn = document.getElementById('btn-open-withdraw-payout');
+      if (withdrawBtn) {
+        withdrawBtn.disabled = pendingNet <= 0;
+        withdrawBtn.title = pendingNet > 0 ? `Withdraw ৳ ${pendingNet.toLocaleString()}` : 'No pending payout balance available';
+      }
+
+      const reqTbody = document.getElementById('owner-payout-requests-list');
+      if (reqTbody) {
+        if (payoutRequests.length === 0) {
+          reqTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-tertiary);">No payout withdrawal requests submitted yet.</td></tr>';
+        } else {
+          reqTbody.innerHTML = payoutRequests.map(r => {
+            const st = String(r.status || 'Pending');
+            const isPaidReq = st.toLowerCase() === 'paid';
+            const dt = r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent';
+            return `
+              <tr>
+                <td data-label="Date">${escOwnerHtml(dt)}</td>
+                <td data-label="Amount" style="font-weight:800;color:var(--accent);">৳ ${Number(r.amount || 0).toLocaleString()}</td>
+                <td data-label="Method &amp; Account">${escOwnerHtml(r.method || '')} · <span style="font-family:monospace;">${escOwnerHtml(r.accountNumber || '')}</span></td>
+                <td data-label="Reference" style="font-family:monospace;font-size:0.78rem;">${escOwnerHtml(r.reference || '—')}</td>
+                <td data-label="Status"><span class="status-badge ${isPaidReq ? 'active' : 'pending'}">${escOwnerHtml(st)}</span></td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
 
       const res = await window.BookingsManager.getPaginated(ownerState.bookings);
       const tbody = document.getElementById('owner-payouts');
@@ -3370,7 +3743,7 @@
       });
 
       if (sortedRows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-tertiary)">No transaction history.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-tertiary)">No transaction history.</td></tr>';
         pag.innerHTML = '';
         return;
       }
@@ -3378,8 +3751,9 @@
       let html = '';
       sortedRows.forEach(b => {
         const val = extractOwnerCarFare(b);
-        const fee = Math.round(val * 0.1);
-        const net = val - fee;
+        const bCommPct = (b.commissionPercent !== undefined && b.commissionPercent !== null) ? Number(b.commissionPercent) : currentCommPct;
+        const fee = Math.round(val * (bCommPct / 100));
+        const rowNet = Math.max(0, val - fee);
         const fareLabel = b.quoteStatus === 'awaiting_quote' && val === 0 ? 'Awaiting Quote' : `৳ ${val.toLocaleString()}`;
         const settled = payoutByBooking.get(b.id);
         const isPaid = Boolean(settled && settled.status === 'Paid');
@@ -3399,11 +3773,11 @@
             <div style="font-weight:600;color:#fff;">${escOwnerHtml(b.customerName || 'Customer')}</div>
             <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:2px;">${escOwnerHtml(b.customerPhone || '')}${b.customerPhone ? ' · ' : ''}${escOwnerHtml(earnRoute)}</div>
           </td>
-          <td data-label="Total Fare">${fareLabel}</td>
-          <td data-label="Fee (10%)" style="color:var(--warning)">-৳ ${fee.toLocaleString()}</td>
-          <td data-label="Net Payout" class="t-amt" style="color:var(--success)">৳ ${net.toLocaleString()}</td>
-          <td data-label="Status"><span class="status-badge ${isPaid ? 'active' : 'st-pending'}">${isPaid ? escOwnerHtml('Paid (' + (settled.method || 'Bank/bKash') + ')') : 'Pending Payout'}</span></td>
-          <td data-label="Invoice"><a href="invoice.html?id=${encodeURIComponent(b.id || '')}" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none" title="View Invoice"><i class="ph ph-receipt"></i> Invoice</a></td>
+          <td data-label="Trip Fare">${fareLabel}</td>
+          <td data-label="Commission" style="color:var(--warning)">-৳ ${fee.toLocaleString()} (${bCommPct}%)</td>
+          <td data-label="Your Net Earning" class="t-amt" style="color:var(--success)">৳ ${rowNet.toLocaleString()}</td>
+          <td data-label="Status"><span class="status-badge ${isPaid ? 'active' : 'st-pending'}">${isPaid ? escOwnerHtml('Paid (' + (settled.method || 'Bank/bKash') + ')') : escOwnerHtml(b.status || 'Pending')}</span></td>
+          <td data-label="Invoice"><a href="invoice.html?id=${encodeURIComponent(b.id || '')}&view=driver" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none" title="View Driver Invoice"><i class="ph ph-receipt"></i> Invoice</a></td>
         </tr>
       `;
       });
@@ -3678,7 +4052,8 @@
         const seatsCount = Number(car.seats) || 4;
         const image = (Array.isArray(car.photos) && car.photos[0]) || car.image || defaultImg;
         const rate = getCarEffectiveRate(car);
-        const partnerPayout = Math.round(rate * 0.90);
+        const commPct = Number(window._ownerCurrentCommPct ?? 10);
+        const partnerPayout = Math.round(rate * (1 - commPct / 100));
 
         const addedLabel = formatOwnerShortDate(car.createdAt || car.addedAt || car.registeredAt) || 'Active Fleet';
 
@@ -3782,7 +4157,7 @@
               </div>
               <div class="inv-detail-kv">
                 <span class="inv-detail-k">Gross Base Rate</span>
-                <span class="inv-detail-v">৳${rate.toLocaleString()} / base (90% Net: ৳${partnerPayout.toLocaleString()})</span>
+                <span class="inv-detail-v">৳${rate.toLocaleString()} / base (${100 - commPct}% Net: ৳${partnerPayout.toLocaleString()})</span>
               </div>
             </div>
             <div class="cc-docs">
@@ -3926,33 +4301,45 @@
         const safeId = escOwnerHtml(b.id);
         const safeTel = String(b.customerPhone || '').replace(/[^0-9+]/g, '');
         let actions = '';
+        const driverInvoiceBtn = `<a href="invoice.html?id=${encodeURIComponent(b.id || '')}&view=driver" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none"><i class="ph ph-receipt"></i> Invoice</a>`;
         if (type === 'new') {
           actions = `
+          ${driverInvoiceBtn}
           <button class="btn btn-accent btn-sm" data-booking-id="${safeId}" onclick="acceptBooking(this.dataset.bookingId)"><i class="ph ph-check"></i> Accept</button>
           <button class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger)" data-booking-id="${safeId}" onclick="rejectBooking(this.dataset.bookingId)"><i class="ph ph-x"></i> Reject</button>
         `;
         } else if (type === 'upcoming') {
           actions = `
+          ${driverInvoiceBtn}
           <button class="btn btn-primary btn-sm" data-booking-id="${safeId}" onclick="startTrip(this.dataset.bookingId, this)"><i class="ph ph-play"></i> Start Trip</button>
           <button class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger)" data-booking-id="${safeId}" onclick="rejectBooking(this.dataset.bookingId)">Cancel</button>
         `;
         } else if (type === 'ongoing') {
           actions = `
+          ${driverInvoiceBtn}
           <button class="btn btn-accent btn-sm" data-booking-id="${safeId}" onclick="completeTrip(this.dataset.bookingId, this)"><i class="ph ph-check-circle"></i> Complete Trip</button>
           ${safeTel ? `<a href="tel:${escOwnerHtml(safeTel)}" class="btn btn-outline btn-sm" style="text-decoration:none"><i class="ph ph-phone"></i> Call Rider</a>` : ''}
         `;
         } else {
           actions = `
-          <a href="invoice.html?id=${encodeURIComponent(b.id || '')}" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none"><i class="ph ph-receipt"></i> Invoice</a>
+          ${driverInvoiceBtn}
         `;
         }
 
         const carFareNum = extractOwnerCarFare(b);
-        const drvBal = Number(b.driverBalance || 0);
-        const ownerFareDisplay = b.quoteStatus === 'awaiting_quote' && carFareNum === 0 ? 'Awaiting Quote' : `৳ ${carFareNum.toLocaleString()}`;
-        const ownerNetDisplay = b.quoteStatus === 'awaiting_quote' && carFareNum === 0
-          ? 'Pending Quote'
-          : (drvBal > 0 ? `Collect: ৳ ${drvBal.toLocaleString()}` : `৳ ${Math.round(carFareNum * 0.90).toLocaleString()} (90%)`);
+        const bCommPct = (b.commissionPercent !== undefined && b.commissionPercent !== null) ? Number(b.commissionPercent) : Number(window._ownerCurrentCommPct ?? 10);
+        const bCommAmt = Math.round(carFareNum * (bCommPct / 100));
+        const bNetEarn = Math.max(0, carFareNum - bCommAmt);
+        const hasExplicitDrvBal = b.driverBalance !== undefined && b.driverBalance !== null && !isNaN(Number(b.driverBalance));
+        const collectAmt = (b.quoteStatus === 'awaiting_quote' && carFareNum === 0)
+          ? 0
+          : (hasExplicitDrvBal && Number(b.driverBalance) > 0
+            ? Number(b.driverBalance)
+            : ((b.paymentStatus !== 'paid') ? carFareNum : 0));
+        const isAwaitingQuote = b.quoteStatus === 'awaiting_quote' && carFareNum === 0;
+        const tripFareDisplay = isAwaitingQuote ? 'Awaiting Quote' : `৳${carFareNum.toLocaleString()}`;
+        const collectDisplay = isAwaitingQuote ? 'Pending' : `৳${collectAmt.toLocaleString()}`;
+        const netEarnDisplay = isAwaitingQuote ? 'Pending Quote' : `৳${bNetEarn.toLocaleString()}`;
         const hasReplacement = Boolean(b.isReplacementDriver) || (Array.isArray(b.assignments) && b.assignments.some(a => a.isReplacementDriver));
         const driverBadge = b.driverName
           ? `<div><span style="color:var(--text-tertiary)">Assigned Driver:</span> <strong>${escOwnerHtml(b.driverName)}${b.driverPhone ? ' (' + escOwnerHtml(b.driverPhone) + ')' : ''}</strong>${hasReplacement ? ' <span class="status-badge pending" style="margin-left:6px;">Replacement Driver (বদলি ড্রাইভার)</span>' : ''}</div>`
@@ -3994,9 +4381,19 @@
               </div>
               <div class="ob-driver-line" style="margin-top:3px;font-size:0.76rem;">${driverBadge}</div>
             </div>
-            <div class="ob-fare-col">
-              <div class="ob-net-fare" style="font-size:1.1rem;font-weight:800;color:var(--success);">${ownerNetDisplay}</div>
-              <div class="ob-gross-fare" style="font-size:0.7rem;color:#8b8b96;">Gross Fare: ${ownerFareDisplay}</div>
+            <div class="ob-fare-col" style="display:flex;flex-direction:column;gap:4px;min-width:190px;">
+              <div style="display:flex;justify-content:space-between;gap:10px;font-size:0.78rem;color:#a1a1aa;">
+                <span>Trip Fare</span>
+                <strong style="color:#fff;">${tripFareDisplay}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:10px;font-size:0.78rem;color:#a1a1aa;">
+                <span>Collect from Customer</span>
+                <strong style="color:var(--accent);">${collectDisplay}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:10px;font-size:0.84rem;padding-top:3px;border-top:1px solid rgba(255,255,255,0.08);">
+                <span style="color:#d4d4d8;font-weight:600;">Your Net Earning</span>
+                <strong style="color:var(--success);font-weight:800;">${netEarnDisplay}</strong>
+              </div>
             </div>
             <div class="owner-booking-actions">
               ${actions}
@@ -4190,6 +4587,7 @@
       await renderOwnerBookings();
       await renderOwnerBookingCards();
       await renderOwnerFleet();
+      await renderOwnerDrivers();
       _syncOwnerMobileHeroFallback();
       refreshOwnerLiveMap();
       if (window.renderNotifications && ownerState.ownerId) window.renderNotifications(ownerState.ownerId, 'notif-list', 'notif-badge');
@@ -4198,8 +4596,14 @@
       window.addEventListener(evtName, () => {
         renderOwnerBookings();
         renderOwnerBookingCards();
+        renderOwnerDrivers();
         refreshOwnerLiveMap();
       });
+    });
+    window.addEventListener('settingsUpdated', () => {
+      renderOwnerBookings();
+      renderOwnerBookingCards();
+      renderOwnerFleet();
     });
 
     // Auto-injected to fix Vite module scoping
@@ -4331,7 +4735,7 @@
         if (res.ok && Array.isArray(data.categories)) {
           window._liveOwnerCategories = data.categories;
         }
-      } catch (_) {}
+      } catch (_) { }
       const domainEl = document.getElementById('newVehDomain');
       if (domainEl) domainEl.value = 'car';
       onOwnerVehDomainChange();
@@ -4369,9 +4773,323 @@
       const note = document.getElementById('owner-rate-payout-note');
       if (!note) return;
       const rate = parseFloat(rateInput?.value) || 2000;
-      const net = Math.round(rate * 0.90);
-      note.textContent = `Recommended Base Rate: ৳${rate.toLocaleString()} · Partner Net Payout: ৳${net.toLocaleString()} (90%)`;
+      const commPct = Number(window._ownerCurrentCommPct ?? 10);
+      const netPct = Math.max(0, 100 - commPct);
+      const net = Math.round(rate * (netPct / 100));
+      note.textContent = `Recommended Base Rate: ৳${rate.toLocaleString()} · Partner Net Payout: ৳${net.toLocaleString()} (${netPct}%)`;
     }
+
+    // =========================================================
+    // PARTNER DRIVER MANAGEMENT (ADD, LIST, EDIT, DELETE)
+    // =========================================================
+    window._ownerDriversCache = [];
+
+    window.onOwnerDriversSearch = function (val) {
+      const s = String(val || '');
+      const dInp = document.getElementById('owner-drivers-search');
+      const mInp = document.getElementById('owner-drivers-mobile-search');
+      if (dInp && dInp.value !== s) dInp.value = s;
+      if (mInp && mInp.value !== s) mInp.value = s;
+      renderOwnerDrivers();
+    };
+
+    async function renderOwnerDrivers() {
+      const listEl = document.getElementById('owner-drivers-list');
+      const chipEl = document.getElementById('owner-drivers-count-chip');
+      const badgeEl = document.getElementById('owner-sidebar-drivers-badge');
+      let drivers = [];
+      if (window.location.protocol !== 'file:') {
+        try {
+          const res = await fetch('/api/fleet-registry/drivers', {
+            credentials: 'include',
+            headers: getOwnerAuthHeaders()
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.drivers)) drivers = data.drivers;
+          }
+        } catch (_) { }
+      }
+      window._ownerDriversCache = drivers;
+      if (chipEl) chipEl.textContent = `${drivers.length} Driver${drivers.length === 1 ? '' : 's'}`;
+      if (badgeEl) {
+        badgeEl.textContent = String(drivers.length);
+        badgeEl.style.display = drivers.length > 0 ? 'inline-block' : 'none';
+      }
+      if (!listEl) return;
+
+      const q = (document.getElementById('owner-drivers-search')?.value || '').trim().toLowerCase();
+      const stFilter = (document.getElementById('owner-drivers-status-filter')?.value || '').trim().toLowerCase();
+      const filtered = drivers.filter(d => {
+        if (stFilter && String(d.status || '').toLowerCase() !== stFilter) return false;
+        if (q) {
+          const hay = `${d.name || ''} ${d.phone || ''} ${d.licenseNumber || ''} ${d.vehicleAssigned || ''} ${d.vehicleName || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div style="text-align:center; padding:36px; color:var(--text-tertiary); background:var(--bg-panel); border:1px solid var(--border-subtle); border-radius:14px;">
+            <i class="ph ph-steering-wheel" style="font-size:2.2rem; display:block; margin-bottom:8px;"></i>
+            <div style="font-weight:700; color:var(--text-secondary);">No drivers found</div>
+            <p style="font-size:0.82rem; margin:4px 0 14px;">Add your chauffeurs or drivers to manage assignments and details.</p>
+            <button type="button" class="btn btn-accent btn-sm" onclick="openAddDriverModal()"><i class="ph-bold ph-user-plus"></i> Add Driver</button>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(d => {
+        const initials = String(d.name || 'DR').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+        const avatarHtml = d.photo
+          ? `<img src="${safeOwnerImgUrl(d.photo, '')}" alt="${escOwnerHtml(d.name)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,0.16);flex-shrink:0;" onerror="this.style.display='none'">`
+          : `<div style="width:48px;height:48px;border-radius:50%;background:rgba(212,255,0,0.14);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">${escOwnerHtml(initials)}</div>`;
+        const appSt = String(d.approvalStatus || 'approved').toLowerCase();
+        const appCls = appSt === 'approved' ? 'active' : (appSt === 'rejected' ? 'alert' : 'pending');
+        const opSt = String(d.status || 'available');
+        const vehText = d.vehicleName || d.vehicleAssigned || 'Unassigned';
+        return `
+          <div class="data-card" style="background:#101012;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:16px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+            <div style="display:flex;align-items:center;gap:14px;min-width:220px;flex:1;">
+              ${avatarHtml}
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:1rem;color:#fff;">${escOwnerHtml(d.name)}</strong>
+                  <span class="status-badge ${appCls}">${escOwnerHtml(appSt.charAt(0).toUpperCase() + appSt.slice(1))}</span>
+                  <span class="status-badge">${escOwnerHtml(opSt.replace(/_/g, ' '))}</span>
+                </div>
+                <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:4px;display:flex;flex-wrap:wrap;gap:6px 14px;">
+                  <span><i class="ph ph-phone"></i> ${escOwnerHtml(d.phone || 'N/A')}</span>
+                  <span><i class="ph ph-identification-card"></i> ${escOwnerHtml(d.licenseNumber || 'No License')}</span>
+                  ${d.licenseExpiry ? `<span><i class="ph ph-calendar"></i> Exp: ${escOwnerHtml(d.licenseExpiry)}</span>` : ''}
+                  <span><i class="ph ph-car"></i> ${escOwnerHtml(vehText)}${d.vehicleRegistration ? ' (' + escOwnerHtml(d.vehicleRegistration) + ')' : ''}</span>
+                </div>
+                ${d.emergencyPhone || d.presentAddress ? `<div style="font-size:0.76rem;color:var(--text-tertiary);margin-top:3px;">${d.emergencyPhone ? 'Emergency: ' + escOwnerHtml(d.emergencyPhone) : ''}${d.emergencyPhone && d.presentAddress ? ' · ' : ''}${d.presentAddress ? escOwnerHtml(d.presentAddress) : ''}</div>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" data-drv-id="${escOwnerHtml(d.id)}" onclick="openEditDriverModal(this.dataset.drvId)"><i class="ph ph-pencil-simple"></i> Edit</button>
+              <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger);" data-drv-id="${escOwnerHtml(d.id)}" data-drv-name="${escOwnerHtml(d.name)}" onclick="deleteOwnerDriver(this.dataset.drvId, this.dataset.drvName)"><i class="ph ph-trash"></i> Delete</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+    window.renderOwnerDrivers = renderOwnerDrivers;
+
+    async function populateDriverFormVehicles(selectedId = '') {
+      const sel = document.getElementById('drvFormVehicleId');
+      if (!sel) return;
+      let vehicles = [];
+      if (window.location.protocol !== 'file:') {
+        try {
+          const res = await fetch('/api/fleet-registry/vehicles?approvalStatus=all', {
+            credentials: 'include',
+            headers: getOwnerAuthHeaders()
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.vehicles)) vehicles = data.vehicles;
+          }
+        } catch (_) { }
+      }
+      sel.innerHTML = [
+        '<option value="">-- Unassigned --</option>',
+        ...vehicles.map(v => `<option value="${escOwnerHtml(v.id)}">${escOwnerHtml(v.name)} (${escOwnerHtml(v.registration || 'No Plate')})</option>`)
+      ].join('');
+      sel.value = selectedId || '';
+    }
+
+    window.openAddDriverModal = async function () {
+      const modal = document.getElementById('driverFormModal');
+      if (!modal) return;
+      document.getElementById('driverFormModalTitle').textContent = 'Add New Driver';
+      document.getElementById('drvFormId').value = '';
+      document.getElementById('drvFormName').value = '';
+      document.getElementById('drvFormPhone').value = '';
+      document.getElementById('drvFormLicense').value = '';
+      document.getElementById('drvFormLicenseExpiry').value = '';
+      document.getElementById('drvFormEmergency').value = '';
+      document.getElementById('drvFormNid').value = '';
+      document.getElementById('drvFormPermAddr').value = '';
+      document.getElementById('drvFormPresAddr').value = '';
+      document.getElementById('drvFormPhoto').value = '';
+      document.getElementById('drvFormLicensePhoto').value = '';
+      document.getElementById('drvFormStatus').value = 'available';
+      await populateDriverFormVehicles('');
+      modal.style.display = 'flex';
+    };
+
+    window.openEditDriverModal = async function (driverId) {
+      const d = (window._ownerDriversCache || []).find(x => x.id === driverId);
+      const modal = document.getElementById('driverFormModal');
+      if (!modal || !d) return;
+      document.getElementById('driverFormModalTitle').textContent = `Edit Driver: ${d.name || ''}`;
+      document.getElementById('drvFormId').value = d.id;
+      document.getElementById('drvFormName').value = d.name || '';
+      document.getElementById('drvFormPhone').value = d.phone || '';
+      document.getElementById('drvFormLicense').value = d.licenseNumber || '';
+      document.getElementById('drvFormLicenseExpiry').value = d.licenseExpiry || '';
+      document.getElementById('drvFormEmergency').value = d.emergencyPhone || '';
+      document.getElementById('drvFormNid').value = '';
+      document.getElementById('drvFormPermAddr').value = d.permanentAddress || '';
+      document.getElementById('drvFormPresAddr').value = d.presentAddress || '';
+      document.getElementById('drvFormPhoto').value = d.photo || '';
+      document.getElementById('drvFormLicensePhoto').value = d.licensePhoto || '';
+      document.getElementById('drvFormStatus').value = d.status || 'available';
+      await populateDriverFormVehicles(d.vehicleId || '');
+      modal.style.display = 'flex';
+    };
+
+    window.submitDriverForm = async function () {
+      const id = document.getElementById('drvFormId')?.value.trim() || '';
+      const name = document.getElementById('drvFormName')?.value.trim() || '';
+      const phone = document.getElementById('drvFormPhone')?.value.trim() || '';
+      const licenseNumber = document.getElementById('drvFormLicense')?.value.trim() || '';
+      const licenseExpiry = document.getElementById('drvFormLicenseExpiry')?.value || '';
+      const emergencyPhone = document.getElementById('drvFormEmergency')?.value.trim() || '';
+      const nidNumber = document.getElementById('drvFormNid')?.value.trim() || '';
+      const permanentAddress = document.getElementById('drvFormPermAddr')?.value.trim() || '';
+      const presentAddress = document.getElementById('drvFormPresAddr')?.value.trim() || '';
+      const photo = document.getElementById('drvFormPhoto')?.value.trim() || '';
+      const licensePhoto = document.getElementById('drvFormLicensePhoto')?.value.trim() || '';
+      const vehicleId = document.getElementById('drvFormVehicleId')?.value || '';
+      const status = document.getElementById('drvFormStatus')?.value || 'available';
+
+      if (!name || name.length < 2 || !phone || phone.length < 5) {
+        return alert('Driver name and mobile number are required.');
+      }
+
+      const payload = {
+        name,
+        phone,
+        licenseNumber: licenseNumber || undefined,
+        licenseExpiry: licenseExpiry || undefined,
+        emergencyPhone: emergencyPhone || undefined,
+        nidNumber: nidNumber || undefined,
+        permanentAddress: permanentAddress || undefined,
+        presentAddress: presentAddress || undefined,
+        photo: photo || undefined,
+        licensePhoto: licensePhoto || undefined,
+        vehicleId: vehicleId || null,
+        status
+      };
+
+      const btn = document.getElementById('btnSubmitDriverForm');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const url = id ? `/api/drivers/${encodeURIComponent(id)}` : '/api/drivers';
+        const method = id ? 'PUT' : 'POST';
+        const res = await fetch(url, {
+          method,
+          credentials: 'include',
+          headers: getOwnerAuthHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          return alert(data.error || 'Could not save driver.');
+        }
+        document.getElementById('driverFormModal').style.display = 'none';
+        await renderOwnerDrivers();
+        await loadOwnerModalDrivers();
+        await renderOwnerFleet();
+        alert(id ? 'Driver updated successfully!' : 'Driver added successfully!');
+      } catch (_) {
+        alert('Network error saving driver.');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Save Driver'; }
+      }
+    };
+
+    window.deleteOwnerDriver = async function (driverId, driverName) {
+      if (!confirm(`Delete driver "${driverName || 'this driver'}"? This will remove them from active dispatch.`)) return;
+      try {
+        const res = await fetch(`/api/drivers/${encodeURIComponent(driverId)}`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: getOwnerAuthHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          return alert(data.error || 'Could not delete driver.');
+        }
+        await renderOwnerDrivers();
+        await loadOwnerModalDrivers();
+        await renderOwnerFleet();
+      } catch (_) {
+        alert('Network error deleting driver.');
+      }
+    };
+
+    // =========================================================
+    // PENDING PAYOUT WITHDRAWAL FLOW
+    // =========================================================
+    window.openWithdrawPayoutModal = function () {
+      const avail = Number(window._ownerPendingPayoutAmt || 0);
+      if (avail <= 0) {
+        return alert('No pending payout balance available to withdraw.');
+      }
+      const modal = document.getElementById('withdrawPayoutModal');
+      const amtEl = document.getElementById('withdraw-available-amt');
+      const listEl = document.getElementById('withdraw-methods-container');
+      const submitBtn = document.getElementById('btnSubmitWithdraw');
+      if (!modal || !listEl) return;
+      if (amtEl) amtEl.textContent = `৳ ${avail.toLocaleString()}`;
+
+      const methods = Array.isArray(window.AppState?.user?.payoutMethods) ? window.AppState.user.payoutMethods : [];
+      if (methods.length === 0) {
+        listEl.innerHTML = `
+          <div style="padding:14px;border-radius:10px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.35);font-size:0.84rem;color:#fbbf24;">
+            No saved payout method found. Please add your bKash, Nagad, or Bank details in Profile first.
+            <div style="margin-top:10px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('withdrawPayoutModal').style.display='none'; switchTab('profile'); openPaymentMethodModal('bKash');">Add Payout Method</button>
+            </div>
+          </div>`;
+        if (submitBtn) submitBtn.disabled = true;
+      } else {
+        if (submitBtn) submitBtn.disabled = false;
+        listEl.innerHTML = methods.map((m, idx) => `
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:10px;">
+              <input type="radio" name="withdrawMethodChoice" value="${escOwnerHtml(m.type)}" ${idx === 0 ? 'checked' : ''} />
+              <span>
+                <strong style="color:#fff;display:block;">${escOwnerHtml(m.type)}</strong>
+                <span style="font-size:0.8rem;color:var(--text-secondary);font-family:monospace;">${escOwnerHtml(m.account || m.accountNumber || '')}</span>
+              </span>
+            </span>
+            <span class="status-badge active">${idx === 0 ? 'Primary' : 'Saved'}</span>
+          </label>
+        `).join('');
+      }
+      modal.style.display = 'flex';
+    };
+
+    window.submitWithdrawPayout = async function () {
+      const chosen = document.querySelector('input[name="withdrawMethodChoice"]:checked')?.value || '';
+      if (!chosen) return alert('Please select a saved payment method.');
+      const btn = document.getElementById('btnSubmitWithdraw');
+      if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+      try {
+        const res = await fetch('/api/payouts/request', {
+          method: 'POST',
+          credentials: 'include',
+          headers: getOwnerAuthHeaders(),
+          body: JSON.stringify({ method: chosen })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          return alert(data.error || 'Could not submit payout request.');
+        }
+        document.getElementById('withdrawPayoutModal').style.display = 'none';
+        await renderOwnerBookings();
+        alert('Payout request submitted! Your request is now Pending Admin transfer.');
+      } catch (_) {
+        alert('Network error submitting payout request.');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit Request'; }
+      }
+    };
 
     window.onOwnerCategorySelect = onOwnerCategorySelect;
     window.updatePartnerPayoutNotice = updatePartnerPayoutNotice;
@@ -4727,6 +5445,7 @@
       const acc = document.getElementById('pmAccount');
       if (acc) {
         if (type === 'bKash') acc.value = document.getElementById('pm-bkash-number')?.textContent || '';
+        else if (type === 'Nagad') acc.value = document.getElementById('pm-nagad-number')?.textContent || '';
         else if (type === 'Bank') acc.value = (document.getElementById('pm-bank-number')?.textContent || '').replace(/^Acc:\s*/i, '');
         else acc.value = '';
       }
@@ -4874,7 +5593,7 @@
     window.submitDocRenewal = submitDocRenewal;
 
     // Outside-tap and Escape dismiss for mobile bottom-sheet modals
-    ['addVehicleModal', 'editBusinessModal', 'addPaymentModal', 'docRenewModal'].forEach((modalId) => {
+    ['addVehicleModal', 'driverFormModal', 'withdrawPayoutModal', 'editBusinessModal', 'addPaymentModal', 'docRenewModal'].forEach((modalId) => {
       const el = document.getElementById(modalId);
       if (el) {
         el.addEventListener('click', (e) => {
@@ -4884,7 +5603,7 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
-      ['addVehicleModal', 'editBusinessModal', 'addPaymentModal', 'docRenewModal', 'completeFlashProfileModal'].forEach((modalId) => {
+      ['addVehicleModal', 'driverFormModal', 'withdrawPayoutModal', 'editBusinessModal', 'addPaymentModal', 'docRenewModal', 'completeFlashProfileModal'].forEach((modalId) => {
         const el = document.getElementById(modalId);
         if (el && el.style.display !== 'none') el.style.display = 'none';
       });
@@ -4909,7 +5628,7 @@
         if (msgEl && Array.isArray(data.missingFields) && data.missingFields.length > 0) {
           msgEl.textContent = `Missing required registration info: ${data.missingFields.join(', ')}. Complete your profile to unlock customer dispatch.`;
         }
-      } catch (_) {}
+      } catch (_) { }
     };
 
     window.openCompleteFlashProfileModal = async function () {
@@ -4939,9 +5658,9 @@
             const cData = await cRes.json().catch(() => ({}));
             const cSel = document.getElementById('fp-vehicle-cat');
             if (cSel && Array.isArray(cData.categories)) {
-              cSel.innerHTML = cData.categories.map(c => `<option value="${c.id}" ${(v.categoryId === c.id || v.category === c.name) ? 'selected' : ''}>${c.name}</option>`).join('');
+              cSel.innerHTML = ''; cData.categories.forEach(c => { const opt = document.createElement('option'); opt.value = String(c.id || ''); opt.textContent = String(c.name || ''); if (v.categoryId === c.id || v.category === c.name) opt.selected = true; cSel.appendChild(opt); });
             }
-          } catch (_) {}
+          } catch (_) { }
         }
       }
       modal.style.display = 'flex';
@@ -4998,56 +5717,136 @@
     } else {
       window.loadOwnerFlashProfileStatus();
     }
-  </script>
+  
+    window.renderOwnerFeedbackAndResponses = async function () {
+      const box = document.getElementById('owner-feedback-list');
+      if (!box) return;
+      if (window.location.protocol === 'file:') {
+        box.innerHTML = '<div style="padding:14px;border-radius:10px;border:1px solid var(--border-subtle);color:var(--text-tertiary);font-size:0.84rem;">No trip feedback yet.</div>';
+        return;
+      }
+      try {
+        const hdrs = {};
+        try {
+          const tok = localStorage.getItem('rownaa_token') || localStorage.getItem('rownaa_session_token');
+          if (tok && !tok.startsWith('demo-token-')) hdrs['Authorization'] = 'Bearer ' + tok;
+        } catch (_) {}
+        const res = await fetch('/api/reviews', { credentials: 'include', headers: hdrs });
+        if (!res.ok) return;
+        const data = await res.json();
+        const rows = Array.isArray(data.reviews) ? data.reviews : (Array.isArray(data.data) ? data.data : []);
+        if (rows.length === 0) {
+          box.innerHTML = '<div style="padding:14px;border-radius:10px;border:1px solid var(--border-subtle);color:var(--text-tertiary);font-size:0.84rem;">No customer reviews or Admin responses on your trips yet.</div>';
+          return;
+        }
+        const safeEsc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        box.innerHTML = rows.slice(0, 12).map(r => {
+          const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5)));
+          const adminReply = r.adminResponse
+            ? '<div style="margin-top:10px;padding:9px 11px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.28);font-size:0.8rem;"><strong style="color:#10b981;">Admin Response:</strong> ' + safeEsc(r.adminResponse) + '</div>'
+            : '<div style="margin-top:8px;font-size:0.74rem;color:var(--text-tertiary);">Awaiting Admin response</div>';
+          return '<div style="padding:14px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--bg-elevated);">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">'
+            + '<strong style="font-size:0.88rem;">' + safeEsc(r.customerName || 'Customer') + '</strong>'
+            + '<span style="color:#f59e0b;font-size:0.85rem;letter-spacing:1px;">' + stars + '</span></div>'
+            + '<div style="font-size:0.82rem;color:var(--text-secondary);">' + safeEsc(r.comment || 'No written comment.') + '</div>'
+            + adminReply + '</div>';
+        }).join('');
+      } catch (_) {}
+    };
+    window.addEventListener('reviewUpdated', () => {
+      if (typeof window.renderOwnerFeedbackAndResponses === 'function') window.renderOwnerFeedbackAndResponses();
+    });
+    document.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => { if (typeof window.renderOwnerFeedbackAndResponses === 'function') window.renderOwnerFeedbackAndResponses(); }, 600);
+    });
+</script>
 
   <!-- Modal: Complete Flash Profile KYC & Vehicle Documents -->
-  <div id="completeFlashProfileModal" class="owner-modal-overlay owner-modal-top" onclick="if(event.target===this)this.style.display='none'" style="display:none;">
-    <div style="background:var(--bg-panel); border:1px solid var(--border-strong); border-radius:var(--border-rad); padding:26px; width:100%; max-width:600px; max-height:90dvh; overflow-y:auto;">
+  <div id="completeFlashProfileModal" class="owner-modal-overlay owner-modal-top"
+    onclick="if(event.target===this)this.style.display='none'" style="display:none;">
+    <div
+      style="background:var(--bg-panel); border:1px solid var(--border-strong); border-radius:var(--border-rad); padding:26px; width:100%; max-width:600px; max-height:90dvh; overflow-y:auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <h3 style="font-family:var(--font-display); font-size:1.18rem; font-weight:800; margin:0;">Complete Driver / Owner KYC Profile</h3>
-        <button type="button" class="btn-icon" style="border:none;" onclick="document.getElementById('completeFlashProfileModal').style.display='none'"><i class="ph ph-x"></i></button>
+        <h3 style="font-family:var(--font-display); font-size:1.18rem; font-weight:800; margin:0;">Complete Driver /
+          Owner KYC Profile</h3>
+        <button type="button" class="btn-icon" style="border:none;"
+          onclick="document.getElementById('completeFlashProfileModal').style.display='none'"><i
+            class="ph ph-x"></i></button>
       </div>
       <div style="display:flex; flex-direction:column; gap:12px;">
         <div class="modal-grid-2">
-          <div><label class="f-label">Emergency Contact Phone *</label><input type="text" id="fp-emergency-phone" class="f-input" style="width:100%;" placeholder="018XXXXXXXX" /></div>
-          <div><label class="f-label">NID Number *</label><input type="text" id="fp-nid-number" class="f-input" style="width:100%;" placeholder="10 or 17 digit NID" /></div>
+          <div><label class="f-label">Emergency Contact Phone *</label><input type="text" id="fp-emergency-phone"
+              class="f-input" style="width:100%;" placeholder="018XXXXXXXX" /></div>
+          <div><label class="f-label">NID Number *</label><input type="text" id="fp-nid-number" class="f-input"
+              style="width:100%;" placeholder="10 or 17 digit NID" /></div>
         </div>
         <div class="modal-grid-2">
-          <div><label class="f-label">NID Front Photo *</label><input type="hidden" id="fp-nid-front" /><input type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-nid-front')" class="f-input" style="width:100%;font-size:0.76rem;" /></div>
-          <div><label class="f-label">NID Back Photo *</label><input type="hidden" id="fp-nid-back" /><input type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-nid-back')" class="f-input" style="width:100%;font-size:0.76rem;" /></div>
+          <div><label class="f-label">NID Front Photo *</label><input type="hidden" id="fp-nid-front" /><input
+              type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-nid-front')" class="f-input"
+              style="width:100%;font-size:0.76rem;" /></div>
+          <div><label class="f-label">NID Back Photo *</label><input type="hidden" id="fp-nid-back" /><input type="file"
+              accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-nid-back')" class="f-input"
+              style="width:100%;font-size:0.76rem;" /></div>
         </div>
         <div class="modal-grid-2">
-          <div><label class="f-label">Permanent Address *</label><input type="text" id="fp-permanent-address" class="f-input" style="width:100%;" /></div>
-          <div><label class="f-label">Present Address *</label><input type="text" id="fp-present-address" class="f-input" style="width:100%;" /></div>
+          <div><label class="f-label">Permanent Address *</label><input type="text" id="fp-permanent-address"
+              class="f-input" style="width:100%;" /></div>
+          <div><label class="f-label">Present Address *</label><input type="text" id="fp-present-address"
+              class="f-input" style="width:100%;" /></div>
         </div>
         <div class="modal-grid-3">
-          <div><label class="f-label">Driving License #</label><input type="text" id="fp-license-number" class="f-input" style="width:100%;" /></div>
-          <div><label class="f-label">License Expiry</label><input type="date" id="fp-license-expiry" class="f-input" style="width:100%;" /></div>
-          <div><label class="f-label">License Photo</label><input type="hidden" id="fp-license-photo" /><input type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-license-photo')" class="f-input" style="width:100%;font-size:0.74rem;" /></div>
+          <div><label class="f-label">Driving License #</label><input type="text" id="fp-license-number" class="f-input"
+              style="width:100%;" /></div>
+          <div><label class="f-label">License Expiry</label><input type="date" id="fp-license-expiry" class="f-input"
+              style="width:100%;" /></div>
+          <div><label class="f-label">License Photo</label><input type="hidden" id="fp-license-photo" /><input
+              type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-license-photo')"
+              class="f-input" style="width:100%;font-size:0.74rem;" /></div>
         </div>
         <div class="modal-grid-3">
-          <div><label class="f-label">Profile Photo</label><input type="hidden" id="fp-driver-photo" /><input type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-driver-photo')" class="f-input" style="width:100%;font-size:0.74rem;" /></div>
-          <div><label class="f-label">Payout Method *</label><select id="fp-payout-method" class="f-input" style="width:100%;"><option value="bKash">bKash</option><option value="Nagad">Nagad</option><option value="Bank">Bank Transfer</option></select></div>
-          <div><label class="f-label">Payout Account # *</label><input type="text" id="fp-payout-account" class="f-input" style="width:100%;" placeholder="017..." /></div>
+          <div><label class="f-label">Profile Photo</label><input type="hidden" id="fp-driver-photo" /><input
+              type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-driver-photo')"
+              class="f-input" style="width:100%;font-size:0.74rem;" /></div>
+          <div><label class="f-label">Payout Method *</label><select id="fp-payout-method" class="f-input"
+              style="width:100%;">
+              <option value="bKash">bKash</option>
+              <option value="Nagad">Nagad</option>
+              <option value="Bank">Bank Transfer</option>
+            </select></div>
+          <div><label class="f-label">Payout Account # *</label><input type="text" id="fp-payout-account"
+              class="f-input" style="width:100%;" placeholder="017..." /></div>
         </div>
         <div id="fp-vehicle-wrap" style="display:none; border-top:1px solid var(--border-subtle); padding-top:12px;">
           <input type="hidden" id="fp-vehicle-id" />
-          <div style="font-weight:700; font-size:0.86rem; margin-bottom:8px; color:var(--accent);">Linked Vehicle &amp; BRTA Documents</div>
+          <div style="font-weight:700; font-size:0.86rem; margin-bottom:8px; color:var(--accent);">Linked Vehicle &amp;
+            BRTA Documents</div>
           <div class="modal-grid-3">
-            <div><label class="f-label">Category</label><select id="fp-vehicle-cat" class="f-input" style="width:100%;"></select></div>
-            <div><label class="f-label">Vehicle Name</label><input type="text" id="fp-vehicle-name" class="f-input" style="width:100%;" /></div>
-            <div><label class="f-label">Registration Plate</label><input type="text" id="fp-vehicle-reg" class="f-input" style="width:100%;" /></div>
+            <div><label class="f-label">Category</label><select id="fp-vehicle-cat" class="f-input"
+                style="width:100%;"></select></div>
+            <div><label class="f-label">Vehicle Name</label><input type="text" id="fp-vehicle-name" class="f-input"
+                style="width:100%;" /></div>
+            <div><label class="f-label">Registration Plate</label><input type="text" id="fp-vehicle-reg" class="f-input"
+                style="width:100%;" /></div>
           </div>
           <div class="modal-grid-3" style="margin-top:8px;">
-            <div><label class="f-label">Reg. Paper Photo</label><input type="hidden" id="fp-veh-reg-paper" /><input type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-veh-reg-paper')" class="f-input" style="width:100%;font-size:0.72rem;" /></div>
-            <div><label class="f-label">Fitness Cert Photo</label><input type="hidden" id="fp-veh-fitness" /><input type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-veh-fitness')" class="f-input" style="width:100%;font-size:0.72rem;" /></div>
-            <div><label class="f-label">Tax Token Photo</label><input type="hidden" id="fp-veh-tax" /><input type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-veh-tax')" class="f-input" style="width:100%;font-size:0.72rem;" /></div>
+            <div><label class="f-label">Reg. Paper Photo</label><input type="hidden" id="fp-veh-reg-paper" /><input
+                type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-veh-reg-paper')"
+                class="f-input" style="width:100%;font-size:0.72rem;" /></div>
+            <div><label class="f-label">Fitness Cert Photo</label><input type="hidden" id="fp-veh-fitness" /><input
+                type="file" accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-veh-fitness')"
+                class="f-input" style="width:100%;font-size:0.72rem;" /></div>
+            <div><label class="f-label">Tax Token Photo</label><input type="hidden" id="fp-veh-tax" /><input type="file"
+                accept="image/*" onchange="handleOwnerModalFileUpload(this, 'fp-veh-tax')" class="f-input"
+                style="width:100%;font-size:0.72rem;" /></div>
           </div>
         </div>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
-        <button type="button" class="btn btn-outline" onclick="document.getElementById('completeFlashProfileModal').style.display='none'">Later</button>
-        <button type="button" class="btn btn-primary" onclick="submitCompleteFlashProfile(this)">Submit &amp; Unlock Customer Rides</button>
+        <button type="button" class="btn btn-outline"
+          onclick="document.getElementById('completeFlashProfileModal').style.display='none'">Later</button>
+        <button type="button" class="btn btn-primary" onclick="submitCompleteFlashProfile(this)">Submit &amp; Unlock
+          Customer Rides</button>
       </div>
     </div>
   </div>

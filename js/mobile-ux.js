@@ -207,11 +207,12 @@
       return true;
     }
 
-    // 4. Customer Payment / Cross-sell / Review / Schedule Popover
-    const schedPop = document.getElementById('uber-schedule-popover');
-    if (schedPop && getComputedStyle(schedPop).display !== 'none') {
-      if (typeof window.toggleUberSchedulePopover === 'function') window.toggleUberSchedulePopover(false);
-      else schedPop.style.display = 'none';
+    // 4. Customer Payment / Cross-sell / Review Modals
+    // (Note: #uber-schedule-popover is permanently inline-visible on booking stage — never intercept Back for it)
+    const locPickerModal = document.getElementById('cust-loc-picker-modal');
+    if (locPickerModal && getComputedStyle(locPickerModal).display !== 'none') {
+      if (typeof window.closeCustLocationPicker === 'function') window.closeCustLocationPicker();
+      else locPickerModal.style.display = 'none';
       return true;
     }
 
@@ -251,6 +252,12 @@
       'planModal',
       'voucherModal',
       'vehicleProfileModal',
+      'driverFormModal',
+      'withdrawPayoutModal',
+      'cust-loc-picker-modal',
+      'cust-hourly-note-modal',
+      'cust-car-gallery-modal',
+      'fc-car-gallery-modal',
       'legalModal',
       'forgot-password-modal',
       'verify-email-modal'
@@ -597,8 +604,7 @@
       '#pnl-profile .cust-profile-form-card',
       '#pnl-pricing .pricing-sub-panel > .data-card',
       '#pnl-notif .admin-card-box',
-      '#pnl-content .admin-card-box',
-      '#pnl-book .form-section:first-of-type'
+      '#pnl-content .admin-card-box'
     ];
     document.querySelectorAll(selectors.join(', ')).forEach((card) => {
       if (card.dataset.mAccInit) return;
@@ -748,7 +754,10 @@
       if (!card || card.classList.contains('m-in-sheet') || card.classList.contains('m-sheet-stub')) return;
       // Ignore fleet picker cards inside #pnl-book or overview quick grid (clicking picks a car!)
       if (card.closest('#pnl-book, #overview-fleet-preview, #book-vehicle-photo-grid')) return;
-      // Ignore direct clicks on native buttons/links unless user clicked our details trigger button
+      // Ignore direct clicks on native buttons/links or car photo gallery triggers
+      if (e.target.closest('.cc-img, [onclick*="CarGallery"], [data-gallery-trigger]')) {
+        return;
+      }
       const directControl = e.target.closest('button, a, input, select, textarea, label');
       if (directControl && !directControl.classList.contains('ct-mobile-toggle') && !directControl.classList.contains('ob-mobile-details-btn')) {
         return;

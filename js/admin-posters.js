@@ -41,10 +41,15 @@
         return;
       }
 
+      const safeImgSrc = (u) => {
+        const s = String(u || '').trim();
+        return /^(https?:\/\/|\/?(assets|uploads)\/|data:image\/(png|jpeg|jpg|webp|gif);base64,)/i.test(s) ? esc(s) : '';
+      };
+
       grid.innerHTML = state.posters.map(p => `
         <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
           <div style="position:relative;height:130px;background:#0b0c10;overflow:hidden;">
-            <img src="${esc(p.imageUrl)}" alt="${esc(p.title)}" style="width:100%;height:100%;object-fit:cover;" />
+            <img src="${safeImgSrc(p.imageUrl)}" alt="${esc(p.title)}" style="width:100%;height:100%;object-fit:cover;" />
             <span class="status-badge ${p.isActive !== false ? 'st-approved' : 'st-rejected'}" style="position:absolute;top:10px;right:10px;">
               ${p.isActive !== false ? 'Active' : 'Hidden'}
             </span>
@@ -57,13 +62,13 @@
               Click Target: <b>${esc(p.actionType || 'service')}</b> → <code>${esc(p.actionValue || '')}</code> · Order #${Number(p.sortOrder || 0)}
             </div>
             <div style="display:flex;gap:8px;margin-top:6px;">
-              <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="window.openPosterEditorModal('${esc(p.id)}')">
+              <button type="button" class="btn btn-outline btn-sm" style="flex:1;" data-poster-id="${esc(p.id)}" onclick="window.openPosterEditorModal(this.dataset.posterId)">
                 <i class="ph ph-pencil-simple"></i> Edit / Change
               </button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="window.togglePosterActiveStatus('${esc(p.id)}', ${p.isActive !== false ? 'false' : 'true'})">
+              <button type="button" class="btn btn-outline btn-sm" data-poster-id="${esc(p.id)}" data-next-active="${p.isActive !== false ? 'false' : 'true'}" onclick="window.togglePosterActiveStatus(this.dataset.posterId, this.dataset.nextActive === 'true')">
                 ${p.isActive !== false ? 'Hide' : 'Show'}
               </button>
-              <button type="button" class="btn btn-outline btn-sm" style="color:#f87171;border-color:rgba(248,113,113,0.3);" onclick="window.deleteAdminPoster('${esc(p.id)}')">
+              <button type="button" class="btn btn-outline btn-sm" style="color:#f87171;border-color:rgba(248,113,113,0.3);" data-poster-id="${esc(p.id)}" onclick="window.deleteAdminPoster(this.dataset.posterId)">
                 <i class="ph ph-trash"></i>
               </button>
             </div>

@@ -1,4 +1,5 @@
 const db = require('../../config/db');
+const cryptoVault = require('../../utils/cryptoVault');
 
 class DriversRepository {
     async findAll(status, scope = null) {
@@ -14,7 +15,7 @@ class DriversRepository {
                 orParts.push('ownerId = ?');
                 params.push(scope.ownerId);
             }
-            if (scope.organizationId) {
+            if (scope.organizationId && scope.role !== 'driver') {
                 orParts.push('organizationId = ?');
                 params.push(scope.organizationId);
             }
@@ -37,16 +38,66 @@ class DriversRepository {
     }
 
     async create({
-        id, name, phone, licenseNumber, nidNumber, vehicleAssigned,
-        status = 'available', rating = 5.0, totalTrips = 0, createdAt,
-        ownerId = null, organizationId = null, userId = null, approvalStatus = 'approved'
+        id, name, phone, licenseNumber, licenseExpiry = null, nidNumber,
+        emergencyPhone = null, permanentAddress = null, presentAddress = null,
+        photo = null, licensePhoto = null, nidFront = null, nidBack = null,
+        vehicleId = null, vehicleAssigned, status = 'available', rating = 5.0,
+        totalTrips = 0, createdAt, ownerId = null, organizationId = null,
+        userId = null, approvalStatus = 'approved', registrationCase = 'case_3'
     }) {
+        const encNid = nidNumber ? cryptoVault.encryptField(String(nidNumber).trim()) : null;
         await db.execute(
-            `INSERT INTO drivers (id, name, phone, licenseNumber, nidNumber, vehicleAssigned, status, rating, totalTrips, createdAt, ownerId, organizationId, userId, approvalStatus)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [id, name, phone, licenseNumber, nidNumber, vehicleAssigned, status, rating, totalTrips, createdAt, ownerId, organizationId, userId, approvalStatus]
+            `INSERT INTO drivers (
+                id, name, phone, licenseNumber, licenseExpiry, nidNumber,
+                emergencyPhone, permanentAddress, presentAddress,
+                photo, licensePhoto, nidFront, nidBack,
+                vehicleId, vehicleAssigned, status, rating, totalTrips, createdAt,
+                ownerId, organizationId, userId, approvalStatus, registrationCase
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                id, name, phone, licenseNumber, licenseExpiry, encNid,
+                emergencyPhone, permanentAddress, presentAddress,
+                photo, licensePhoto, nidFront, nidBack,
+                vehicleId, vehicleAssigned, status, rating, totalTrips, createdAt,
+                ownerId, organizationId, userId, approvalStatus, registrationCase
+            ]
         );
         return await this.findById(id);
+    }
+
+    async update(id, updates) {
+        const allowed = [
+            'name', 'phone', 'licenseNumber', 'licenseExpiry', 'nidNumber',
+            'emergencyPhone', 'permanentAddress', 'presentAddress',
+            'photo', 'licensePhoto', 'nidFront', 'nidBack',
+            'vehicleId', 'vehicleAssigned', 'status'
+        ];
+        const fields = [];
+        const values = [];
+        for (const k of allowed) {
+            if (updates[k] !== undefined) {
+                fields.push(`${k} = ?`);
+                if (k === 'nidNumber') {
+                    values.push(updates[k] ? cryptoVault.encryptField(String(updates[k]).trim()) : null);
+                } else {
+                    values.push(updates[k]);
+                }
+            }
+        }
+        if (fields.length > 0) {
+            values.push(id);
+            await db.execute(`UPDATE drivers SET ${fields.join(', ')} WHERE id = ? AND deletedAt IS NULL`, values);
+        }
+        return await this.findById(id);
+    }
+
+    async softDelete(id, deletedBy = null) {
+        const now = new Date().toISOString();
+        const res = await db.execute(
+            'UPDATE drivers SET deletedAt = ?, deletedBy = ? WHERE id = ? AND deletedAt IS NULL',
+            [now, deletedBy, id]
+        );
+        return res.changes > 0;
     }
 
     async updateStatus(id, status) {

@@ -1,37 +1,28 @@
-# Dependencies & build artifacts
-node_modules
-npm-debug.log*
-
-# Environment & secrets (NEVER bake into image)
+# Never copy secrets, databases, backups, git history, or test files into Docker images
+.git
+.gitignore
 .env
 .env.*
-!.env.example
-
-# Local databases & backups
 *.db
-*.db-shm
 *.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 backups/
 uploads/
-
-# Git & IDE
-.git
-.gitignore
-.github
-.vscode
-.idea
-
-# Tests, docs & scratch
+logs/
+*.ndjson
+node_modules/
 tests/
 scratch/
 docs/
 plans/
-Requirements/
-weisslameraner-clone/
-netlify-driver-portal/
-Rownaa-Frontend-Netlify/
-rownaa-web/
-*.md
-!FILE_MAP.md
+requirements/
+deploy/
+coverage/
+*.zip
+*.tar.gz
+*.log
+*.pdf
+.vscode/
+.idea/

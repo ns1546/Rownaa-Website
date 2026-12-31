@@ -1037,7 +1037,7 @@
             </svg>
             <input type="password" placeholder="Password" required name="password" autocomplete="current-password" />
           </div>
-          <input type="submit" value="Authenticate" class="btn solid" id="btnSignIn" />
+          <input type="submit" value="Log in" class="btn solid" id="btnSignIn" />
           <p class="social-text" style="margin-top:10px;"><a href="javascript:void(0)"
               onclick="openForgotPasswordModal()" style="color:var(--accent);text-decoration:underline;">Forgot
               password? Reset via Email OTP</a></p>
@@ -1244,7 +1244,7 @@
     submitBtns.forEach(btn => {
       const form = btn.closest("form");
       const inputs = form ? form.querySelectorAll("input[required]") : [];
-      const originalText = form && form.classList.contains("sign-in-form") ? "Authenticate" : "Register";
+      const originalText = form && form.classList.contains("sign-in-form") ? "Log in" : "Register";
       btn.style.transform = "";
       btn.value = originalText;
 
@@ -1288,7 +1288,7 @@
           container.classList.remove('is-loading');
           container.classList.add('is-success');
           if (btn) {
-            btn.value = 'Authenticated!';
+            btn.value = 'Logged in!';
             btn.style.backgroundColor = '#10b981';
           }
           const urlParams = new URLSearchParams(window.location.search);
@@ -1339,7 +1339,7 @@
             container.classList.add('is-success');
             SoundEngine.playEngineRev();
             if (btn) {
-              btn.value = 'Authenticated!';
+              btn.value = 'Logged in!';
               btn.style.backgroundColor = '#10b981';
             }
             setTimeout(() => {
@@ -1365,18 +1365,18 @@
             }, 1150);
           } else {
             if (data.code === 'LOGIN_CODE_REQUIRED' && data.email) {
-              if (btn) { btn.value = 'Authenticate'; btn.style.backgroundColor = 'var(--accent)'; }
+              if (btn) { btn.value = 'Log in'; btn.style.backgroundColor = 'var(--accent)'; }
               openEmailVerifyModal(data.email, { mode: 'login_code', message: data.error });
               return;
             } else if (data.code === 'EMAIL_NOT_VERIFIED' && data.email) {
-              if (btn) { btn.value = 'Authenticate'; btn.style.backgroundColor = 'var(--accent)'; }
+              if (btn) { btn.value = 'Log in'; btn.style.backgroundColor = 'var(--accent)'; }
               openEmailVerifyModal(data.email, { mode: 'verify_email' });
               return;
             }
             container.classList.add('is-error');
             SoundEngine.playSputter();
             if (btn) {
-              btn.value = 'Authenticate';
+              btn.value = 'Log in';
               btn.style.backgroundColor = 'var(--accent)';
             }
             if (signInError) {
@@ -1389,7 +1389,7 @@
           container.classList.remove('is-loading');
           container.classList.add('is-error');
           SoundEngine.playSputter();
-          if (btn) btn.value = 'Authenticate';
+          if (btn) btn.value = 'Log in';
           if (signInError) {
             signInError.textContent = 'Server connection error. Please try again.';
             signInError.style.display = 'block';
@@ -1476,11 +1476,11 @@
             }, 1150);
           } else {
             if (data.code === 'LOGIN_CODE_REQUIRED' && data.email) {
-              if (btn) { btn.value = 'Authenticate'; btn.style.backgroundColor = 'var(--accent)'; }
+              if (btn) { btn.value = 'Log in'; btn.style.backgroundColor = 'var(--accent)'; }
               openEmailVerifyModal(data.email, { mode: 'login_code', message: data.error });
               return;
             } else if (data.code === 'EMAIL_NOT_VERIFIED' && data.email) {
-              if (btn) { btn.value = 'Authenticate'; btn.style.backgroundColor = 'var(--accent)'; }
+              if (btn) { btn.value = 'Log in'; btn.style.backgroundColor = 'var(--accent)'; }
               openEmailVerifyModal(data.email, { mode: 'verify_email' });
               return;
             }

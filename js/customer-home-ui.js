@@ -25,14 +25,14 @@
     { key: 'corporate', label: 'Corporate', svg: serviceIconHtml('corporate', 'Corporate Mobility'), action: () => window.openBook && window.openBook('corporate') },
     { key: 'ambulance', label: 'Ambulance', svg: serviceIconHtml('ambulance', 'Ambulance'), action: () => window.openBook && window.openBook('ambulance') },
     { key: 'event_wedding', label: 'Event & Wedding', svg: serviceIconHtml('event_wedding', 'Event & Wedding'), action: () => window.openBook && window.openBook('event_wedding') },
-    { key: 'fleet', label: 'All Fleet', svg: serviceIconHtml('fleet', 'All Fleet'), action: () => window.switchTab && window.switchTab('fleet') }
+    { key: 'fleet', label: 'Choose your car', svg: serviceIconHtml('fleet', 'Choose your car'), action: () => window.switchTab && window.switchTab('fleet') }
   ];
 
   function launchReturnTrip() {
     if (typeof window.openBook === 'function') {
       window.openBook('intercity');
       setTimeout(() => {
-        const roundBtn = document.querySelector('#form-intercity .seg-btn[onclick*="round_trip"], #form-intercity .seg-btn:nth-child(2)');
+        const roundBtn = document.querySelector('#frm-intercity .seg-btn[onclick*="same_day"], #frm-intercity .seg-btn:nth-child(2)');
         if (roundBtn) roundBtn.click();
       }, 180);
     }

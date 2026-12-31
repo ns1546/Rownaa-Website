@@ -80,7 +80,8 @@ class BookingsRepository {
                    i.equipmentChecklist AS vehicleEquipment,
                    i.vehicleType AS vehicleType,
                    d.photo AS driverPhoto,
-                   d.licenseNumber AS driverLicense
+                   d.licenseNumber AS driverLicense,
+                   (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.bookingId = b.id AND p.status = 'paid' AND p.deletedAt IS NULL) AS paidAmount
             FROM bookings b
             LEFT JOIN inventory i ON i.id = b.vehicleId
             LEFT JOIN drivers d ON d.id = b.driverId
@@ -175,7 +176,8 @@ class BookingsRepository {
                     i.equipmentChecklist AS vehicleEquipment,
                     i.vehicleType AS vehicleType,
                     d.photo AS driverPhoto,
-                    d.licenseNumber AS driverLicense
+                    d.licenseNumber AS driverLicense,
+                    (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.bookingId = b.id AND p.status = 'paid' AND p.deletedAt IS NULL) AS paidAmount
              FROM bookings b
              LEFT JOIN inventory i ON i.id = b.vehicleId
              LEFT JOIN drivers d ON d.id = b.driverId
@@ -212,8 +214,9 @@ class BookingsRepository {
                 isInsideDhaka, totalCars, approximateGuestCount, quoteStatus,
                 carFare, decorationTier, decorationCharge, advancePercent, advanceAmount,
                 driverBalance, customerTotalPrice, linkedBookingId, ambulanceCategoryId, metadataJson,
-                paymentMethod, transactionRef, paymentStatus, paymentMode
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                paymentMethod, transactionRef, paymentStatus, paymentMode,
+                commissionPercent, vatPercent, vatAmount, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 booking.id,
                 booking.service,
@@ -258,7 +261,11 @@ class BookingsRepository {
                 booking.paymentMethod || null,
                 booking.transactionRef || null,
                 booking.paymentStatus || 'unpaid',
-                booking.paymentMode || null
+                booking.paymentMode || null,
+                booking.commissionPercent !== undefined && booking.commissionPercent !== null ? Number(booking.commissionPercent) : 10,
+                booking.vatPercent !== undefined && booking.vatPercent !== null ? Number(booking.vatPercent) : 0,
+                booking.vatAmount !== undefined && booking.vatAmount !== null ? Number(booking.vatAmount) : 0,
+                booking.notes || null
             ]
         );
         return this.findById(booking.id, tx);
@@ -322,7 +329,8 @@ class BookingsRepository {
             'organizationId', 'ownerId', 'isReplacementDriver', 'quoteStatus',
             'carFare', 'decorationTier', 'decorationCharge', 'advancePercent',
             'advanceAmount', 'driverBalance', 'customerTotalPrice', 'price', 'metadataJson',
-            'paymentMethod', 'transactionRef', 'paymentStatus', 'paymentMode'
+            'paymentMethod', 'transactionRef', 'paymentStatus', 'paymentMode',
+            'commissionPercent', 'vatPercent', 'vatAmount', 'completedAt'
         ];
         const fields = [];
         const values = [];

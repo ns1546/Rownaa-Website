@@ -45,8 +45,11 @@ class DispatchController {
 
     async metrics(req, res, next) {
         try {
-            const metrics = await dispatchService.getDispatchMetrics();
-            res.json({ success: true, ...metrics });
+            const timeframe = ['today', 'month', 'all'].includes(String(req.query?.timeframe || '').toLowerCase())
+                ? String(req.query.timeframe).toLowerCase()
+                : 'all';
+            const metrics = await dispatchService.getDispatchMetrics(timeframe);
+            res.json({ success: true, timeframe, ...metrics });
         } catch (err) {
             next(err);
         }

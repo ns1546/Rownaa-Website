@@ -15,6 +15,8 @@ const platformService = require('../platform/platform.service');
 const notificationsService = require('../notifications/notifications.service');
 const cache = require('../../infrastructure/cache');
 const eventBus = require('../../infrastructure/eventBus');
+const totp = require('../../utils/totp');
+const cryptoVault = require('../../utils/cryptoVault');
 
 const OTP_TTL_MS = 15 * 60 * 1000;
 const OTP_RESEND_COOLDOWN_MS = 45 * 1000;
@@ -340,9 +342,9 @@ class AuthService {
                 name: safeName,
                 purpose: 'email_verification'
             });
-            if (env.NODE_ENV !== 'test' && !delivery.sent && !delivery.smsSent) {
-                // External SMTP delivery unconfigured in dev — issue direct session unless Admin configures SMTP
-                console.warn('[Auth] OTP delivery unavailable during registration; issuing direct session for user:', user.id);
+            if (env.NODE_ENV === 'development' && process.env.ALLOW_DEV_AUTO_VERIFY === 'true' && !delivery.sent && !delivery.smsSent) {
+                // Opt-in local development fallback when SMTP/SMS delivery is unconfigured
+                console.warn('[Auth] Dev auto-verify enabled; issuing direct session for user:', user.id);
                 await db.execute('UPDATE users SET emailVerified = 1 WHERE id = ?', [user.id]).catch(() => { });
                 await db.execute('DELETE FROM otp_codes WHERE userId = ?', [user.id]).catch(() => { });
                 const verifiedUser = { ...user, emailVerified: 1 };
@@ -366,7 +368,7 @@ class AuthService {
     async verifyEmail({ identifier, email, code }) {
         const lookup = email || identifier;
         const user = await authRepo.findByIdentifier(lookup);
-        if (!user) {
+        if (!user || user.deletedAt || ['suspended', 'deactivated', 'rejected'].includes(String(user.status || '').toLowerCase())) {
             throw new AppError('Invalid verification code or account.', 400);
         }
         const targetEmail = user.email || (isEmailFormat(user.username) ? user.username : null);
@@ -434,17 +436,26 @@ class AuthService {
         };
     }
 
-    async login({ username, password }) {
+    async login({ username, password, totpCode, _viaAdminGate = false }) {
         const settings = await platformService.getSettings();
         const maxLoginAttempts = Math.max(1, Math.min(100, Number(settings.auth?.maxLoginAttempts ?? DEFAULT_LOGIN_MAX_FAILURES)));
         const lockoutMinutes = Math.max(1, Math.min(1440, Number(settings.auth?.loginLockoutMinutes ?? 15)));
         const lockoutMs = lockoutMinutes * 60 * 1000;
+        const activeAdminSlug = String(process.env.ADMIN_LOGIN_SLUG || '').trim().replace(/^\/+|\/+$/g, '');
 
         const cleanId = String(username || '').trim();
         const candidates = typeof authRepo.findAllByIdentifier === 'function'
             ? await authRepo.findAllByIdentifier(cleanId)
             : [await authRepo.findByIdentifier(cleanId)].filter(Boolean);
         const primaryCandidate = candidates[0] || null;
+
+        // If Private Admin Login slug is active, block Admin login attempts on the public door
+        // BEFORE checking lockout or recording failures (stops public discovery & lockout DoS).
+        if (activeAdminSlug && !_viaAdminGate && primaryCandidate && String(primaryCandidate.role || '').toLowerCase() === 'admin') {
+            await bcrypt.compare(String(password || ''), DUMMY_BCRYPT_HASH);
+            throw new AppError('Invalid credentials', 400);
+        }
+
         const primaryLockKey = primaryCandidate?.id ? `user:${primaryCandidate.id}` : cleanId;
         const lockState = getLoginLockState(cleanId) || getLoginLockState(primaryLockKey);
         if (lockState && lockState.lockUntil && Date.now() < lockState.lockUntil) {
@@ -485,6 +496,56 @@ class AuthService {
                 role: target.role
             });
             throw new AppError('Invalid credentials', 400);
+        }
+
+        if (activeAdminSlug && !_viaAdminGate && String(user.role || '').toLowerCase() === 'admin') {
+            throw new AppError('Invalid credentials', 400);
+        }
+
+        if (_viaAdminGate && String(user.role || '').toLowerCase() !== 'admin') {
+            throw new AppError('Invalid credentials', 400);
+        }
+
+        // Optional Free Built-In Google Authenticator 2FA (RFC 6238 TOTP)
+        const totpRow = await db.queryOne(
+            'SELECT totpEnabled, totpSecret, totpRecoveryHashesJson FROM users WHERE id = ?',
+            [user.id]
+        ).catch(() => null);
+        if (totpRow && (totpRow.totpEnabled === 1 || totpRow.totpEnabled === true) && totpRow.totpSecret) {
+            const supplied = String(totpCode || '').trim();
+            if (!supplied) {
+                const err = new AppError('Enter the 6-digit code from Google Authenticator (or a recovery code).', 401);
+                err.requires2FA = true;
+                throw err;
+            }
+            const plainSecret = cryptoVault.decryptField(totpRow.totpSecret, `user:totp:${user.id}`);
+            const totpOk = plainSecret && plainSecret !== '[Encrypted]' && totp.verifyTotp(plainSecret, supplied, 1);
+            let usedRecoveryIdx = -1;
+            let recoveryHashes = [];
+            if (!totpOk && totpRow.totpRecoveryHashesJson) {
+                try { recoveryHashes = JSON.parse(totpRow.totpRecoveryHashesJson) || []; } catch (_) { recoveryHashes = []; }
+                const suppliedHash = totp.hashRecoveryCode(supplied);
+                usedRecoveryIdx = recoveryHashes.findIndex(h => h === suppliedHash);
+            }
+            if (!totpOk && usedRecoveryIdx === -1) {
+                recordFailedLogin(primaryLockKey, maxLoginAttempts, lockoutMs, {
+                    identifier: user.email || user.username || cleanId,
+                    userId: user.id,
+                    name: user.name,
+                    email: user.email,
+                    role: user.role
+                });
+                const err = new AppError('Invalid 2-step verification code.', 401);
+                err.requires2FA = true;
+                throw err;
+            }
+            if (usedRecoveryIdx !== -1) {
+                recoveryHashes.splice(usedRecoveryIdx, 1);
+                await db.execute(
+                    'UPDATE users SET totpRecoveryHashesJson = ? WHERE id = ?',
+                    [JSON.stringify(recoveryHashes), user.id]
+                );
+            }
         }
 
         clearFailedLogins(primaryLockKey);
@@ -572,7 +633,7 @@ class AuthService {
         const clean = String(identifier || '').trim();
         if (!clean) throw new AppError('Please provide your email address or username.', 400);
         const user = await authRepo.findByIdentifier(clean);
-        if (user) {
+        if (user && !user.deletedAt && !['suspended', 'deactivated', 'rejected'].includes(String(user.status || '').toLowerCase())) {
             if (user.deletedAt) {
             throw new AppError('This account has been deleted or moved to trash. Contact an administrator.', 403);
         }
@@ -645,8 +706,10 @@ class AuthService {
         if (!currentPassword || !newPassword || String(newPassword).length < 6) {
             throw new AppError('Current password and a new password (min 6 characters) are required.', 400);
         }
-        const user = await db.queryOne('SELECT id, password FROM users WHERE id = ?', [userId]);
-        if (!user) throw new AppError('User not found', 404);
+        const user = await db.queryOne('SELECT id, password, status, deletedAt FROM users WHERE id = ?', [userId]);
+        if (!user || user.deletedAt || ['suspended', 'deactivated', 'rejected'].includes(String(user.status || '').toLowerCase())) {
+            throw new AppError('User account is not active', 403);
+        }
 
         const isValid = await bcrypt.compare(String(currentPassword), user.password);
         if (!isValid) {
@@ -668,7 +731,7 @@ class AuthService {
         if (!clean) throw new AppError('Please provide your registered phone number or email.', 400);
         const user = await authRepo.findByIdentifier(clean);
 
-        if (user) {
+        if (user && !user.deletedAt && !['suspended', 'deactivated', 'rejected'].includes(String(user.status || '').toLowerCase())) {
             const isCustomer = String(user.role || 'customer').toLowerCase() === 'customer';
             const targetEmail = user.email || (isEmailFormat(user.username) ? user.username : null);
             const targetPhone = isCustomer ? (user.phone || (!isEmailFormat(user.username) ? user.username : null)) : null;
@@ -699,7 +762,7 @@ class AuthService {
     async resetPassword({ identifier, email, code, newPassword }) {
         const lookup = email || identifier;
         const user = await authRepo.findByIdentifier(lookup);
-        if (!user) {
+        if (!user || user.deletedAt || ['suspended', 'deactivated', 'rejected'].includes(String(user.status || '').toLowerCase())) {
             throw new AppError('Invalid reset code or account.', 400);
         }
         const targetEmail = user.email || (isEmailFormat(user.username) ? user.username : null);
@@ -767,7 +830,7 @@ class AuthService {
             user = await authRepo.findByUsername(profile.email);
         }
 
-        if (user) {
+        if (user && !user.deletedAt && !['suspended', 'deactivated', 'rejected'].includes(String(user.status || '').toLowerCase())) {
             if (user.deletedAt) {
             throw new AppError('This account has been deleted or moved to trash. Contact an administrator.', 403);
         }
@@ -781,6 +844,13 @@ class AuthService {
                 if (settings.auth?.googleAdminSignInEnabled === false) {
                     throw new AppError('Google Sign-In for Admin accounts is disabled in Admin Settings.', 403);
                 }
+            }
+            if (!user.emailVerified && user.password) {
+                // Prevent pre-account takeover: invalidate unverified local password and revoke prior tokens
+                await db.execute(
+                    'UPDATE users SET password = NULL, tokenVersion = COALESCE(tokenVersion, 1) + 1 WHERE id = ?',
+                    [user.id]
+                );
             }
             const safeUser = await authRepo.linkGoogleAccount(user.id, profile.sub, profile.email);
             await cache.del(`auth:user:${user.id}`);
@@ -970,9 +1040,9 @@ class AuthService {
             err.sourcePage = parsedState?.sourcePage || 'login-sliding.html';
             throw err;
         }
-        // If browser returned the oauth_state cookie, enforce exact match; if first-visit 302 dropped cookie, verify HMAC + exp + single-use nonce
-        if (expectedState && state !== expectedState) {
-            const err = new AppError('Invalid OAuth state parameter.', 400);
+        // Enforce strict OAuth state cookie binding (prevents OAuth Login CSRF)
+        if (!expectedState || String(state).length !== String(expectedState).length || !crypto.timingSafeEqual(Buffer.from(String(state)), Buffer.from(String(expectedState)))) {
+            const err = new AppError('Invalid or missing OAuth state cookie.', 400);
             err.sourcePage = parsedState?.sourcePage || 'login-sliding.html';
             throw err;
         }
@@ -1086,7 +1156,80 @@ class AuthService {
         return { cleared };
     }
 
+    async get2faStatus(userId) {
+        const row = await db.queryOne('SELECT totpEnabled, totpRecoveryHashesJson FROM users WHERE id = ?', [userId]);
+        let recoveryCount = 0;
+        if (row?.totpRecoveryHashesJson) {
+            try { recoveryCount = (JSON.parse(row.totpRecoveryHashesJson) || []).length; } catch (_) {}
+        }
+        return {
+            enabled: Boolean(row && (row.totpEnabled === 1 || row.totpEnabled === true)),
+            recoveryCodesRemaining: recoveryCount
+        };
+    }
+
+    async setup2fa(userId) {
+        const user = await db.queryOne('SELECT id, username, email FROM users WHERE id = ?', [userId]);
+        if (!user) throw new AppError('User not found', 404);
+        const secret = totp.generateSecret(20);
+        const otpauthUri = totp.buildOtpAuthUri({
+            account: user.email || user.username || user.id,
+            issuer: 'Rownaa Admin',
+            secret
+        });
+        return { secret, otpauthUri };
+    }
+
+    async enable2fa(userId, { secret, code }) {
+        if (!totp.verifyTotp(secret, code, 1)) {
+            throw new AppError('Invalid 6-digit code from Authenticator app. Check your device clock and try again.', 400);
+        }
+        const encryptedSecret = cryptoVault.encryptField(secret, `user:totp:${userId}`);
+        const recoveryCodes = totp.generateRecoveryCodes(6);
+        const recoveryHashes = recoveryCodes.map(c => totp.hashRecoveryCode(c));
+        await db.execute(
+            'UPDATE users SET totpSecret = ?, totpEnabled = 1, totpRecoveryHashesJson = ? WHERE id = ?',
+            [encryptedSecret, JSON.stringify(recoveryHashes), userId]
+        );
+        await cache.del(`auth:user:${userId}`).catch(() => {});
+        return { enabled: true, recoveryCodes };
+    }
+
+    async disable2fa(userId, { currentPassword, code }) {
+        const user = await db.queryOne(
+            'SELECT id, password, totpEnabled, totpSecret, totpRecoveryHashesJson FROM users WHERE id = ?',
+            [userId]
+        );
+        if (!user || !user.password) throw new AppError('Account not found', 404);
+        const pwdOk = await bcrypt.compare(String(currentPassword || ''), user.password);
+        if (!pwdOk) throw new AppError('Current password is incorrect.', 403);
+        if (user.totpEnabled && user.totpSecret) {
+            const plainSecret = cryptoVault.decryptField(user.totpSecret, `user:totp:${userId}`);
+            const totpOk = plainSecret && plainSecret !== '[Encrypted]' && totp.verifyTotp(plainSecret, code, 1);
+            let recOk = false;
+            if (!totpOk && user.totpRecoveryHashesJson) {
+                try {
+                    const hashes = JSON.parse(user.totpRecoveryHashesJson) || [];
+                    recOk = hashes.includes(totp.hashRecoveryCode(code));
+                } catch (_) {}
+            }
+            if (!totpOk && !recOk) {
+                throw new AppError('Invalid 2-step verification or recovery code.', 401);
+            }
+        }
+        await db.execute(
+            'UPDATE users SET totpSecret = NULL, totpEnabled = 0, totpRecoveryHashesJson = NULL WHERE id = ?',
+            [userId]
+        );
+        await cache.del(`auth:user:${userId}`).catch(() => {});
+        return { enabled: false };
+    }
+
     generateToken(user) {
+        const isAdmin = String(user.role || '').toLowerCase() === 'admin';
+        const ttl = isAdmin
+            ? (process.env.ADMIN_JWT_EXPIRES_IN || env.ADMIN_JWT_EXPIRES_IN || '8h')
+            : env.JWT_EXPIRES_IN;
         return jwt.sign(
             {
                 userId: user.id,
@@ -1097,7 +1240,7 @@ class AuthService {
                 tv: Number(user.tokenVersion || 1)
             },
             JWT_SECRET_VALUE(),
-            { expiresIn: env.JWT_EXPIRES_IN }
+            { expiresIn: ttl }
         );
     }
 }

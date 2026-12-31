@@ -160,14 +160,22 @@ describe('Google & Meta Ads Encrypted Vault, Public Leak Guard, SMTP Verify & BM
         expect(loginHtmlRes.status).toBe(200);
         expect(loginHtmlRes.text).toContain('.ee-otp-digits');
 
-        // Custom HTML preview sanitizes scripts while keeping variables cleanly
-        const customPrev = await request(app)
+        // Custom HTML preview blocks or sanitizes scripts while keeping variables cleanly
+        const xssPrev = await request(app)
             .post('/api/email/templates/flash_sale/preview')
             .set('Cookie', adminCookie)
             .send({ customHtml: '<div>Hello {{firstName}}<script>alert(1)</script></div>' });
+        expect([200, 403]).toContain(xssPrev.status);
+        if (xssPrev.status === 200) {
+            expect(xssPrev.body.html).not.toContain('<script>');
+        }
+
+        const customPrev = await request(app)
+            .post('/api/email/templates/flash_sale/preview')
+            .set('Cookie', adminCookie)
+            .send({ customHtml: '<div>Hello {{firstName}}</div>' });
         expect(customPrev.status).toBe(200);
         expect(customPrev.body.html).toContain('Hello Faisal');
-        expect(customPrev.body.html).not.toContain('<script>');
     });
 
     it('validates BMW car sound synthesizer and frontend tracking/admin modules cleanly', () => {

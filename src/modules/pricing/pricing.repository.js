@@ -3,6 +3,8 @@ const db = require('../../config/db');
 const DEFAULT_CONFIG = {
   hourly: {
     includedDistance: 40,
+    includedDistance4h: 40,
+    includedDistance10h: 80,
     categories: [
       { id: 'sedan_economy', name: 'Sedan Economy', seats: 4, rate4h: 1600, rate10h: 2800, extraHour: 250, extraKm: 12, active: true },
       { id: 'sedan_standard', name: 'Sedan (Standard)', seats: 4, rate4h: 2000, rate10h: 3500, extraHour: 300, extraKm: 15, active: true },
@@ -31,12 +33,23 @@ const DEFAULT_CONFIG = {
   },
   corporate: {
     maxBookingDays: 30,
+    categoryActive: {
+      sedan_economy: true,
+      sedan_standard: true,
+      sedan_premium: true,
+      noah: true,
+      chander_gari: true,
+      hiace: true,
+      luxury_prado: true
+    },
     rates: {
       sedan_economy: [3000, 2600, 2400, 2150],
       sedan_standard: [3800, 3300, 3050, 2750],
       sedan_premium: [5000, 4350, 4000, 3600],
       noah: [6500, 5650, 5200, 4700],
-      hiace: [8500, 7400, 6800, 6150]
+      chander_gari: [7500, 6500, 6000, 5400],
+      hiace: [8500, 7400, 6800, 6150],
+      luxury_prado: [11000, 9600, 8800, 8000]
     }
   },
   airport: {
@@ -46,22 +59,41 @@ const DEFAULT_CONFIG = {
     hourlyWaitCharge: 150,
     roundTripSurcharge: 500,
     lateNightSurcharge: 300,
+    categoryActive: {
+      sedan_economy: true,
+      sedan_standard: true,
+      sedan_premium: true,
+      noah: true,
+      chander_gari: true,
+      hiace: true,
+      luxury_prado: true
+    },
     zones: [
-      { id: 'zone1', name: 'Zone 1: Airport Core (Uttara, Ashkona, Diabari, Nikunja)', rates: { sedan_economy: 500, sedan_standard: 650, sedan_premium: 800, noah: 1000, hiace: 1200 } },
-      { id: 'zone2', name: 'Zone 2: Near North (Khilkhet, Dakshinkhan, Uttarkhan, Turag, Tongi)', rates: { sedan_economy: 800, sedan_standard: 1000, sedan_premium: 1200, noah: 1500, hiace: 1800 } },
-      { id: 'zone3', name: 'Zone 3: Gulshan–Banani–Bashundhara Corridor', rates: { sedan_economy: 1300, sedan_standard: 1600, sedan_premium: 1900, noah: 2300, hiace: 2700 } },
-      { id: 'zone4', name: 'Zone 4: Mid Dhaka East (Badda, Rampura, Tejgaon, Hatirjheel)', rates: { sedan_economy: 1500, sedan_standard: 1800, sedan_premium: 2100, noah: 2500, hiace: 2900 } },
-      { id: 'zone5', name: 'Zone 5: Mid Dhaka West (Mirpur, Pallabi, Kafrul, Kazipara)', rates: { sedan_economy: 1600, sedan_standard: 1900, sedan_premium: 2200, noah: 2600, hiace: 3000 } },
-      { id: 'zone6', name: 'Zone 6: Central Core (Motijheel, Dhanmondi, Shahbagh, Mohammadpur)', rates: { sedan_economy: 2000, sedan_standard: 2400, sedan_premium: 2800, noah: 3300, hiace: 3800 } },
-      { id: 'zone7', name: 'Zone 7: Old Dhaka Core (Lalbagh, Sutrapur, Wari, Jatrabari, Sadarghat)', rates: { sedan_economy: 2600, sedan_standard: 3000, sedan_premium: 3400, noah: 3900, hiace: 4400 } },
-      { id: 'zone8', name: 'Zone 8: Extended Outskirts (Savar, Ashulia, Narayanganj, Keraniganj, Gazipur border)', rates: { sedan_economy: 3500, sedan_standard: 4000, sedan_premium: 4500, noah: 5200, hiace: 6000 } }
+      { id: 'zone1', active: true, name: 'Zone 1: Airport Core (Uttara, Ashkona, Diabari, Nikunja)', rates: { sedan_economy: 500, sedan_standard: 650, sedan_premium: 800, noah: 1000, chander_gari: 1100, hiace: 1200, luxury_prado: 1800 } },
+      { id: 'zone2', active: true, name: 'Zone 2: Near North (Khilkhet, Dakshinkhan, Uttarkhan, Turag, Tongi)', rates: { sedan_economy: 800, sedan_standard: 1000, sedan_premium: 1200, noah: 1500, chander_gari: 1650, hiace: 1800, luxury_prado: 2400 } },
+      { id: 'zone3', active: true, name: 'Zone 3: Gulshan–Banani–Bashundhara Corridor', rates: { sedan_economy: 1300, sedan_standard: 1600, sedan_premium: 1900, noah: 2300, chander_gari: 2500, hiace: 2700, luxury_prado: 3400 } },
+      { id: 'zone4', active: true, name: 'Zone 4: Mid Dhaka East (Badda, Rampura, Banasree, Aftabnagar, Tejgaon, Hatirjheel)', rates: { sedan_economy: 1500, sedan_standard: 1800, sedan_premium: 2100, noah: 2500, chander_gari: 2700, hiace: 2900, luxury_prado: 3600 } },
+      { id: 'zone5', active: true, name: 'Zone 5: Mid Dhaka West (Mirpur, Pallabi, Kafrul, Kazipara)', rates: { sedan_economy: 1600, sedan_standard: 1900, sedan_premium: 2200, noah: 2600, chander_gari: 2800, hiace: 3000, luxury_prado: 3800 } },
+      { id: 'zone6', active: true, name: 'Zone 6: Central Core (Motijheel, Dhanmondi, Shahbagh, Mohammadpur)', rates: { sedan_economy: 2000, sedan_standard: 2400, sedan_premium: 2800, noah: 3300, chander_gari: 3500, hiace: 3800, luxury_prado: 4600 } },
+      { id: 'zone7', active: true, name: 'Zone 7: Old Dhaka Core (Lalbagh, Sutrapur, Wari, Jatrabari, Sadarghat)', rates: { sedan_economy: 2600, sedan_standard: 3000, sedan_premium: 3400, noah: 3900, chander_gari: 4100, hiace: 4400, luxury_prado: 5200 } },
+      { id: 'zone8', active: true, name: 'Zone 8: Extended Outskirts (Savar, Ashulia, Narayanganj, Keraniganj, Gazipur border)', rates: { sedan_economy: 3500, sedan_standard: 4000, sedan_premium: 4500, noah: 5200, chander_gari: 5600, hiace: 6000, luxury_prado: 7000 } }
     ]
   },
   tour: {
+    extraDayRate: 2800,
+    categoryActive: {
+      sedan_economy: true,
+      sedan_standard: true,
+      sedan_premium: true,
+      noah: true,
+      chander_gari: true,
+      hiace: true,
+      luxury_prado: true
+    },
     routes: [
-      { id: 'rt_cox', name: "Dhaka ↔ Cox's Bazar (4 Days)", days: 4, rates: { sedan_economy: 24000, sedan_standard: 26000, sedan_premium: 27000, noah: 30000, hiace: 30000 } },
-      { id: 'rt_sreemangal', name: 'Dhaka ↔ Sreemangal (2 Days)', days: 2, rates: { sedan_economy: 10500, sedan_standard: 11500, sedan_premium: 13000, noah: 14500, hiace: 14500 } },
-      { id: 'rt_sylhet', name: 'Dhaka ↔ Sreemangal ↔ Sylhet (3 Days)', days: 3, rates: { sedan_economy: 15000, sedan_standard: 18000, sedan_premium: 21000, noah: 22000, hiace: 24000 } }
+      { id: 'rt_cox', active: true, name: "Dhaka ↔ Cox's Bazar (4 Days)", days: 4, rates: { sedan_economy: 24000, sedan_standard: 26000, sedan_premium: 27000, noah: 30000, chander_gari: 32000, hiace: 30000, luxury_prado: 40000 } },
+      { id: 'rt_sreemangal', active: true, name: 'Dhaka ↔ Sreemangal (2 Days)', days: 2, rates: { sedan_economy: 10500, sedan_standard: 11500, sedan_premium: 13000, noah: 14500, chander_gari: 15500, hiace: 14500, luxury_prado: 19000 } },
+      { id: 'rt_sylhet', active: true, name: 'Dhaka ↔ Sreemangal ↔ Sylhet (3 Days)', days: 3, rates: { sedan_economy: 15000, sedan_standard: 18000, sedan_premium: 21000, noah: 22000, chander_gari: 24000, hiace: 24000, luxury_prado: 30000 } }
     ]
   },
   ambulance: {

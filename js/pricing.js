@@ -13,6 +13,8 @@
 const DEFAULT_PRICING_CONFIG = {
   hourly: {
     includedDistance: 40,
+    includedDistance4h: 40,
+    includedDistance10h: 80,
     categories: [
       { id: 'sedan_economy', name: 'Sedan Economy', seats: 4, rate4h: 1600, rate10h: 2800, extraHour: 250, extraKm: 12, active: true },
       { id: 'sedan_standard', name: 'Sedan (Standard)', seats: 4, rate4h: 2000, rate10h: 3500, extraHour: 300, extraKm: 15, active: true },
@@ -41,12 +43,23 @@ const DEFAULT_PRICING_CONFIG = {
   },
   corporate: {
     maxBookingDays: 30,
+    categoryActive: {
+      sedan_economy: true,
+      sedan_standard: true,
+      sedan_premium: true,
+      noah: true,
+      chander_gari: true,
+      hiace: true,
+      luxury_prado: true
+    },
     rates: {
       sedan_economy: [3000, 2600, 2400, 2150],
       sedan_standard: [3800, 3300, 3050, 2750],
       sedan_premium: [5000, 4350, 4000, 3600],
       noah: [6500, 5650, 5200, 4700],
-      hiace: [8500, 7400, 6800, 6150]
+      chander_gari: [7500, 6500, 6000, 5400],
+      hiace: [8500, 7400, 6800, 6150],
+      luxury_prado: [11000, 9600, 8800, 8000]
     }
   },
   airport: {
@@ -56,22 +69,41 @@ const DEFAULT_PRICING_CONFIG = {
     hourlyWaitCharge: 150,
     roundTripSurcharge: 500,
     lateNightSurcharge: 300,
+    categoryActive: {
+      sedan_economy: true,
+      sedan_standard: true,
+      sedan_premium: true,
+      noah: true,
+      chander_gari: true,
+      hiace: true,
+      luxury_prado: true
+    },
     zones: [
-      { id: 'zone1', name: 'Zone 1: Airport Core (Uttara, Ashkona, Diabari, Nikunja)', rates: { sedan_economy: 500, sedan_standard: 650, sedan_premium: 800, noah: 1000, hiace: 1200 } },
-      { id: 'zone2', name: 'Zone 2: Near North (Khilkhet, Dakshinkhan, Uttarkhan, Turag, Tongi)', rates: { sedan_economy: 800, sedan_standard: 1000, sedan_premium: 1200, noah: 1500, hiace: 1800 } },
-      { id: 'zone3', name: 'Zone 3: Gulshan–Banani–Bashundhara Corridor', rates: { sedan_economy: 1300, sedan_standard: 1600, sedan_premium: 1900, noah: 2300, hiace: 2700 } },
-      { id: 'zone4', name: 'Zone 4: Mid Dhaka East (Badda, Rampura, Tejgaon, Hatirjheel)', rates: { sedan_economy: 1500, sedan_standard: 1800, sedan_premium: 2100, noah: 2500, hiace: 2900 } },
-      { id: 'zone5', name: 'Zone 5: Mid Dhaka West (Mirpur, Pallabi, Kafrul, Kazipara)', rates: { sedan_economy: 1600, sedan_standard: 1900, sedan_premium: 2200, noah: 2600, hiace: 3000 } },
-      { id: 'zone6', name: 'Zone 6: Central Core (Motijheel, Dhanmondi, Shahbagh, Mohammadpur)', rates: { sedan_economy: 2000, sedan_standard: 2400, sedan_premium: 2800, noah: 3300, hiace: 3800 } },
-      { id: 'zone7', name: 'Zone 7: Old Dhaka Core (Lalbagh, Sutrapur, Wari, Jatrabari, Sadarghat)', rates: { sedan_economy: 2600, sedan_standard: 3000, sedan_premium: 3400, noah: 3900, hiace: 4400 } },
-      { id: 'zone8', name: 'Zone 8: Extended Outskirts (Savar, Ashulia, Narayanganj, Keraniganj, Gazipur border)', rates: { sedan_economy: 3500, sedan_standard: 4000, sedan_premium: 4500, noah: 5200, hiace: 6000 } }
+      { id: 'zone1', active: true, name: 'Zone 1: Airport Core (Uttara, Ashkona, Diabari, Nikunja)', rates: { sedan_economy: 500, sedan_standard: 650, sedan_premium: 800, noah: 1000, chander_gari: 1100, hiace: 1200, luxury_prado: 1800 } },
+      { id: 'zone2', active: true, name: 'Zone 2: Near North (Khilkhet, Dakshinkhan, Uttarkhan, Turag, Tongi)', rates: { sedan_economy: 800, sedan_standard: 1000, sedan_premium: 1200, noah: 1500, chander_gari: 1650, hiace: 1800, luxury_prado: 2400 } },
+      { id: 'zone3', active: true, name: 'Zone 3: Gulshan–Banani–Bashundhara Corridor', rates: { sedan_economy: 1300, sedan_standard: 1600, sedan_premium: 1900, noah: 2300, chander_gari: 2500, hiace: 2700, luxury_prado: 3400 } },
+      { id: 'zone4', active: true, name: 'Zone 4: Mid Dhaka East (Badda, Rampura, Banasree, Aftabnagar, Tejgaon, Hatirjheel)', rates: { sedan_economy: 1500, sedan_standard: 1800, sedan_premium: 2100, noah: 2500, chander_gari: 2700, hiace: 2900, luxury_prado: 3600 } },
+      { id: 'zone5', active: true, name: 'Zone 5: Mid Dhaka West (Mirpur, Pallabi, Kafrul, Kazipara)', rates: { sedan_economy: 1600, sedan_standard: 1900, sedan_premium: 2200, noah: 2600, chander_gari: 2800, hiace: 3000, luxury_prado: 3800 } },
+      { id: 'zone6', active: true, name: 'Zone 6: Central Core (Motijheel, Dhanmondi, Shahbagh, Mohammadpur)', rates: { sedan_economy: 2000, sedan_standard: 2400, sedan_premium: 2800, noah: 3300, chander_gari: 3500, hiace: 3800, luxury_prado: 4600 } },
+      { id: 'zone7', active: true, name: 'Zone 7: Old Dhaka Core (Lalbagh, Sutrapur, Wari, Jatrabari, Sadarghat)', rates: { sedan_economy: 2600, sedan_standard: 3000, sedan_premium: 3400, noah: 3900, chander_gari: 4100, hiace: 4400, luxury_prado: 5200 } },
+      { id: 'zone8', active: true, name: 'Zone 8: Extended Outskirts (Savar, Ashulia, Narayanganj, Keraniganj, Gazipur border)', rates: { sedan_economy: 3500, sedan_standard: 4000, sedan_premium: 4500, noah: 5200, chander_gari: 5600, hiace: 6000, luxury_prado: 7000 } }
     ]
   },
   tour: {
+    extraDayRate: 2800,
+    categoryActive: {
+      sedan_economy: true,
+      sedan_standard: true,
+      sedan_premium: true,
+      noah: true,
+      chander_gari: true,
+      hiace: true,
+      luxury_prado: true
+    },
     routes: [
-      { id: 'rt_cox', name: "Dhaka ↔ Cox's Bazar (4 Days)", days: 4, rates: { sedan_economy: 24000, sedan_standard: 26000, sedan_premium: 27000, noah: 30000, hiace: 30000 } },
-      { id: 'rt_sreemangal', name: 'Dhaka ↔ Sreemangal (2 Days)', days: 2, rates: { sedan_economy: 10500, sedan_standard: 11500, sedan_premium: 13000, noah: 14500, hiace: 14500 } },
-      { id: 'rt_sylhet', name: 'Dhaka ↔ Sreemangal ↔ Sylhet (3 Days)', days: 3, rates: { sedan_economy: 15000, sedan_standard: 18000, sedan_premium: 21000, noah: 22000, hiace: 24000 } }
+      { id: 'rt_cox', active: true, name: "Dhaka ↔ Cox's Bazar (4 Days)", days: 4, rates: { sedan_economy: 24000, sedan_standard: 26000, sedan_premium: 27000, noah: 30000, chander_gari: 32000, hiace: 30000, luxury_prado: 40000 } },
+      { id: 'rt_sreemangal', active: true, name: 'Dhaka ↔ Sreemangal (2 Days)', days: 2, rates: { sedan_economy: 10500, sedan_standard: 11500, sedan_premium: 13000, noah: 14500, chander_gari: 15500, hiace: 14500, luxury_prado: 19000 } },
+      { id: 'rt_sylhet', active: true, name: 'Dhaka ↔ Sreemangal ↔ Sylhet (3 Days)', days: 3, rates: { sedan_economy: 15000, sedan_standard: 18000, sedan_premium: 21000, noah: 22000, chander_gari: 24000, hiace: 24000, luxury_prado: 30000 } }
     ]
   },
   ambulance: {
@@ -308,8 +340,11 @@ class RownaaPricingEngine {
     if (typeof window === 'undefined') return;
 
     window.addEventListener('pricingUpdated', (e) => {
-      if (e.detail) {
-        this.config = this._mergeConfigWithDefaults(e.detail, this._isAdminSession());
+      const payload = e.detail?.config || e.detail;
+      if (payload && payload.hourly && Array.isArray(payload.hourly.categories)) {
+        this.config = this._mergeConfigWithDefaults(payload, this._isAdminSession());
+      } else if (e.detail && e.detail._partialRefresh) {
+        this.init();
       }
     });
 
@@ -317,8 +352,9 @@ class RownaaPricingEngine {
       if (typeof BroadcastChannel !== 'undefined') {
         this._bc = new BroadcastChannel('rownaa_pricing_channel');
         this._bc.onmessage = (msg) => {
-          if (msg.data && msg.data.config) {
-            this.config = this._mergeConfigWithDefaults(msg.data.config, this._isAdminSession());
+          const cfg = msg.data && msg.data.config;
+          if (cfg && cfg.hourly && Array.isArray(cfg.hourly.categories)) {
+            this.config = this._mergeConfigWithDefaults(cfg, this._isAdminSession());
             window.dispatchEvent(new CustomEvent('pricingUpdated', { detail: this.config }));
           }
         };
@@ -404,7 +440,10 @@ class RownaaPricingEngine {
 
   _normalizeCategory(id) {
     if (!id) return 'sedan_standard';
-    const s = String(id).toLowerCase().replace(/[_-]/g, ' ').trim();
+    const rawStr = String(id).trim();
+    const knownCats = this.config?.hourly?.categories || [];
+    if (knownCats.some(c => c.id === rawStr)) return rawStr;
+    const s = rawStr.toLowerCase().replace(/[_-]/g, ' ').trim();
     if (s.includes('allion') || s.includes('premio')) return 'sedan_standard';
     if (s.includes('axio') || s.includes('corolla') || s.includes('economy')) return 'sedan_economy';
     if (s === 'sedan standard' || s === 'standard sedan' || s === 'standard') return 'sedan_standard';
@@ -420,15 +459,15 @@ class RownaaPricingEngine {
   _normalizeZone(id) {
     if (!id) return 'zone3';
     const s = String(id).toLowerCase().trim();
-    if (s === 'zone1' || s === 'z1' || s.includes('core') || s.includes('uttara') || s.includes('diabari') || s.includes('nikunja') || s.includes('airport') || s.includes('shahjalal') || s.includes('kurmitola') || s.includes('ashkona')) return 'zone1';
-    if (s === 'zone2' || s === 'z2' || s.includes('khilkhet') || s.includes('tongi') || s.includes('dakshinkhan')) return 'zone2';
-    if (s === 'zone3' || s === 'z3' || s.includes('gulshan') || s.includes('banani') || s.includes('bashundhara') || s === 'dhaka_north') return 'zone3';
-    if (s === 'zone4' || s === 'z4' || s.includes('badda') || s.includes('tejgaon') || s.includes('rampura') || s.includes('hatirjheel')) return 'zone4';
-    if (s === 'zone5' || s === 'z5' || s.includes('mirpur') || s.includes('pallabi') || s.includes('kafrul')) return 'zone5';
-    if (s === 'zone6' || s === 'z6' || s.includes('motijheel') || s.includes('dhanmondi') || s.includes('shahbagh') || s.includes('mohammadpur') || s === 'dhaka_south') return 'zone6';
-    if (s === 'zone7' || s === 'z7' || s.includes('old dhaka') || s.includes('lalbagh') || s.includes('wari') || s.includes('jatrabari') || s.includes('sadarghat')) return 'zone7';
-    if (s === 'zone8' || s === 'z8' || s.includes('savar') || s.includes('ashulia') || s.includes('narayanganj') || s.includes('keraniganj') || s.includes('outskirts')) return 'zone8';
-    return id;
+    if (s === 'zone1' || s === 'z1' || s.includes('zone 1') || s.includes('core') || s.includes('uttara') || s.includes('diabari') || s.includes('nikunja') || s.includes('shahjalal') || s.includes('kurmitola') || s.includes('ashkona')) return 'zone1';
+    if (s === 'zone2' || s === 'z2' || s.includes('zone 2') || s.includes('khilkhet') || s.includes('tongi') || s.includes('dakshinkhan') || s.includes('uttarkhan') || s.includes('turag') || s.includes('abdullahpur')) return 'zone2';
+    if (s === 'zone3' || s === 'z3' || s.includes('zone 3') || s.includes('gulshan') || s.includes('banani') || s.includes('bashundhara') || s.includes('baridhara') || s.includes('kuril') || s.includes('natun bazar') || s.includes('niketan') || s === 'dhaka_north') return 'zone3';
+    if (s === 'zone4' || s === 'z4' || s.includes('zone 4') || s.includes('badda') || s.includes('tejgaon') || s.includes('rampura') || s.includes('hatirjheel') || s.includes('banasree') || s.includes('aftabnagar') || s.includes('khilgaon') || s.includes('mugda') || s.includes('malibagh') || s.includes('moghbazar') || s.includes('bashabo') || s.includes('mohakhali') || s.includes('farmgate') || s.includes('karwan') || s.includes('nakhalpara')) return 'zone4';
+    if (s === 'zone5' || s === 'z5' || s.includes('zone 5') || s.includes('mirpur') || s.includes('pallabi') || s.includes('kafrul') || s.includes('kazipara') || s.includes('shewrapara') || s.includes('agargaon') || s.includes('kalshi') || s.includes('shyamoli') || s.includes('kallyanpur') || s.includes('adabor') || s.includes('gabtoli')) return 'zone5';
+    if (s === 'zone6' || s === 'z6' || s.includes('zone 6') || s.includes('motijheel') || s.includes('dhanmondi') || s.includes('shahbagh') || s.includes('mohammadpur') || s.includes('lalmatia') || s.includes('panthapath') || s.includes('paltan') || s.includes('shantinagar') || s.includes('kakrail') || s.includes('kalabagan') || s.includes('new market') || s.includes('azimpur') || s.includes('baily') || s.includes('eskaton') || s.includes('zigatola') || s.includes('segunbagicha') || s.includes('bosila') || s.includes('ramna') || s.includes('elephant road') || s.includes('green road') || s.includes('gulistan') || s === 'dhaka_south') return 'zone6';
+    if (s === 'zone7' || s === 'z7' || s.includes('zone 7') || s.includes('old dhaka') || s.includes('puran dhaka') || s.includes('lalbagh') || s.includes('sutrapur') || s.includes('wari') || s.includes('jatrabari') || s.includes('sadarghat') || s.includes('gandaria') || s.includes('demra') || s.includes('matuail') || s.includes('hazaribagh') || s.includes('kamrangirchar') || s.includes('postogola') || s.includes('jurain')) return 'zone7';
+    if (s === 'zone8' || s === 'z8' || s.includes('zone 8') || s.includes('savar') || s.includes('ashulia') || s.includes('narayanganj') || s.includes('keraniganj') || s.includes('gazipur') || s.includes('dhamrai') || s.includes('outskirts') || s.includes('chashara') || s.includes('signboard')) return 'zone8';
+    return 'zone4';
   }
 
   setActiveVouchers(vouchers) {
@@ -462,6 +501,7 @@ class RownaaPricingEngine {
     const loc = String(locationStr).toLowerCase().trim();
     if (loc.includes('outside dhaka') || loc.includes('out of dhaka')) return false;
     if (_OUTSIDE_DHAKA_TOKENS.some(tok => loc.includes(tok))) return false;
+    if (loc === 'dhaka' || loc === 'dhaka city' || loc === 'dhaka metro' || loc === 'dhaka metropolitan' || loc === 'dhaka, bangladesh') return true;
     const cleanAreas = (Array.isArray(areas) ? areas : [])
       .map(area => String(area).toLowerCase().trim())
       .filter(area => area && area !== 'dhaka');
@@ -486,7 +526,8 @@ class RownaaPricingEngine {
   _computeDistanceTierFare(tier, ruleCfg, distance, isRoundTrip, nights) {
     const extraKmEnabled = ruleCfg?.extraKmEnabled !== false;
     const dist = Math.max(0, Number(distance) || 0);
-    const distanceCharge = extraKmEnabled ? (dist * (Number(tier.perKm) || 0)) : 0;
+    const effectivePerKm = Number(tier.perKm ?? ruleCfg?.extraKmRate ?? 40);
+    const distanceCharge = extraKmEnabled ? (dist * effectivePerKm) : 0;
     const oneWayPrice = (Number(tier.baseFare) || 0) + distanceCharge;
 
     if (!isRoundTrip) {
@@ -511,23 +552,29 @@ class RownaaPricingEngine {
   // 1. Hourly Rental
   calculateHourly(categoryId, is10Hour = false, distance = 0, extraHours = 0) {
     const normId = this._normalizeCategory(categoryId);
-    const cat = this.config.hourly.categories.find(c => c.id === normId) || this.config.hourly.categories[0];
+    const cats = this.config.hourly?.categories || [];
+    const cat = cats.find(c => (c.id === normId || c.id === categoryId) && c.active !== false)
+      || cats.find(c => c.active !== false)
+      || cats[0];
     if (!cat) return null;
 
     const base = is10Hour ? cat.rate10h : cat.rate4h;
     const extraHoursRounded = Math.ceil(Math.max(0, extraHours));
-    const extraHourCharge = extraHoursRounded * (cat.extraHour || 250);
+    const extraHourCharge = extraHoursRounded * (cat.extraHour ?? 250);
 
-    const includedDist = this.config.hourly.includedDistance || 40;
+    const includedDist = is10Hour
+      ? (this.config.hourly.includedDistance10h ?? 80)
+      : (this.config.hourly.includedDistance4h ?? this.config.hourly.includedDistance ?? 40);
     let extraKm = 0;
     if (distance > includedDist) {
       extraKm = distance - includedDist;
     }
-    const extraKmCharge = extraKm * (cat.extraKm || 12);
+    const extraKmCharge = extraKm * (cat.extraKm ?? 12);
 
     return {
       service: 'Hourly Rental',
       category: cat.name,
+      categoryId: cat.id,
       package: is10Hour ? '10 Hours' : '4 Hours',
       includedDistance: includedDist,
       baseFare: base,
@@ -543,18 +590,22 @@ class RownaaPricingEngine {
   // 2. Intercity (One-Way & Round-Trip)
   calculateIntercity(tierId, distance, isRoundTrip = false, nights = 0) {
     const normId = this._normalizeCategory(tierId);
-    const tier = this.config.intercity.tiers.find(t => t.id === normId) || this.config.intercity.tiers[0];
+    const tiers = this.config.intercity?.tiers || [];
+    const tier = tiers.find(t => (t.id === normId || t.id === tierId) && t.active !== false)
+      || tiers.find(t => t.active !== false)
+      || tiers[0];
     if (!tier) return null;
 
     const calc = this._computeDistanceTierFare(tier, this.config.intercity, distance, isRoundTrip, nights);
+    const effectivePerKm = Number(tier.perKm ?? this.config.intercity.extraKmRate ?? 40);
 
     if (!isRoundTrip) {
       return {
         service: 'Intercity (One-Way)',
         baseFare: tier.baseFare,
         distance: distance,
-        perKm: tier.perKm,
-        distanceCharge: (distance * tier.perKm),
+        perKm: effectivePerKm,
+        distanceCharge: (distance * effectivePerKm),
         total: calc.oneWayPrice,
         type: 'One-Way'
       };
@@ -607,43 +658,56 @@ class RownaaPricingEngine {
   }
 
   // 4. Airport Transfer
-  calculateAirport(zoneId, categoryId, direction = 'Airport Drop-off', isLateNight = false) {
+  calculateAirport(zoneId, categoryId, direction = 'Airport Drop-off', isLateNight = false, opts = {}) {
     const normZone = this._normalizeZone(zoneId);
     const normCat = this._normalizeCategory(categoryId);
 
-    const zone = this.config.airport.zones.find(z => z.id === normZone) || this.config.airport.zones[0];
+    const activeZones = (this.config.airport.zones || []).filter(z => z.active !== false);
+    const zone = activeZones.find(z => z.id === normZone) || this.config.airport.zones.find(z => z.id === normZone) || activeZones[0] || this.config.airport.zones[0];
     if (!zone) return null;
-    const baseFare = (zone.rates && zone.rates[normCat] !== undefined) ? zone.rates[normCat] : (zone.rates?.sedan_economy || 500);
+    const baseFare = (zone.rates && zone.rates[normCat] !== undefined) ? zone.rates[normCat] : (zone.rates?.sedan_economy ?? 500);
 
     let roundTripSurcharge = 0;
     if (direction === 'Round Trip') {
-      roundTripSurcharge = this.config.airport.roundTripSurcharge || 500;
+      roundTripSurcharge = this.config.airport.roundTripSurcharge ?? 500;
     }
 
-    const lateNightCharge = isLateNight ? (this.config.airport.lateNightSurcharge || 300) : 0;
+    const lateNightCharge = isLateNight ? (this.config.airport.lateNightSurcharge ?? 300) : 0;
+    const extraWaitHours = Math.max(0, Math.ceil(Number(opts?.extraWaitHours || 0)));
+    const hourlyWaitRate = Number(this.config.airport.hourlyWaitCharge ?? 150);
+    const waitHourCharge = extraWaitHours * hourlyWaitRate;
+    const isDomestic = String(opts?.flightType || '').toLowerCase() === 'domestic';
+    const freeWaitMinutes = direction === 'Airport Pickup'
+      ? (isDomestic ? (this.config.airport.freeWaitReceiveDom ?? 30) : (this.config.airport.freeWaitReceiveInt ?? 60))
+      : (this.config.airport.freeWaitSendOff ?? 30);
 
     return {
       service: 'Airport Transfer',
+      zoneId: zone.id,
       zone: zone.name,
       category: normCat,
       direction: direction,
       baseFare: baseFare,
       roundTripSurcharge: roundTripSurcharge,
       lateNightCharge: lateNightCharge,
-      freeWaitMinutes: direction === 'Airport Pickup' ? (this.config.airport.freeWaitReceiveInt || 60) : (this.config.airport.freeWaitSendOff || 30),
-      total: baseFare + roundTripSurcharge + lateNightCharge
+      extraWaitHours,
+      hourlyWaitRate,
+      waitHourCharge,
+      freeWaitMinutes,
+      total: baseFare + roundTripSurcharge + lateNightCharge + waitHourCharge
     };
   }
 
   // 5. Travel & Tour
   calculateTour(routeId = 'rt_cox', categoryId, extraDays = 0) {
     const normCat = this._normalizeCategory(categoryId);
-    const route = this.config.tour.routes.find(r => r.id === routeId) || this.config.tour.routes[0];
+    const routes = (this.config.tour.routes || []).filter(r => r.active !== false);
+    const route = routes.find(r => r.id === routeId) || this.config.tour.routes.find(r => r.id === routeId) || routes[0] || this.config.tour.routes[0];
     if (!route) return null;
 
     const baseFare = (route.rates && route.rates[normCat] !== undefined) ? route.rates[normCat] : 24000;
-    const hCat = this.config.hourly.categories.find(c => c.id === normCat);
-    const extraDayRate = hCat ? hCat.rate10h : 2800;
+    const hCat = this.config.hourly.categories.find(c => c.id === normCat || c.id === categoryId);
+    const extraDayRate = this.config.tour?.extraDayRate !== undefined ? Number(this.config.tour.extraDayRate) : (hCat ? hCat.rate10h : 2800);
     const extraCharge = extraDays * extraDayRate;
 
     return {
@@ -652,6 +716,7 @@ class RownaaPricingEngine {
       days: route.days,
       baseFare: baseFare,
       extraDays: extraDays,
+      extraDayRate: extraDayRate,
       extraCharge: extraCharge,
       total: baseFare + extraCharge
     };

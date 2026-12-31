@@ -26,7 +26,14 @@ window.AppState = window.AppState || { user: null, inventory: [], socket: null }
             return window.AppState.socket;
         }
         try {
-            const socket = ioClient('/', { path: '/socket.io', transports: ['websocket', 'polling'] });
+            const socket = ioClient('/', {
+                path: '/socket.io',
+                transports: ['websocket', 'polling'],
+                withCredentials: true,
+                reconnection: true,
+                reconnectionDelay: 1500,
+                reconnectionDelayMax: 10000
+            });
             window.AppState.socket = socket;
 
             const relay = (domEvent, detail) => {
@@ -47,7 +54,15 @@ window.AppState = window.AppState || { user: null, inventory: [], socket: null }
             socket.on('payout:settled', (e) => relay('payoutSettled', e?.payload || e));
             socket.on('user_experience:created', (e) => relay('reviewUpdated', e?.payload || e));
             socket.on('user_experience:responded', (e) => relay('reviewUpdated', e?.payload || e));
-            socket.on('pricing:updated', () => relay('pricingUpdated', {}));
+            socket.on('pricing:updated', async (e) => {
+                let fullCfg = null;
+                try {
+                    if (typeof window.getPricingConfig === 'function') fullCfg = await window.getPricingConfig();
+                } catch (_) {}
+                const fallbackCfg = (e?.payload?.config && e.payload.config.hourly) ? e.payload.config
+                    : ((e?.config && e.config.hourly) ? e.config : null);
+                relay('pricingUpdated', fullCfg || fallbackCfg || { _partialRefresh: true });
+            });
             socket.on('voucher:updated', (e) => relay('voucherUpdated', e?.payload || e));
             socket.on('settings:updated', (e) => relay('settingsUpdated', e?.payload || e));
             socket.on('notification:new', (e) => relay('rownaaNotification', e?.payload || e));

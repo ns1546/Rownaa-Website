@@ -26,22 +26,59 @@ if (NODE_ENV === 'production') {
     }
 }
 
+const rawAppUrl = String(process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`).trim().replace(/\/+$/, '');
+const rawAllowedOrigins = process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(',')
+    : ['http://localhost:8080', 'http://127.0.0.1:8080', 'http://localhost:3000', 'http://127.0.0.1:3000'];
+const normalizedAllowedOrigins = Array.from(new Set([
+    ...rawAllowedOrigins.map(o => String(o || '').trim().replace(/\/+$/, '')).filter(Boolean),
+    ...(rawAppUrl ? [rawAppUrl] : [])
+]));
+
+const rawTrustProxy = String(process.env.TRUST_PROXY ?? '').trim().toLowerCase();
+const parsedTrustProxy = rawTrustProxy === '0' || rawTrustProxy === 'false'
+    ? 0
+    : (/^\d+$/.test(rawTrustProxy)
+        ? Math.max(1, parseInt(rawTrustProxy, 10))
+        : (rawTrustProxy === 'true' || NODE_ENV === 'production' ? 1 : 0));
+
 module.exports = {
     PORT: process.env.PORT || 3000,
     NODE_ENV,
     JWT_SECRET,
     JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
+    ADMIN_JWT_EXPIRES_IN: process.env.ADMIN_JWT_EXPIRES_IN || '8h',
+    ADMIN_LOGIN_SLUG: String(process.env.ADMIN_LOGIN_SLUG || '').trim().replace(/^\/+|\/+$/g, ''),
     COOKIE_SECRET,
     KYC_ENCRYPTION_KEY,
     BACKUP_DIR: process.env.BACKUP_DIR || './backups',
+    BACKUP_SECONDARY_DIR: process.env.BACKUP_SECONDARY_DIR || '',
     BACKUP_INTERVAL_MINUTES: Math.max(5, parseInt(process.env.BACKUP_INTERVAL_MINUTES || '60', 10) || 60),
     BACKUP_RETENTION_COUNT: Math.max(3, parseInt(process.env.BACKUP_RETENTION_COUNT || '48', 10) || 48),
+    BACKUP_S3: {
+        endpoint: String(process.env.BACKUP_S3_ENDPOINT || '').trim().replace(/\/+$/, ''),
+        bucket: String(process.env.BACKUP_S3_BUCKET || '').trim(),
+        region: String(process.env.BACKUP_S3_REGION || 'us-east-1').trim(),
+        accessKeyId: String(process.env.BACKUP_S3_ACCESS_KEY_ID || '').trim(),
+        secretAccessKey: String(process.env.BACKUP_S3_SECRET_ACCESS_KEY || '').trim(),
+        prefix: String(process.env.BACKUP_S3_PREFIX || 'rownaa-backups').trim().replace(/^\/+|\/+$/g, ''),
+        forcePathStyle: process.env.BACKUP_S3_FORCE_PATH_STYLE === 'true'
+    },
+    BACKUP_S3_DR: {
+        endpoint: String(process.env.BACKUP_S3_DR_ENDPOINT || '').trim().replace(/\/+$/, ''),
+        bucket: String(process.env.BACKUP_S3_DR_BUCKET || '').trim(),
+        region: String(process.env.BACKUP_S3_DR_REGION || 'auto').trim(),
+        accessKeyId: String(process.env.BACKUP_S3_DR_ACCESS_KEY_ID || '').trim(),
+        secretAccessKey: String(process.env.BACKUP_S3_DR_SECRET_ACCESS_KEY || '').trim(),
+        prefix: String(process.env.BACKUP_S3_DR_PREFIX || 'rownaa-backups-dr').trim().replace(/^\/+|\/+$/g, ''),
+        forcePathStyle: process.env.BACKUP_S3_DR_FORCE_PATH_STYLE === 'true'
+    },
+    BACKUP_ALERT_EMAIL: String(process.env.BACKUP_ALERT_EMAIL || '').trim(),
+    BACKUP_WEBHOOK_URL: String(process.env.BACKUP_WEBHOOK_URL || '').trim(),
     DB_ENGINE: process.env.DB_ENGINE || (process.env.DATABASE_URL ? 'postgres' : 'sqlite'),
-    TRUST_PROXY: process.env.TRUST_PROXY === '1' || NODE_ENV === 'production',
-    APP_URL: process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`,
-    ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS
-        ? process.env.ALLOWED_ORIGINS.split(',')
-        : ['http://localhost:8080', 'http://127.0.0.1:8080', 'http://localhost:3000', 'http://127.0.0.1:3000'],
+    TRUST_PROXY: parsedTrustProxy,
+    APP_URL: rawAppUrl,
+    ALLOWED_ORIGINS: normalizedAllowedOrigins,
     MANUAL_PAYMENT: {
         bkashNumber: process.env.MANUAL_BKASH_NUMBER || '',
         nagadNumber: process.env.MANUAL_NAGAD_NUMBER || '',
@@ -84,7 +121,7 @@ module.exports = {
         provider: process.env.SMS_PROVIDER || 'bulksmsbd',
         apiKey: process.env.SMS_API_KEY || '',
         senderId: process.env.SMS_SENDER_ID || '',
-        baseUrl: process.env.SMS_BASE_URL || 'http://bulksmsbd.net/api/smsapi',
+        baseUrl: process.env.SMS_BASE_URL || 'https://bulksmsbd.net/api/smsapi',
         adminAlertPhone: process.env.ADMIN_ALERT_PHONE || ''
     }
 };

@@ -14,6 +14,7 @@ db.serialize(() => {
     db.run('PRAGMA foreign_keys = ON;');
     db.run('PRAGMA temp_store = MEMORY;');
     db.run('PRAGMA cache_size = -16000;');
+    db.run('PRAGMA mmap_size = 67108864;');
 
     // 1. Users Table
     db.run(`CREATE TABLE IF NOT EXISTS users (
@@ -543,13 +544,19 @@ db.serialize(() => {
     db.run(`CREATE INDEX IF NOT EXISTS idx_bookings_customerId ON bookings(customerId)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_bookings_ownerId ON bookings(ownerId)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings(status)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_bookings_deleted_created ON bookings(deletedAt, createdAt DESC)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_bookings_status_deleted ON bookings(status, deletedAt)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_bookings_completedAt ON bookings(completedAt)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_payments_bkg_status_del ON payments(bookingId, status, deletedAt)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_inventory_ownerId ON inventory(ownerId)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_inventory_zone ON inventory(currentZone)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_inventory_approvalStatus ON inventory(approvalStatus)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_inventory_del_app_active ON inventory(deletedAt, approvalStatus, isActive)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_inventory_organizationId ON inventory(organizationId)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_notifications_userId ON notifications(userId)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_reviews_bookingId ON reviews(bookingId)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_drivers_status ON drivers(status)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_drivers_del_owner ON drivers(deletedAt, ownerId)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_drivers_organizationId ON drivers(organizationId)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_booking_assignments_bookingId ON booking_assignments(bookingId)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_booking_assignments_ownerId ON booking_assignments(ownerId)`);

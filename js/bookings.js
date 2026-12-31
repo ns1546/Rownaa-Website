@@ -81,33 +81,60 @@
         } catch (e) {}
     }
 
+    const _getAllInFlight = new Map();
+    const _getAllCache = new Map();
+    const _CACHE_TTL_MS = 1500;
+    function invalidateBookingsCache() {
+        _getAllCache.clear();
+    }
+    if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('bookingUpdated', invalidateBookingsCache);
+    }
+
     const BookingsManager = {
         lastErrorStatus: null,
         lastErrorMessage: null,
+        invalidateCache: invalidateBookingsCache,
 
         getAll: async (includeDeleted = false, limit = 2000) => {
             BookingsManager.lastErrorStatus = null;
             BookingsManager.lastErrorMessage = null;
             if (isFileMode()) return getLocalBookings();
-            try {
-                const res = await fetch(`/api/bookings?limit=${encodeURIComponent(limit)}&includeDeleted=${encodeURIComponent(includeDeleted)}`, {
-                    credentials: 'include',
-                    headers: headers()
-                });
-                BookingsManager.lastErrorStatus = res.ok ? null : res.status;
-                if (!res.ok) {
-                    const errJson = await res.json().catch(() => ({}));
-                    BookingsManager.lastErrorMessage = errJson.error || `Request failed (HTTP ${res.status})`;
-                    return [];
-                }
-                const json = await res.json();
-                return Array.isArray(json.data) ? json.data : [];
-            } catch (e) {
-                BookingsManager.lastErrorStatus = 0;
-                BookingsManager.lastErrorMessage = e?.message || 'Network error loading bookings.';
-                console.warn('Bookings API error:', e);
-                return [];
+            const key = `${Boolean(includeDeleted)}:${limit}`;
+            const cached = _getAllCache.get(key);
+            if (cached && (Date.now() - cached.ts) < _CACHE_TTL_MS) {
+                return cached.data;
             }
+            if (_getAllInFlight.has(key)) {
+                return await _getAllInFlight.get(key);
+            }
+            const reqPromise = (async () => {
+                try {
+                    const res = await fetch(`/api/bookings?limit=${encodeURIComponent(limit)}&includeDeleted=${encodeURIComponent(includeDeleted)}`, {
+                        credentials: 'include',
+                        headers: headers()
+                    });
+                    BookingsManager.lastErrorStatus = res.ok ? null : res.status;
+                    if (!res.ok) {
+                        const errJson = await res.json().catch(() => ({}));
+                        BookingsManager.lastErrorMessage = errJson.error || `Request failed (HTTP ${res.status})`;
+                        return [];
+                    }
+                    const json = await res.json();
+                    const list = Array.isArray(json.data) ? json.data : [];
+                    _getAllCache.set(key, { ts: Date.now(), data: list });
+                    return list;
+                } catch (e) {
+                    BookingsManager.lastErrorStatus = 0;
+                    BookingsManager.lastErrorMessage = e?.message || 'Network error loading bookings.';
+                    console.warn('Bookings API error:', e);
+                    return [];
+                } finally {
+                    _getAllInFlight.delete(key);
+                }
+            })();
+            _getAllInFlight.set(key, reqPromise);
+            return await reqPromise;
         },
 
         getTrash: async () => {
@@ -248,6 +275,7 @@
                     });
                     const data = await res.json();
                     if (res.ok && data && (data.id || (data.booking && data.booking.id))) {
+                        invalidateBookingsCache();
                         return data.id || data.booking.id;
                     }
                     BookingsManager.lastErrorStatus = res.status;
@@ -288,6 +316,7 @@
                     headers: headers(),
                     body: JSON.stringify(payload)
                 });
+                if (res.ok) invalidateBookingsCache();
                 return res.ok;
             } catch (e) {
                 console.error(e);
@@ -307,6 +336,7 @@
                     method: 'DELETE',
                     headers: headers()
                 });
+                if (res.ok) invalidateBookingsCache();
                 return res.ok;
             } catch (e) {
                 console.error(e);
@@ -324,6 +354,7 @@
                     method: 'PATCH',
                     headers: headers()
                 });
+                if (res.ok) invalidateBookingsCache();
                 return res.ok;
             } catch (e) {
                 console.error(e);

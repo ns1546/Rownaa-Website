@@ -653,8 +653,76 @@ class FleetRegistryService {
                 || String(v.ownerPresentAddress || '').toLowerCase().includes(areaFilter)
             );
         }
-        if (user?.role === 'admin') return rows;
-        return rows.map(v => this._sanitizeVehicleForNonAdmin(v));
+        const rowsOut = rows.map(v => this._stripListBlobsFromVehicle(v));
+        if (user?.role === 'admin') return rowsOut;
+        return rowsOut.map(v => this._sanitizeVehicleForNonAdmin(v));
+    }
+
+    _stripListBlobsFromVehicle(v) {
+        if (!v || typeof v !== 'object') return v;
+        const out = { ...v };
+        if (typeof out.image === 'string' && out.image.startsWith('data:image/') && out.id) {
+            out.image = `/api/media/vehicle-photo/${encodeURIComponent(out.id)}/main`;
+        }
+        if (Array.isArray(out.photos) && out.id) {
+            out.photos = out.photos.map((p, idx) => (typeof p === 'string' && p.startsWith('data:image/'))
+                ? `/api/media/vehicle-photo/${encodeURIComponent(out.id)}/${idx}`
+                : p);
+        }
+        const drvId = out.primaryDriverId || out.driverId;
+        for (const df of ['driverPhoto', 'primaryDriverPhoto']) {
+            if (typeof out[df] === 'string' && out[df].startsWith('data:image/')) {
+                out[df] = drvId ? `/api/media/driver-photo/${encodeURIComponent(drvId)}` : null;
+            }
+        }
+        const heavyBlobFields = [
+            'blueBookPhoto', 'taxTokenPhoto', 'fitnessPhoto', 'insurancePhoto',
+            'ownerPhoto', 'ownerNidFront', 'ownerNidBack', 'tradeLicensePhoto',
+            'driverLicensePhoto', 'driverNidFront', 'driverNidBack',
+            'documentsJson', 'photosJson'
+        ];
+        for (const key of heavyBlobFields) {
+            if (typeof out[key] === 'string' && (out[key].startsWith('data:') || key.endsWith('Json'))) {
+                out[`${key}Present`] = Boolean(out[key]);
+                out[key] = null;
+            }
+        }
+        if (out.documents && typeof out.documents === 'object') {
+            const slimDocs = {};
+            for (const [k, val] of Object.entries(out.documents)) {
+                if (typeof val === 'string' && val.startsWith('data:')) {
+                    slimDocs[k] = null;
+                    slimDocs[`${k}Present`] = true;
+                } else if (val && typeof val === 'object' && !Array.isArray(val)) {
+                    const nested = {};
+                    for (const [nk, nv] of Object.entries(val)) {
+                        if (typeof nv === 'string' && nv.startsWith('data:')) {
+                            nested[nk] = null;
+                            nested[`${nk}Present`] = true;
+                        } else {
+                            nested[nk] = nv;
+                        }
+                    }
+                    slimDocs[k] = nested;
+                } else {
+                    slimDocs[k] = val;
+                }
+            }
+            out.documents = slimDocs;
+        }
+        return out;
+    }
+
+    _stripListBlobsFromOrg(o) {
+        if (!o || typeof o !== 'object') return o;
+        const out = { ...o };
+        for (const key of ['ownerPhoto', 'tradeLicensePhoto', 'ownerNidFront', 'ownerNidBack']) {
+            if (typeof out[key] === 'string' && out[key].startsWith('data:')) {
+                out[`${key}Present`] = true;
+                out[key] = null;
+            }
+        }
+        return out;
     }
 
     async listDrivers(query, user) {
@@ -686,7 +754,7 @@ class FleetRegistryService {
                 || String(o.address || '').toLowerCase().includes(areaFilter)
             );
         }
-        return orgs;
+        return orgs.map(o => this._stripListBlobsFromOrg(o));
     }
 
     async updateOrganization(id, data = {}, adminUser = null) {

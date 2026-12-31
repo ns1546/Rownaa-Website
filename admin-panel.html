@@ -12962,22 +12962,12 @@
       }
       const _caps = Array.isArray(window._adminCaps) ? window._adminCaps : ['*'];
       const _hasCap = (...cs) => _caps.includes('*') || cs.some(c => _caps.includes(c));
+      // Load only Dashboard-essential data on initial open; other tabs lazy-load via switchTab()
       renderAdminDashboardKPIs();
       renderAdminUrgentAlerts();
-      if (_hasCap('bookings_read', 'bookings_manage', 'payments_manage', 'analytics_read')) renderAdminBookings();
-      if (_hasCap('fleet_read', 'fleet_manage', 'fleet_assign')) renderInventory();
-      if (_hasCap('registration_review', 'fleet_read')) renderAdminBusiness();
-      if (_hasCap('bookings_read', 'reviews_respond')) renderAdminCustomerList();
-      if (_hasCap('reviews_respond')) renderAdminComplaints();
-      if (_hasCap('payments_manage', 'analytics_read')) renderAdminPayments();
-      if (_hasCap('vouchers_manage', 'payments_manage')) renderAdminVouchers();
-      if (_hasCap('pricing_manage', 'settings_manage', 'payments_manage')) renderAdminPlans();
-      if (_hasCap('staff_manage')) renderAdminStaff();
       loadPlatformSettings();
       loadAdminProfile();
-      if (_hasCap('pricing_manage', 'settings_manage') && typeof renderPricingAdmin === 'function') renderPricingAdmin();
       if (window.renderNotifications) window.renderNotifications('admin', 'notif-list', 'notif-badge');
-      if (_hasCap('settings_manage', 'notifications_manage') && typeof renderAdminSmsLogs === 'function') renderAdminSmsLogs();
     });
 
     window.addEventListener('voucherUpdated', () => {

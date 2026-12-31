@@ -10,10 +10,38 @@ function safeParseJson(val, fallback) {
     }
 }
 
-function formatInventoryRow(r) {
+function stripDataUriFromDocs(docs) {
+    if (!docs || typeof docs !== 'object' || Array.isArray(docs)) return {};
+    const out = {};
+    for (const [k, v] of Object.entries(docs)) {
+        if (typeof v === 'string' && v.startsWith('data:')) {
+            out[k] = null;
+            out[`${k}Present`] = true;
+        } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+            out[k] = stripDataUriFromDocs(v);
+        } else {
+            out[k] = v;
+        }
+    }
+    return out;
+}
+
+function formatInventoryRow(r, { lightweight = false } = {}) {
     if (!r) return null;
+    const rawPhotos = safeParseJson(r.photosJson, []);
+    const rawDocs = safeParseJson(r.documentsJson, {});
+    const safeImage = (lightweight && typeof r.image === 'string' && r.image.startsWith('data:image/'))
+        ? `/api/media/vehicle-photo/${encodeURIComponent(r.id)}/main`
+        : r.image;
+    const safePhotos = (lightweight && Array.isArray(rawPhotos))
+        ? rawPhotos.map((p, idx) => (typeof p === 'string' && p.startsWith('data:image/'))
+            ? `/api/media/vehicle-photo/${encodeURIComponent(r.id)}/${idx}`
+            : p)
+        : rawPhotos;
     return {
         ...r,
+        image: safeImage,
+        ...(lightweight ? { photosJson: null, documentsJson: null } : {}),
         hasAc: Boolean(r.hasAc),
         isActive: Boolean(r.isActive),
         approvalStatus: r.approvalStatus || 'approved',
@@ -23,8 +51,8 @@ function formatInventoryRow(r) {
             ? (r.serviceTags.startsWith('[') ? safeParseJson(r.serviceTags, []) : r.serviceTags.split(',').map(s => s.trim()).filter(Boolean))
             : [],
         equipmentChecklist: safeParseJson(r.equipmentChecklist, []),
-        photos: safeParseJson(r.photosJson, []),
-        documents: safeParseJson(r.documentsJson, {})
+        photos: safePhotos,
+        documents: lightweight ? stripDataUriFromDocs(rawDocs) : rawDocs
     };
 }
 
@@ -84,7 +112,7 @@ class InventoryRepository {
         }
 
         const rows = await db.queryAll(sql, params);
-        return rows.map(formatInventoryRow);
+        return rows.map(r => formatInventoryRow(r, { lightweight: true }));
     }
 
     async findById(id) {

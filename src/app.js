@@ -29,6 +29,7 @@ const paymentsRoutes = require('./modules/payments/payments.routes');
 const vouchersRoutes = require('./modules/vouchers/vouchers.routes');
 const exportsRoutes = require('./modules/exports/exports.routes');
 const trashRoutes = require('./modules/trash/trash.routes');
+const mediaRoutes = require('./modules/platform/media.routes');
 const {
     subscriptionsRoutes,
     settingsRoutes,
@@ -313,6 +314,7 @@ app.use('/api/payments', paymentsRoutes);
 app.use('/api/vouchers', vouchersRoutes);
 app.use('/api/exports', exportsRoutes);
 app.use('/api/trash', trashRoutes);
+app.use('/api/media', mediaRoutes);
 
 // System Health Endpoint (verifies DB reachability)
 app.get('/api/health', async (req, res) => {

@@ -10,10 +10,18 @@ function safeParseJson(val, fallback) {
     }
 }
 
+function lightweightDriverPhoto(photo, driverId) {
+    if (typeof photo === 'string' && photo.startsWith('data:image/') && driverId) {
+        return `/api/media/driver-photo/${encodeURIComponent(driverId)}`;
+    }
+    return photo;
+}
+
 function formatJoinedRow(row) {
     if (!row) return row;
     return {
         ...row,
+        driverPhoto: lightweightDriverPhoto(row.driverPhoto, row.driverId),
         vehicleEquipment: safeParseJson(row.vehicleEquipment, [])
     };
 }

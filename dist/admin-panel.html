@@ -1416,6 +1416,27 @@
             <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('pay'); switchAdminPayTab('requests');"><i class="ph ph-bank"></i> View Payout Requests</button>
           </div>
         </div>
+
+        <div class="admin-card-box animate-slide d-2" id="settings-factory-reset-card" style="margin-top:18px;border:1px solid rgba(239,68,68,0.35);background:linear-gradient(180deg, rgba(239,68,68,0.06) 0%, rgba(0,0,0,0) 100%);">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+            <div style="flex:1;min-width:240px;">
+              <h3 style="font-family:var(--font-display);font-size:1.05rem;margin:0 0 6px;color:#fca5a5;display:flex;align-items:center;gap:8px;">
+                <i class="ph-bold ph-shield-warning"></i> Full System Factory Reset &amp; Rollback Restore
+              </h3>
+              <p style="font-size:0.82rem;color:var(--text-secondary);margin:0;line-height:1.5;">
+                Reset operational or full system data safely using the <strong>5-Gate Security Wizard</strong>. Before any data is cleared, the system <strong>automatically creates an encrypted pre-reset backup snapshot</strong> — so an Admin or Developer Admin can <strong>restore 100% of the data back</strong> anytime from the Restore Ledger.
+              </p>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-outline btn-sm" id="btn-settings-view-backups" onclick="switchTab('notif'); setTimeout(() => { document.getElementById('btn-create-db-backup')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120);">
+                <i class="ph ph-clock-counter-clockwise"></i> View Saved Backups &amp; Restore
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-settings-open-factory-reset" style="color:#f87171;border-color:rgba(239,68,68,0.6);font-weight:700;" onclick="switchTab('notif'); setTimeout(() => { if (typeof openWipeWizard === 'function') openWipeWizard(); }, 150);">
+                <i class="ph ph-shield-warning"></i> Factory Reset System (5-Gate)
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- ===================== 4B. PANEL: VOUCHERS & PROMOS ===================== -->
@@ -5289,6 +5310,10 @@
         targetPanel.classList.add('active');
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (normId === 'dash') {
+        if (typeof renderAdminDashboardKPIs === 'function') renderAdminDashboardKPIs();
+        if (typeof window.refreshLiveDispatchMetrics === 'function') window.refreshLiveDispatchMetrics();
+      }
       if (normId === 'pricing' && typeof window.renderPricingAdmin === 'function') window.renderPricingAdmin();
       if (normId === 'inventory') {
         if (typeof window.renderAdminCategoryProfiles === 'function') window.renderAdminCategoryProfiles();
@@ -9769,9 +9794,13 @@
     }
     window.onAdminDashTimeFilterChange = onAdminDashTimeFilterChange;
 
-    async function renderAdminDashboardKPIs() {
+    async function renderAdminDashboardKPIs(retryCount = 0) {
       if (!window.BookingsManager) return;
       const allBooks = await window.BookingsManager.getAll();
+      if (allBooks.length === 0 && window.BookingsManager?.lastErrorStatus === 401 && retryCount < 1) {
+        setTimeout(() => renderAdminDashboardKPIs(retryCount + 1), 700);
+        return;
+      }
       const filter = document.getElementById('admin-dash-time-filter')?.value || 'all';
       const pad2 = n => String(n).padStart(2, '0');
       const nowLocal = new Date();
@@ -9898,7 +9927,11 @@
       }
 
       if (typeof renderAnalyticsChart === 'function') {
-        renderAnalyticsChart(filteredBooks);
+        try {
+          renderAnalyticsChart(filteredBooks);
+        } catch (chartErr) {
+          console.warn('[Dashboard] Chart render skipped:', chartErr);
+        }
       }
     }
 
@@ -11220,6 +11253,12 @@
     });
     window.addEventListener('settingsUpdated', () => {
       if (typeof loadPlatformSettings === 'function') loadPlatformSettings();
+    });
+    window.addEventListener('bookingUpdated', () => {
+      if (typeof renderAdminDashboardKPIs === 'function') renderAdminDashboardKPIs();
+    });
+    window.addEventListener('paymentUpdated', () => {
+      if (typeof renderAdminDashboardKPIs === 'function') renderAdminDashboardKPIs();
     });
 
     window.addEventListener('pricingUpdated', () => {

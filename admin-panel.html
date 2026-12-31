@@ -9683,7 +9683,7 @@
                   <td><span class="status-badge ${b.status === 'success' ? 'st-approved' : 'st-rejected'}">${escHtml(b.status || 'unknown')}</span></td>
                   <td style="text-align:right;">
                     ${isHot ? `<div style="display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-                      <button type="button" class="btn btn-outline btn-sm" data-bak-id="${safeId}" onclick="downloadAdminDbBackup(this.dataset.bakId)">Download</button>
+                      <button type="button" class="btn btn-outline btn-sm" data-bak-id="${safeId}" onclick="downloadAdminDbBackup(this.dataset.bakId, this)">Download</button>
                       <button type="button" class="btn btn-outline btn-sm" data-bak-id="${safeId}" onclick="runAdminRestoreDrill(this.dataset.bakId, this)">Verify</button>
                       <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:var(--danger);" data-bak-id="${safeId}" onclick="restoreAdminDbBackup(this.dataset.bakId, this)">Restore</button>
                     </div>` : '<span style="font-size:0.75rem; color:var(--text-tertiary);">Verified</span>'}
@@ -9846,11 +9846,62 @@
       }
     };
 
-    window.downloadAdminDbBackup = async function (backupId = 'latest') {
+    function showAdminBackupProgressToast(title, subtitle, pct, done = false, isError = false) {
+      let toast = document.getElementById('admin-bkp-dl-toast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'admin-bkp-dl-toast';
+        toast.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:10090;min-width:290px;max-width:360px;background:#11131a;border:1px solid rgba(255,255,255,0.16);border-radius:14px;padding:14px 16px;box-shadow:0 18px 48px rgba(0,0,0,0.65);color:#f8fafc;font-family:var(--font-sans, system-ui, sans-serif);';
+        toast.innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;"><i id="abkpt-ico" class="ph ph-spinner" style="font-size:1.15rem;color:var(--accent);display:inline-block;animation:spin 0.85s linear infinite;flex-shrink:0;"></i><div style="min-width:0;flex:1;"><div id="abkpt-title" style="font-weight:700;font-size:0.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div><div id="abkpt-sub" style="font-size:0.74rem;color:#94a3b8;margin-top:2px;"></div></div></div><div style="height:6px;background:rgba(255,255,255,0.08);border-radius:999px;overflow:hidden;"><div id="abkpt-bar" style="height:100%;width:8%;background:var(--accent);border-radius:999px;transition:width 0.18s ease;"></div></div>`;
+        document.body.appendChild(toast);
+      }
+      toast.style.display = 'block';
+      const ico = document.getElementById('abkpt-ico');
+      const tEl = document.getElementById('abkpt-title');
+      const sEl = document.getElementById('abkpt-sub');
+      const bar = document.getElementById('abkpt-bar');
+      if (tEl) tEl.textContent = title || 'Downloading backup...';
+      if (sEl) sEl.textContent = subtitle || 'Please wait...';
+      if (bar) {
+        bar.style.width = `${Math.max(6, Math.min(100, Number(pct) || 0))}%`;
+        bar.style.background = isError ? '#ef4444' : (done ? '#10b981' : 'var(--accent)');
+      }
+      if (ico) {
+        if (isError) {
+          ico.className = 'ph-fill ph-warning-circle';
+          ico.style.color = '#ef4444';
+          ico.style.animation = 'none';
+        } else if (done) {
+          ico.className = 'ph-fill ph-check-circle';
+          ico.style.color = '#10b981';
+          ico.style.animation = 'none';
+        } else {
+          ico.className = 'ph ph-spinner';
+          ico.style.color = 'var(--accent)';
+          ico.style.animation = 'spin 0.85s linear infinite';
+        }
+      }
+      clearTimeout(window._adminBkpToastTimer);
+      if (done || isError) {
+        window._adminBkpToastTimer = setTimeout(() => { if (toast) toast.style.display = 'none'; }, isError ? 4200 : 2800);
+      }
+    }
+
+    window.downloadAdminDbBackup = async function (backupId = 'latest', btn = null) {
       if (window.location.protocol === 'file:') {
         alert('Start the Node server to download live encrypted database backups.');
         return;
       }
+      const origHtml = btn ? btn.innerHTML : 'Download';
+      const spinHtml = '<i class="ph ph-spinner" style="display:inline-block;animation:spin 0.85s linear infinite;margin-right:4px;"></i>';
+      if (btn) {
+        btn.disabled = true;
+        btn.style.opacity = '0.85';
+        btn.style.cursor = 'wait';
+        btn.innerHTML = `${spinHtml}Preparing...`;
+      }
+      showAdminBackupProgressToast(`Downloading ${backupId}`, 'Connecting to encrypted vault...', 8, false, false);
+      let succeeded = false;
       try {
         const res = await fetch(`/api/settings/db/backups/${encodeURIComponent(backupId)}/download`, {
           method: 'GET',
@@ -9859,13 +9910,49 @@
         });
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          alert(errData.error || `Failed to download backup (${res.status}).`);
+          const msg = errData.error || `Failed to download backup (${res.status}).`;
+          showAdminBackupProgressToast('Download Failed', msg, 100, false, true);
+          alert(msg);
           return;
         }
-        const blob = await res.blob();
         const disp = res.headers.get('content-disposition') || '';
         const match = disp.match(/filename="?([^";]+)"?/i);
         const fileName = match ? match[1] : `rownaa-backup-${backupId}.bak.enc`;
+        const totalBytes = Number(res.headers.get('content-length') || 0);
+        let blob = null;
+        if (res.body && typeof res.body.getReader === 'function') {
+          const reader = res.body.getReader();
+          const chunks = [];
+          let received = 0;
+          let lastUiMs = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            received += value.byteLength;
+            const now = Date.now();
+            if (now - lastUiMs > 120) {
+              lastUiMs = now;
+              const recMb = (received / (1024 * 1024)).toFixed(1);
+              if (totalBytes > 0) {
+                const totMb = (totalBytes / (1024 * 1024)).toFixed(1);
+                const pct = Math.min(99, Math.round((received / totalBytes) * 100));
+                if (btn) btn.innerHTML = `${spinHtml}${pct}%`;
+                showAdminBackupProgressToast(`Downloading ${fileName}`, `${recMb} / ${totMb} MB (${pct}%) — please wait`, pct, false, false);
+              } else {
+                const estPct = Math.min(92, 12 + Math.round((received / (1024 * 1024)) * 3.5));
+                if (btn) btn.innerHTML = `${spinHtml}${recMb} MB`;
+                showAdminBackupProgressToast(`Downloading ${fileName}`, `${recMb} MB received — please wait`, estPct, false, false);
+              }
+            }
+          }
+          blob = new Blob(chunks, { type: res.headers.get('content-type') || 'application/octet-stream' });
+        } else {
+          if (btn) btn.innerHTML = `${spinHtml}Downloading...`;
+          showAdminBackupProgressToast(`Downloading ${fileName}`, 'Receiving encrypted snapshot — please wait...', 60, false, false);
+          blob = await res.blob();
+        }
+        const finalMb = (blob.size / (1024 * 1024)).toFixed(1);
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -9874,8 +9961,28 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
+        succeeded = true;
+        showAdminBackupProgressToast('Download Complete ✓', `${fileName} (${finalMb} MB) saved`, 100, true, false);
+        if (btn) {
+          btn.style.borderColor = '#10b981';
+          btn.style.color = '#10b981';
+          btn.innerHTML = '<i class="ph-bold ph-check" style="margin-right:4px;"></i>Downloaded ✓';
+        }
       } catch (e) {
+        showAdminBackupProgressToast('Download Error', 'Network error downloading backup.', 100, false, true);
         alert('Network error downloading database backup.');
+      } finally {
+        const resetBtn = () => {
+          if (!btn) return;
+          btn.disabled = false;
+          btn.style.opacity = '';
+          btn.style.cursor = '';
+          btn.style.borderColor = '';
+          btn.style.color = '';
+          btn.innerHTML = origHtml || 'Download';
+        };
+        if (succeeded) setTimeout(resetBtn, 2500);
+        else resetBtn();
       }
     };
 
@@ -9913,7 +10020,7 @@
         return;
       }
       const origText = btn ? btn.textContent : '';
-      if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner" style="display:inline-block;animation:spin 0.85s linear infinite;margin-right:4px;"></i>Verifying...'; }
       try {
         const res = await fetch(`/api/settings/db/backups/${encodeURIComponent(backupId)}/drill`, {
           method: 'POST',
@@ -9945,7 +10052,7 @@
         return;
       }
       const origText = btn ? btn.textContent : '';
-      if (btn) { btn.disabled = true; btn.textContent = 'Restoring...'; }
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner" style="display:inline-block;animation:spin 0.85s linear infinite;margin-right:4px;"></i>Restoring...'; }
       try {
         const res = await fetch(`/api/settings/db/backups/${encodeURIComponent(backupId)}/restore`, {
           method: 'POST',

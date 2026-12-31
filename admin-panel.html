@@ -13796,18 +13796,18 @@
         const dt = n.createdAt ? new Date(n.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
         const rawType = String(n.type || 'system').toUpperCase();
         const statusBadge = n.isRead
-          ? '<span style="font-size:0.72rem;padding:3px 8px;border-radius:999px;background:rgba(148,163,184,0.14);color:#94a3b8;font-weight:700;">Read</span>'
-          : '<span style="font-size:0.72rem;padding:3px 8px;border-radius:999px;background:rgba(204,255,0,0.16);color:var(--accent);font-weight:800;">Unread</span>';
+          ? '<span style="display:inline-flex;align-items:center;white-space:nowrap;line-height:1.2;font-size:0.72rem;padding:3px 10px;border-radius:999px;background:rgba(148,163,184,0.14);color:#94a3b8;font-weight:700;">Read</span>'
+          : '<span style="display:inline-flex;align-items:center;white-space:nowrap;line-height:1.2;font-size:0.72rem;padding:3px 10px;border-radius:999px;background:rgba(204,255,0,0.16);color:var(--accent);font-weight:800;">Unread</span>';
         const rowStyle = n.isRead ? '' : 'background:rgba(204,255,0,0.03);';
         return `
           <tr style="${rowStyle}">
             <td style="white-space:nowrap; font-size:0.8rem; color:var(--text-secondary);">${escHtml(dt)}</td>
-            <td><span style="font-size:0.72rem; font-weight:800; padding:3px 8px; border-radius:6px; background:rgba(255,255,255,0.06);">${escHtml(rawType)}</span></td>
+            <td style="white-space:nowrap;"><span style="display:inline-flex;align-items:center;white-space:nowrap;line-height:1.2;font-size:0.72rem; font-weight:800; padding:3px 8px; border-radius:6px; background:rgba(255,255,255,0.06);">${escHtml(rawType)}</span></td>
             <td>
               <div style="font-weight:700; font-size:0.86rem;">${escHtml(n.title || 'Notification')}</div>
               <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:2px;">${escHtml(n.message || '')}</div>
             </td>
-            <td>${statusBadge}</td>
+            <td style="white-space:nowrap;">${statusBadge}</td>
             <td style="text-align:right; white-space:nowrap;">
               <button type="button" class="btn btn-outline btn-sm" onclick="openAdminNotifTarget(${idx})" title="Open & Highlight Section">Go</button>
               ${!n.isRead ? `<button type="button" class="btn btn-outline btn-sm" onclick="markOneAdminNotifRead('${escHtml(n.id)}')">Read</button>` : ''}

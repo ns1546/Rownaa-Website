@@ -554,4 +554,21 @@ describe('Enterprise DB & Cache Resilience Guards', () => {
     expect(diag.integrity).toBe('ok');
     expect(diag.isConnected).toBe(true);
   });
+
+  test('Day-by-day growth safety: registrations never leak base64 blobs and notifications are bounded', async () => {
+    const adm = await request(app).post('/api/auth/login').send({ username: 'admin', password: 'admin123' });
+    const adminCookie = adm.headers['set-cookie'];
+
+    const [regRes, notifRes] = await Promise.all([
+      request(app).get('/api/users/registrations').set('Cookie', adminCookie),
+      request(app).get('/api/notifications').set('Cookie', adminCookie)
+    ]);
+    expect(regRes.status).toBe(200);
+    expect(JSON.stringify(regRes.body)).not.toContain('data:image/');
+    expect(notifRes.status).toBe(200);
+    const notifList = notifRes.body.notifications || notifRes.body.data || notifRes.body;
+    if (Array.isArray(notifList)) {
+      expect(notifList.length).toBeLessThanOrEqual(200);
+    }
+  });
 });

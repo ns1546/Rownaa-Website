@@ -28,23 +28,38 @@ function formatUserRow(r) {
 }
 
 class UsersRepository {
-    async findAll() {
-        const rows = await db.queryAll("SELECT id, name, username, email, emailVerified, authProvider, role, phone, status, zones, avatar, payoutMethodsJson, createdAt FROM users WHERE deletedAt IS NULL ORDER BY createdAt DESC, name ASC");
+    async findAll({ limit = 2000, offset = 0 } = {}) {
+        const safeLimit = Math.max(1, Math.min(2000, parseInt(limit, 10) || 2000));
+        const safeOffset = Math.max(0, parseInt(offset, 10) || 0);
+        const rows = await db.queryAll(
+            "SELECT id, name, username, email, emailVerified, authProvider, role, phone, status, zones, avatar, payoutMethodsJson, createdAt FROM users WHERE deletedAt IS NULL ORDER BY createdAt DESC, name ASC LIMIT ? OFFSET ?",
+            [safeLimit, safeOffset]
+        );
         return rows.map(formatUserRow);
     }
 
-    async findCustomers() {
-        const rows = await db.queryAll("SELECT id, name, username, email, emailVerified, authProvider, role, phone, status, zones, avatar, payoutMethodsJson, createdAt FROM users WHERE role = 'customer' AND deletedAt IS NULL ORDER BY name ASC");
+    async findCustomers({ limit = 2000, offset = 0 } = {}) {
+        const safeLimit = Math.max(1, Math.min(2000, parseInt(limit, 10) || 2000));
+        const safeOffset = Math.max(0, parseInt(offset, 10) || 0);
+        const rows = await db.queryAll(
+            "SELECT id, name, username, email, emailVerified, authProvider, role, phone, status, zones, avatar, payoutMethodsJson, createdAt FROM users WHERE role = 'customer' AND deletedAt IS NULL ORDER BY name ASC LIMIT ? OFFSET ?",
+            [safeLimit, safeOffset]
+        );
         return rows.map(formatUserRow);
     }
 
-    async findOwners() {
-        const rows = await db.queryAll("SELECT id, name, username, email, emailVerified, authProvider, role, phone, status, zones, avatar, payoutMethodsJson, createdAt FROM users WHERE role = 'owner' AND deletedAt IS NULL ORDER BY name ASC");
+    async findOwners({ limit = 2000, offset = 0 } = {}) {
+        const safeLimit = Math.max(1, Math.min(2000, parseInt(limit, 10) || 2000));
+        const safeOffset = Math.max(0, parseInt(offset, 10) || 0);
+        const rows = await db.queryAll(
+            "SELECT id, name, username, email, emailVerified, authProvider, role, phone, status, zones, avatar, payoutMethodsJson, createdAt FROM users WHERE role = 'owner' AND deletedAt IS NULL ORDER BY name ASC LIMIT ? OFFSET ?",
+            [safeLimit, safeOffset]
+        );
         return rows.map(formatUserRow);
     }
 
     async findRegistrations() {
-        const ownerRows = await db.queryAll("SELECT id, name, username, email, emailVerified, authProvider, role, phone, status, zones, avatar, payoutMethodsJson, organizationId, createdAt FROM users WHERE role = 'owner' AND deletedAt IS NULL ORDER BY createdAt DESC");
+        const ownerRows = await db.queryAll("SELECT id, name, username, email, emailVerified, authProvider, role, phone, status, zones, avatar, payoutMethodsJson, organizationId, createdAt FROM users WHERE role = 'owner' AND deletedAt IS NULL ORDER BY createdAt DESC LIMIT 1000");
         const formattedOwners = ownerRows.map(r => ({
             ...formatUserRow(r),
             organizationId: r.organizationId || null,
@@ -54,7 +69,7 @@ class UsersRepository {
         const linkedOrgIds = new Set(ownerRows.map(r => r.organizationId).filter(Boolean));
         const linkedPhones = new Set(ownerRows.map(r => String(r.phone || '').trim()).filter(Boolean));
 
-        const orgRows = await db.queryAll("SELECT * FROM organizations WHERE deletedAt IS NULL ORDER BY createdAt DESC").catch(() => []);
+        const orgRows = await db.queryAll("SELECT id, name, ownerName, phone, approvalStatus, area, address, createdAt FROM organizations WHERE deletedAt IS NULL ORDER BY createdAt DESC LIMIT 1000").catch(() => []);
         const extraOrgPartners = [];
         for (const o of orgRows) {
             const pPhone = String(o.phone || '').trim();
@@ -83,7 +98,7 @@ class UsersRepository {
                 phone: o.phone || '',
                 status: o.approvalStatus || 'pending',
                 zones: o.area || o.address || 'Dhaka',
-                avatar: o.ownerPhoto || null,
+                avatar: null,
                 payoutMethods: [],
                 createdAt: o.createdAt,
                 entitySource: 'organization'
@@ -92,7 +107,7 @@ class UsersRepository {
 
         // Include Case 1/2 owner-driver applications without owner user row (if any)
         const pendingOwnerVehicles = await db.queryAll(
-            "SELECT DISTINCT ownerId, ownerName, ownerPhone, currentZone, ownerPresentAddress, registrationCase, approvalStatus, createdAt FROM inventory WHERE deletedAt IS NULL AND ownerId IS NULL AND ownerPhone IS NOT NULL AND ownerPhone != '' ORDER BY createdAt DESC"
+            "SELECT DISTINCT ownerId, ownerName, ownerPhone, currentZone, ownerPresentAddress, registrationCase, approvalStatus, createdAt FROM inventory WHERE deletedAt IS NULL AND ownerId IS NULL AND ownerPhone IS NOT NULL AND ownerPhone != '' ORDER BY createdAt DESC LIMIT 1000"
         ).catch(() => []);
         for (const v of pendingOwnerVehicles) {
             const ph = String(v.ownerPhone || '').trim();

@@ -291,22 +291,22 @@ class AnalyticsRepository {
         const [sessionsRows, customers, bookings, drivers, payments, reviews] = await Promise.all([
             db.queryAll('SELECT * FROM customer_journey_sessions WHERE deletedAt IS NULL ORDER BY updated_at DESC LIMIT 500'),
             db.queryAll(
-                "SELECT id, name, username, email, emailVerified, authProvider, phone, status, zones, createdAt FROM users WHERE role = 'customer' AND deletedAt IS NULL ORDER BY createdAt DESC"
+                "SELECT id, name, username, email, emailVerified, authProvider, phone, status, zones, createdAt FROM users WHERE role = 'customer' AND deletedAt IS NULL ORDER BY createdAt DESC LIMIT 2000"
             ),
             db.queryAll(
                 `SELECT id, service, serviceType, customerName, customerId, ownerId, driverId, driverName, driverPhone, vehicle, pickupLocation, dropoffLocation,
                         customerPhone, price, customerTotalPrice, advanceAmount, driverBalance, paymentMethod, paymentStatus, transactionRef, status, dateTime, createdAt
-                 FROM bookings WHERE deletedAt IS NULL ORDER BY createdAt DESC`
+                 FROM bookings WHERE deletedAt IS NULL ORDER BY createdAt DESC LIMIT 2000`
             ),
             db.queryAll(
-                `SELECT id, name, phone FROM drivers WHERE deletedAt IS NULL`
+                `SELECT id, name, phone FROM drivers WHERE deletedAt IS NULL LIMIT 1000`
             ).catch(() => []),
             db.queryAll(
                 `SELECT id, bookingId, customerId, amount, mode, provider, status, senderPhone, transactionId, rejectionReason, createdAt, updatedAt
                  FROM payments WHERE deletedAt IS NULL ORDER BY createdAt DESC LIMIT 1000`
             ).catch(() => []),
             db.queryAll(
-                'SELECT id, bookingId, customerId, rating, sentiment, category, comment, createdAt FROM reviews WHERE deletedAt IS NULL ORDER BY createdAt DESC'
+                'SELECT id, bookingId, customerId, rating, sentiment, category, comment, createdAt FROM reviews WHERE deletedAt IS NULL ORDER BY createdAt DESC LIMIT 1000'
             )
         ]);
 

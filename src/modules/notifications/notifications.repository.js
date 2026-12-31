@@ -64,9 +64,8 @@ class NotificationsRepository {
 
     async findByUserId(userId, filters = {}) {
         const { whereSql, params } = this._buildFilterConditions(userId, filters);
-        const limit = filters.limit ? Math.max(1, Math.min(2000, parseInt(filters.limit, 10) || 500)) : null;
-        const limitSql = limit ? ` LIMIT ${limit}` : '';
-        return await db.queryAll(`SELECT * FROM notifications WHERE ${whereSql} ORDER BY createdAt DESC${limitSql}`, params);
+        const limit = Math.max(1, Math.min(1000, parseInt(filters.limit, 10) || 200));
+        return await db.queryAll(`SELECT * FROM notifications WHERE ${whereSql} ORDER BY createdAt DESC LIMIT ${limit}`, params);
     }
 
     async countUnread(userId) {

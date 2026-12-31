@@ -718,6 +718,11 @@ db.serialize(() => {
         createdAt TEXT NOT NULL
     )`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_payout_requests_owner ON payout_requests(ownerId)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_users_role_deleted_created ON users(role, deletedAt, createdAt DESC)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_notifications_user_deleted_created ON notifications(userId, deletedAt, createdAt DESC)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(createdAt DESC)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_journey_events_created ON customer_journey_events(created_at DESC)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_reviews_deleted_created ON reviews(deletedAt, createdAt DESC)`);
 
     // Seed initial active drivers ONLY outside production so live fleet stays authentic
     if (process.env.NODE_ENV !== 'production') {

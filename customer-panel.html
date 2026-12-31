@@ -10597,8 +10597,9 @@
       <div style="display:flex;align-items:center;gap:8px;background:#181b25;border:1.5px solid var(--accent);border-radius:12px;padding:6px 10px;">
         <span id="cust-loc-picker-dot" style="width:9px;height:9px;border-radius:50%;background:#10b981;flex-shrink:0;"></span>
         <input type="text" id="cust-loc-picker-input" class="uber-loc-input" aria-label="Search location address"
-          placeholder="Search street, area, landmark..." style="padding:8px 4px;font-size:0.95rem;"
-          oninput="renderCustLocPickerSuggestions(this.value)" />
+          placeholder="Search street, area, landmark..." spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+          style="padding:8px 4px;font-size:0.95rem;border:none;outline:none;box-shadow:none;background:transparent;color:#fff;width:100%;"
+          oninput="renderCustLocPickerSuggestions(this.value)" onkeydown="handleCustLocPickerKeydown(event)" />
         <button type="button" onclick="const inp=document.getElementById('cust-loc-picker-input');if(inp){inp.value='';inp.focus();renderCustLocPickerSuggestions('');}"
           aria-label="Clear search" style="background:transparent;border:none;color:#94a3b8;padding:4px 6px;cursor:pointer;">
           <i class="ph-bold ph-x"></i>
@@ -10743,13 +10744,124 @@
       const modal = document.getElementById('cust-loc-picker-modal');
       if (modal) modal.style.display = 'none';
     };
+    let _custLocReqSeq = 0;
+    let _custLocActiveIdx = -1;
+    window.handleCustLocPickerKeydown = function (ev) {
+      const list = document.getElementById('cust-loc-picker-list');
+      if (!list) return;
+      const rows = Array.from(list.querySelectorAll('button.uber-sugg-row'));
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        closeCustLocationPicker();
+        return;
+      }
+      if (!rows.length) return;
+      if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        _custLocActiveIdx = (_custLocActiveIdx + 1) % rows.length;
+      } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        _custLocActiveIdx = _custLocActiveIdx <= 0 ? rows.length - 1 : _custLocActiveIdx - 1;
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        const target = rows[_custLocActiveIdx >= 0 ? _custLocActiveIdx : 0];
+        if (target) target.click();
+        return;
+      } else {
+        return;
+      }
+      rows.forEach((btn, i) => {
+        const active = i === _custLocActiveIdx;
+        btn.style.background = active ? 'rgba(204,255,0,0.12)' : '';
+        if (active && btn.scrollIntoView) btn.scrollIntoView({ block: 'nearest' });
+      });
+    };
+    function _getCustLocBiasCoords() {
+      const pu = document.getElementById('uber-pickup-input');
+      if (_custLocPickerRole === 'dropoff' && pu && Number.isFinite(Number(pu.dataset.lat)) && Number.isFinite(Number(pu.dataset.lng)) && pu.dataset.lat && pu.dataset.lng) {
+        return { lat: Number(pu.dataset.lat), lng: Number(pu.dataset.lng), hasRef: true };
+      }
+      return { lat: 23.7936, lng: 90.4137, hasRef: false };
+    }
+    function _renderCustLocRowHtml(loc, rawQ, bias) {
+      const geo = window.RownaaGeo || {};
+      const sNameRaw = String(loc.name || '').trim();
+      const sName = escHtml(sNameRaw);
+      const displayName = (rawQ && typeof geo.highlightMatch === 'function') ? geo.highlightMatch(sNameRaw, rawQ) : sName;
+      const sArea = escHtml(loc.area || loc.zone || 'Bangladesh');
+      const sZone = escHtml(loc.zone || 'Dhaka');
+      const catLabel = typeof geo.formatCategoryLabel === 'function' ? geo.formatCategoryLabel(loc.category || 'Area') : (loc.category || 'Area');
+      const icoClass = typeof geo.getCategoryIcon === 'function' ? geo.getCategoryIcon(loc.category || catLabel) : 'ph-fill ph-map-pin';
+      const latNum = Number(loc.lat);
+      const lngNum = Number(loc.lng);
+      const hasCoords = loc.lat !== null && loc.lat !== undefined && loc.lat !== '' && Number.isFinite(latNum) && Number.isFinite(lngNum);
+      let distHtml = '';
+      if (bias && bias.hasRef && hasCoords && typeof geo.haversineKm === 'function') {
+        const km = geo.haversineKm(bias.lat, bias.lng, latNum, lngNum);
+        if (Number.isFinite(km) && km < 500) {
+          distHtml = `<span style="font-size:0.7rem;color:#94a3b8;font-weight:700;white-space:nowrap;">${km < 1 ? Math.max(100, Math.round(km * 1000)) + ' m' : km.toFixed(1) + ' km'}</span>`;
+        }
+      }
+      const isLive = loc.source && loc.source !== 'rownaa_atlas' && loc.source !== 'saved' && loc.source !== 'recent';
+      const icoColor = loc.source === 'saved' ? '#f59e0b' : (loc.source === 'recent' ? '#94a3b8' : (isLive ? '#38bdf8' : 'var(--accent)'));
+      return `
+        <button type="button" class="uber-sugg-row" data-loc-name="${sName}" data-loc-lat="${hasCoords ? latNum : ''}" data-loc-lng="${hasCoords ? lngNum : ''}" data-loc-zone="${sZone}" data-loc-area="${sArea}" data-loc-cat="${escHtml(catLabel)}" onclick="pickCustLocationFromBtn(this)">
+          <span class="uber-sugg-ico" style="color:${icoColor};"><i class="${escHtml(icoClass)}"></i></span>
+          <span style="flex:1;min-width:0;text-align:left;">
+            <div style="font-weight:700;font-size:0.9rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${displayName}</div>
+            <div style="font-size:0.74rem;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sArea}</div>
+          </span>
+          <span style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;">
+            <span style="font-size:0.62rem;font-weight:700;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,0.08);color:#cbd5e1;">${escHtml(catLabel)}</span>
+            ${distHtml}
+          </span>
+        </button>`;
+    }
+    function _mergeAndRankCustLocs(items, rawQ) {
+      const geo = window.RownaaGeo || {};
+      const normQ = rawQ.toLowerCase();
+      const ranked = items.map(it => {
+        const baseScore = typeof geo.scoreLocationMatch === 'function' ? geo.scoreLocationMatch(it, normQ, normQ) : 0;
+        return { item: it, score: baseScore };
+      }).sort((a, b) => b.score - a.score);
+      const deduped = [];
+      for (const entry of ranked) {
+        const it = entry.item;
+        const nameL = String(it.name || '').trim().toLowerCase();
+        const isDup = deduped.some(ex => {
+          if (String(ex.name || '').trim().toLowerCase() === nameL) {
+            if (typeof geo.haversineKm === 'function' && Number.isFinite(Number(ex.lat)) && Number.isFinite(Number(it.lat))) {
+              return geo.haversineKm(Number(ex.lat), Number(ex.lng), Number(it.lat), Number(it.lng)) < 0.25;
+            }
+            return true;
+          }
+          return false;
+        });
+        if (!isDup) deduped.push(it);
+        if (deduped.length >= 8) break;
+      }
+      return deduped;
+    }
+    function _buildCustomFallbackHtml(rawQuery) {
+      const cleanQ = escHtml(rawQuery);
+      return `
+        <button type="button" class="uber-sugg-row" style="border-top:1px solid rgba(255,255,255,0.08);margin-top:4px;" data-loc-name="${cleanQ}" data-loc-lat="" data-loc-lng="" data-loc-zone="" data-loc-area="Custom location" data-loc-cat="Custom" onclick="pickCustLocationFromBtn(this)">
+          <span class="uber-sugg-ico" style="color:var(--accent);"><i class="ph-bold ph-plus-circle"></i></span>
+          <span style="flex:1;min-width:0;text-align:left;">
+            <div style="font-weight:700;font-size:0.88rem;color:#fff;">Use "${cleanQ}"</div>
+            <div style="font-size:0.73rem;color:#94a3b8;">Search not listed? Enter this exact address</div>
+          </span>
+        </button>`;
+    }
     window.renderCustLocPickerSuggestions = function (query) {
       const list = document.getElementById('cust-loc-picker-list');
       if (!list) return;
-      const q = String(query || '').trim().toLowerCase();
-      const catalog = (window.RownaaGeo && Array.isArray(window.RownaaGeo.CURATED_LOCATIONS))
-        ? window.RownaaGeo.CURATED_LOCATIONS
-        : [];
+      _custLocActiveIdx = -1;
+      const geo = window.RownaaGeo || {};
+      const rawQuery = String(query || '').trim();
+      const q = rawQuery.toLowerCase();
+      const bias = _getCustLocBiasCoords();
+      const catalog = Array.isArray(geo.CURATED_LOCATIONS) ? geo.CURATED_LOCATIONS : [];
       let savedEntries = [];
       try {
         const rawSaved = JSON.parse(localStorage.getItem('rownaa_saved_places') || '{}');
@@ -10760,6 +10872,8 @@
                 name: typeof v === 'string' ? v : v.name,
                 area: `Saved · ${k.toUpperCase()}`,
                 zone: v.zone || 'Dhaka',
+                category: 'Saved',
+                source: 'saved',
                 lat: Number(v.lat) || 23.7936,
                 lng: Number(v.lng) || 90.4137
               });
@@ -10767,62 +10881,58 @@
           });
         }
       } catch (_) {}
-      const combinedPool = [...savedEntries, ...catalog];
-      let matches = q
-        ? combinedPool.filter(l => (l.name + ' ' + (l.area || '') + ' ' + (l.zone || '')).toLowerCase().includes(q))
-        : combinedPool;
-      matches = matches.slice(0, 5);
-      if (q.length >= 3 && matches.length < 5 && window.RownaaGeo && typeof window.RownaaGeo.geocode === 'function') {
-        clearTimeout(window._custLocGeoTimer);
-        const capturedQ = q;
+      const recentEntries = (typeof geo.getRecentLocations === 'function' ? geo.getRecentLocations() : []).map(r => ({ ...r, category: r.category || 'Recent', source: 'recent' }));
+      const secHdr = (lbl) => `<div style="padding:10px 12px 4px;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#64748b;">${lbl}</div>`;
+      clearTimeout(window._custLocGeoTimer);
+      const reqSeq = ++_custLocReqSeq;
+      if (!q) {
+        let html = '';
+        if (savedEntries.length) {
+          html += secHdr('Saved Places') + savedEntries.map(loc => _renderCustLocRowHtml(loc, '', bias)).join('');
+        }
+        if (recentEntries.length) {
+          html += secHdr('Recent Searches') + recentEntries.map(loc => _renderCustLocRowHtml(loc, '', bias)).join('');
+        }
+        const popular = catalog.slice(0, 8);
+        html += secHdr('Popular Destinations') + popular.map(loc => _renderCustLocRowHtml(loc, '', bias)).join('');
+        list.innerHTML = html;
+        return;
+      }
+      const quickLocal = typeof geo.matchLocalLocations === 'function'
+        ? geo.matchLocalLocations(rawQuery)
+        : catalog.filter(l => (l.name + ' ' + (l.area || '') + ' ' + (l.zone || '')).toLowerCase().includes(q)).slice(0, 8);
+      const matchingSaved = savedEntries.filter(l => (l.name + ' ' + l.area).toLowerCase().includes(q));
+      const matchingRecent = recentEntries.filter(l => (l.name + ' ' + (l.area || '')).toLowerCase().includes(q));
+      const initialMerged = _mergeAndRankCustLocs([...matchingSaved, ...matchingRecent, ...quickLocal], rawQuery);
+      const drawResults = (items, loading) => {
+        let out = '';
+        if (loading) {
+          out += `<div style="padding:7px 12px;font-size:0.74rem;color:#38bdf8;display:flex;align-items:center;gap:6px;"><i class="ph ph-spinner-gap" style="animation:spin 0.9s linear infinite;"></i> Searching live streets &amp; landmarks across Bangladesh...</div>`;
+        }
+        if (items.length) {
+          out += items.map(loc => _renderCustLocRowHtml(loc, rawQuery, bias)).join('');
+        } else if (!loading) {
+          out += `<div style="padding:16px;text-align:center;color:#94a3b8;font-size:0.84rem;">No exact landmark found for "${escHtml(rawQuery)}". Try another spelling or use below.</div>`;
+        }
+        if (!items.some(m => String(m.name || '').toLowerCase() === q)) {
+          out += _buildCustomFallbackHtml(rawQuery);
+        }
+        list.innerHTML = out;
+      };
+      drawResults(initialMerged, q.length >= 2 && typeof geo.geocode === 'function');
+      if (q.length >= 2 && typeof geo.geocode === 'function') {
         window._custLocGeoTimer = setTimeout(async () => {
           try {
-            const geoRes = await window.RownaaGeo.geocode(capturedQ);
-            if (!geoRes || !geoRes.lat) return;
-            const curVal = String(document.getElementById('cust-loc-picker-input')?.value || '').trim().toLowerCase();
-            if (curVal !== capturedQ) return;
-            const liveBox = document.getElementById('cust-loc-picker-list');
-            if (!liveBox || liveBox.querySelector('[data-live-geo-row="1"]')) return;
-            const gName = escHtml(geoRes.displayName || geoRes.name || capturedQ);
-            const gZone = escHtml(geoRes.zone || 'Bangladesh');
-            const liveBtn = document.createElement('button');
-            liveBtn.type = 'button';
-            liveBtn.className = 'uber-sugg-row';
-            liveBtn.setAttribute('data-live-geo-row', '1');
-            liveBtn.onclick = () => window.pickCustLocationChoice(geoRes.displayName || geoRes.name || capturedQ, geoRes.lat, geoRes.lng, geoRes.zone || '');
-            liveBtn.innerHTML = '<span class="uber-sugg-ico" style="color:#38bdf8;"><i class="ph-bold ph-globe"></i></span>'
-              + '<span style="flex:1;min-width:0;"><div style="font-weight:700;font-size:0.9rem;color:#fff;">' + gName + '</div>'
-              + '<div style="font-size:0.74rem;color:#94a3b8;">Live Map Match · ' + gZone + '</div></span>';
-            liveBox.appendChild(liveBtn);
-          } catch (_) {}
-        }, 350);
+            const geoRes = await geo.geocode(rawQuery, bias.lat, bias.lng);
+            if (reqSeq !== _custLocReqSeq) return;
+            const remoteList = Array.isArray(geoRes) ? geoRes : (geoRes && geoRes.lat ? [geoRes] : []);
+            const finalMerged = _mergeAndRankCustLocs([...matchingSaved, ...remoteList, ...quickLocal], rawQuery);
+            drawResults(finalMerged, false);
+          } catch (_) {
+            if (reqSeq === _custLocReqSeq) drawResults(initialMerged, false);
+          }
+        }, 180);
       }
-      let rowsHtml = '';
-      if (q && !matches.some(m => m.name.toLowerCase() === q)) {
-        const cleanQ = escHtml(String(query).trim());
-        rowsHtml += `
-          <button type="button" class="uber-sugg-row" data-loc-name="${cleanQ}" data-loc-lat="" data-loc-lng="" data-loc-zone="" onclick="pickCustLocationFromBtn(this)">
-            <span class="uber-sugg-ico" style="color:var(--accent);"><i class="ph-bold ph-map-pin"></i></span>
-            <span style="flex:1;min-width:0;">
-              <div style="font-weight:700;font-size:0.9rem;color:#fff;">Use "${cleanQ}"</div>
-              <div style="font-size:0.74rem;color:#94a3b8;">Custom entered location</div>
-            </span>
-          </button>`;
-      }
-      rowsHtml += matches.map(loc => {
-        const sName = escHtml(loc.name);
-        const sArea = escHtml(loc.area || loc.zone || 'Bangladesh');
-        const sZone = escHtml(loc.zone || 'Dhaka');
-        return `
-          <button type="button" class="uber-sugg-row" data-loc-name="${sName}" data-loc-lat="${Number(loc.lat)}" data-loc-lng="${Number(loc.lng)}" data-loc-zone="${sZone}" onclick="pickCustLocationFromBtn(this)">
-            <span class="uber-sugg-ico"><i class="ph-fill ph-map-pin"></i></span>
-            <span style="flex:1;min-width:0;">
-              <div style="font-weight:700;font-size:0.9rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sName}</div>
-              <div style="font-size:0.74rem;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sArea}</div>
-            </span>
-          </button>`;
-      }).join('');
-      list.innerHTML = rowsHtml || '<div style="padding:18px;text-align:center;color:#94a3b8;font-size:0.85rem;">Type any address or use GPS above.</div>';
     };
     window.pickCustLocationFromBtn = function (btn) {
       if (!btn) return;
@@ -10848,6 +10958,9 @@
         } else {
           delete inp.dataset.lat; delete inp.dataset.lng; delete inp.dataset.zone;
         }
+      }
+      if (hasCoords && window.RownaaGeo && typeof window.RownaaGeo.saveRecentLocation === 'function') {
+        window.RownaaGeo.saveRecentLocation({ name, area: zone || 'Bangladesh', zone: zone || 'Dhaka', lat: Number(lat), lng: Number(lng) });
       }
       onUberLocationTyped(_custLocPickerRole, name, hasCoords ? { lat: Number(lat), lng: Number(lng), zone } : null);
       closeCustLocationPicker();

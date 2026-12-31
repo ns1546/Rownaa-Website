@@ -571,4 +571,17 @@ describe('Enterprise DB & Cache Resilience Guards', () => {
       expect(notifList.length).toBeLessThanOrEqual(200);
     }
   });
+
+  test('Suggestions engine: geocode "mirpur 1" ranks Mirpur 1 ahead of Mirpur 10/11 and cleans OSM categories', async () => {
+    const res = await request(app).get('/api/dispatch/geocode?q=mirpur+1&limit=8');
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.results)).toBe(true);
+    expect(res.body.results.length).toBeGreaterThan(0);
+    const first = res.body.results[0];
+    expect(String(first.name || '')).toMatch(/\bmirpur\s*1\b/i);
+    expect(String(first.name || '')).not.toMatch(/\bmirpur\s*1[01]\b/i);
+    for (const item of res.body.results) {
+      expect(String(item.category || '').toLowerCase()).not.toBe('yes');
+    }
+  });
 });

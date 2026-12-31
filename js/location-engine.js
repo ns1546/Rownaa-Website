@@ -76,8 +76,47 @@
         { name: 'Bashundhara City Shopping Complex', area: 'Panthapath, Karwan Bazar, Dhaka', category: 'Mall', lat: 23.7509, lng: 90.3905, zone: 'Tejgaon' },
         { name: 'Farmgate Metro Station', area: 'Tejgaon, Dhaka', category: 'Metro', lat: 23.7561, lng: 90.3895, zone: 'Tejgaon' },
         { name: 'Karwan Bazar Metro & CA Bhaban', area: 'Kazi Nazrul Islam Ave, Dhaka', category: 'Commercial', lat: 23.7510, lng: 90.3930, zone: 'Tejgaon' },
+        { name: 'Mirpur 1 (Sony Square & Mazar Road)', area: 'Mirpur Section 1, Dhaka', category: 'Hub', lat: 23.7985, lng: 90.3536, zone: 'Mirpur' },
+        { name: 'Mirpur 1 Bus Stand & Market', area: 'Shah Ali Bagh, Mirpur 1, Dhaka', category: 'Market', lat: 23.7979, lng: 90.3515, zone: 'Mirpur' },
+        { name: 'Mirpur 2 (Sher-e-Bangla Stadium)', area: 'Mirpur Section 2, Dhaka', category: 'Stadium', lat: 23.8069, lng: 90.3636, zone: 'Mirpur' },
+        { name: 'Mirpur 6 & 7 Residential Area', area: 'Section 6, Mirpur, Dhaka', category: 'Residential', lat: 23.8118, lng: 90.3646, zone: 'Mirpur' },
         { name: 'Mirpur 10 Circle & Metro Station', area: 'Mirpur, Dhaka', category: 'Metro', lat: 23.8071, lng: 90.3686, zone: 'Mirpur' },
+        { name: 'Mirpur 11 Metro Station', area: 'Mirpur, Dhaka', category: 'Metro', lat: 23.8185, lng: 90.3652, zone: 'Mirpur' },
+        { name: 'Mirpur 12 Metro Station & Bus Stand', area: 'Pallabi, Mirpur 12, Dhaka', category: 'Metro', lat: 23.8286, lng: 90.3640, zone: 'Mirpur' },
+        { name: 'Mirpur 14 (Cantonment Link)', area: 'Section 14, Mirpur, Dhaka', category: 'Hub', lat: 23.7986, lng: 90.3860, zone: 'Mirpur' },
         { name: 'Mirpur DOHS', area: 'Pallabi, Mirpur, Dhaka', category: 'Residential', lat: 23.8340, lng: 90.3690, zone: 'Mirpur' },
+        { name: 'Kazipara Metro Station', area: 'Begum Rokeya Sarani, Mirpur, Dhaka', category: 'Metro', lat: 23.7975, lng: 90.3728, zone: 'Mirpur' },
+        { name: 'Shewrapara Metro Station', area: 'Begum Rokeya Sarani, Mirpur, Dhaka', category: 'Metro', lat: 23.7905, lng: 90.3755, zone: 'Mirpur' },
+        { name: 'Agargaon Metro Station & IDB Bhaban', area: 'Sher-e-Bangla Nagar, Dhaka', category: 'Metro', lat: 23.7785, lng: 90.3797, zone: 'Mirpur' },
+        { name: 'Shyamoli Square', area: 'Mirpur Road, Shyamoli, Dhaka', category: 'Hub', lat: 23.7717, lng: 90.3638, zone: 'Mohammadpur' },
+        { name: 'Kallyanpur Bus Stand', area: 'Mirpur Road, Kallyanpur, Dhaka', category: 'Transit', lat: 23.7782, lng: 90.3608, zone: 'Mohammadpur' },
+        { name: 'Mohammadpur Bosila Bridge', area: 'Bosila Road, Mohammadpur, Dhaka', category: 'Residential', lat: 23.7486, lng: 90.3478, zone: 'Mohammadpur' },
+        { name: 'Adabor Residential Area', area: 'Ring Road, Adabor, Dhaka', category: 'Residential', lat: 23.7712, lng: 90.3547, zone: 'Mohammadpur' },
+        { name: 'Lalmatia Residential Area', area: 'Lalmatia, Dhaka', category: 'Residential', lat: 23.7574, lng: 90.3688, zone: 'Mohammadpur' },
+        { name: 'Jigatola Bus Stand', area: 'Satmasjid Road, Dhanmondi, Dhaka', category: 'Hub', lat: 23.7393, lng: 90.3722, zone: 'Dhanmondi' },
+        { name: 'Kalabagan Field & Bus Stop', area: 'Mirpur Road, Kalabagan, Dhaka', category: 'Hub', lat: 23.7466, lng: 90.3812, zone: 'Dhanmondi' },
+        { name: 'New Market & Nilkhet', area: 'Mirpur Road, New Market, Dhaka', category: 'Market', lat: 23.7330, lng: 90.3834, zone: 'Dhanmondi' },
+        { name: 'Shahbagh Square', area: 'Shahbagh Circle, Dhaka', category: 'Hub', lat: 23.7385, lng: 90.3958, zone: 'Motijheel' },
+        { name: 'Bailey Road (Natok Sarani)', area: 'Ramna, Dhaka', category: 'Hub', lat: 23.7418, lng: 90.4090, zone: 'Motijheel' },
+        { name: 'Malibagh Railgate & Mouchak', area: 'New Circular Rd, Dhaka', category: 'Hub', lat: 23.7485, lng: 90.4126, zone: 'Motijheel' },
+        { name: 'Moghbazar & Eskaton Corridor', area: 'New Eskaton Rd, Dhaka', category: 'Hub', lat: 23.7478, lng: 90.4021, zone: 'Tejgaon' },
+        { name: 'Rampura Bridge', area: 'Rampura, Dhaka', category: 'Hub', lat: 23.7634, lng: 90.4212, zone: 'Badda' },
+        { name: 'Banasree Residential Area', area: 'Rampura / Banasree, Dhaka', category: 'Residential', lat: 23.7618, lng: 90.4366, zone: 'Badda' },
+        { name: 'Aftabnagar Residential Area', area: 'East West Univ, Aftabnagar, Dhaka', category: 'Residential', lat: 23.7662, lng: 90.4325, zone: 'Badda' },
+        { name: 'Khilgaon Flyover & Taltola', area: 'Khilgaon, Dhaka', category: 'Hub', lat: 23.7518, lng: 90.4255, zone: 'Badda' },
+        { name: 'Nikunja 2 Residential Area', area: 'Khilkhet, Airport Road, Dhaka', category: 'Residential', lat: 23.8304, lng: 90.4184, zone: 'Uttara' },
+        { name: 'Khilkhet Bus Stand', area: 'Airport Road, Khilkhet, Dhaka', category: 'Transit', lat: 23.8318, lng: 90.4215, zone: 'Uttara' },
+        { name: 'Uttara Sector 3', area: 'Rabindra Sarani, Uttara, Dhaka', category: 'Residential', lat: 23.8669, lng: 90.3988, zone: 'Uttara' },
+        { name: 'Uttara Sector 4 (Azampur)', area: 'Uttara, Dhaka', category: 'Hub', lat: 23.8686, lng: 90.4005, zone: 'Uttara' },
+        { name: 'Uttara Sector 10', area: 'Kamarpara, Uttara, Dhaka', category: 'Residential', lat: 23.8842, lng: 90.3881, zone: 'Uttara' },
+        { name: 'Uttara Sector 12', area: 'Khalpar, Uttara, Dhaka', category: 'Residential', lat: 23.8768, lng: 90.3822, zone: 'Uttara' },
+        { name: 'Niketan Residential Area', area: 'Gulshan 1 Link, Dhaka', category: 'Residential', lat: 23.7764, lng: 90.4106, zone: 'Gulshan 2' },
+        { name: 'Baridhara DOHS', area: 'Kalachandpur, Dhaka', category: 'Residential', lat: 23.8118, lng: 90.4128, zone: 'Baridhara' },
+        { name: 'Banani DOHS', area: 'Banani, Dhaka', category: 'Residential', lat: 23.8023, lng: 90.3958, zone: 'Banani' },
+        { name: 'Wari Residential Area', area: 'Rankin St, Old Dhaka', category: 'Residential', lat: 23.7176, lng: 90.4178, zone: 'Old Dhaka' },
+        { name: 'Lalbagh Fort', area: 'Lalbagh Rd, Old Dhaka', category: 'Landmark', lat: 23.7190, lng: 90.3880, zone: 'Old Dhaka' },
+        { name: 'Tongi Station Road', area: 'Tongi, Gazipur', category: 'Transit', lat: 23.8962, lng: 90.4024, zone: 'Gazipur' },
+        { name: 'Ashulia Bazar', area: 'Ashulia, Savar, Dhaka', category: 'Outskirts', lat: 23.9022, lng: 90.3025, zone: 'Savar' },
         { name: 'Motijheel Shapla Chattar', area: 'Motijheel C/A, Dhaka', category: 'Commercial', lat: 23.7290, lng: 90.4180, zone: 'Motijheel' },
         { name: 'Kamalapur Railway Station', area: 'Motijheel, Dhaka', category: 'Transit', lat: 23.7314, lng: 90.4253, zone: 'Motijheel' },
         { name: 'Dhaka Medical College Hospital (DMCH)', area: 'Shahbagh, Dhaka', category: 'Hospital', lat: 23.7259, lng: 90.3976, zone: 'Motijheel' },
@@ -265,16 +304,108 @@
         return s;
     }
 
+    function escRe(str) {
+        return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function formatCategoryLabel(raw) {
+        const s = String(raw || '').trim().toLowerCase().replace(/_/g, ' ');
+        if (!s || s === 'yes' || s === 'place' || s === 'unclassified' || s === 'administrative') return 'Area';
+        if (s === 'road' || s === 'street' || s === 'primary' || s === 'secondary' || s === 'tertiary' || s === 'residential') return 'Road';
+        if (s === 'bus stop' || s === 'bus station' || s === 'halt') return 'Bus Stop';
+        if (s === 'quarter' || s === 'suburb' || s === 'neighbourhood' || s === 'neighborhood' || s === 'locality') return 'Neighborhood';
+        if (s === 'retail' || s === 'marketplace' || s === 'supermarket') return 'Market';
+        if (s === 'monument' || s === 'attraction' || s === 'memorial') return 'Landmark';
+        if (s === 'metro' || s === 'subway' || s === 'station' || s === 'metro station') return 'Metro';
+        if (s === 'mall' || s === 'shopping') return 'Mall';
+        if (s === 'hospital' || s === 'clinic') return 'Hospital';
+        if (s === 'university' || s === 'college' || s === 'school') return 'Campus';
+        return s.replace(/\b\w/g, ch => ch.toUpperCase()).slice(0, 18);
+    }
+
+    function getCategoryIcon(category) {
+        const c = String(category || '').toLowerCase();
+        if (c.includes('airport')) return 'ph-fill ph-airplane-tilt';
+        if (c.includes('metro') || c.includes('rail') || c.includes('train')) return 'ph-fill ph-train';
+        if (c.includes('hospital') || c.includes('clinic') || c.includes('medical')) return 'ph-fill ph-first-aid-kit';
+        if (c.includes('mall') || c.includes('market') || c.includes('shop') || c.includes('retail')) return 'ph-fill ph-shopping-bag';
+        if (c.includes('university') || c.includes('campus') || c.includes('school') || c.includes('college')) return 'ph-fill ph-graduation-cap';
+        if (c.includes('bus') || c.includes('transit')) return 'ph-fill ph-bus';
+        if (c.includes('stadium')) return 'ph-fill ph-trophy';
+        if (c.includes('commercial') || c.includes('diplomatic')) return 'ph-fill ph-buildings';
+        if (c.includes('tour')) return 'ph-fill ph-compass';
+        if (c.includes('recent')) return 'ph-bold ph-clock-counter-clockwise';
+        if (c.includes('saved')) return 'ph-fill ph-bookmark-simple';
+        return 'ph-fill ph-map-pin';
+    }
+
+    function highlightMatch(text, query) {
+        const safeText = esc(text);
+        const toks = String(query || '').trim().split(/[\s,]+/).filter(t => t.length >= 1).map(escRe);
+        if (!toks.length) return safeText;
+        const rx = new RegExp(`(${toks.join('|')})`, 'gi');
+        return safeText.replace(rx, '<mark style="background:rgba(204,255,0,0.22);color:#efff99;padding:0 1px;border-radius:3px;">$1</mark>');
+    }
+
+    function getRecentLocations() {
+        try {
+            const arr = JSON.parse(localStorage.getItem('rownaa_recent_places') || '[]');
+            return Array.isArray(arr) ? arr.slice(0, 6) : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function saveRecentLocation(loc) {
+        if (!loc || !loc.name) return;
+        const cleanName = String(loc.name).trim();
+        if (!cleanName || cleanName.length < 2) return;
+        const existing = getRecentLocations().filter(x => String(x.name || '').toLowerCase() !== cleanName.toLowerCase());
+        const entry = {
+            name: cleanName,
+            area: loc.area || loc.zone || 'Bangladesh',
+            zone: loc.zone || 'Dhaka',
+            category: formatCategoryLabel(loc.category || 'Recent'),
+            lat: Number.isFinite(Number(loc.lat)) ? Number(loc.lat) : null,
+            lng: Number.isFinite(Number(loc.lng)) ? Number(loc.lng) : null
+        };
+        try {
+            localStorage.setItem('rownaa_recent_places', JSON.stringify([entry, ...existing].slice(0, 6)));
+        } catch (_) {}
+    }
+
+    function scoreLocationMatch(loc, rawQ, normQ) {
+        const nl = String(loc.name || '').toLowerCase().trim();
+        const al = String(loc.area || '').toLowerCase();
+        const zl = String(loc.zone || '').toLowerCase();
+        let best = 0;
+        const variants = normQ && normQ !== rawQ ? [rawQ, normQ] : [rawQ];
+        for (const qv of variants) {
+            if (!qv) continue;
+            const bRe = new RegExp(`(^|[\\s,(\\/-])${escRe(qv)}($|[\\s,)\\/-])`, 'i');
+            if (nl === qv) best = Math.max(best, 140);
+            else if (bRe.test(nl)) best = Math.max(best, nl.startsWith(qv) ? 115 : 90);
+            else if (bRe.test(al)) best = Math.max(best, 65);
+            else if (nl.startsWith(qv)) best = Math.max(best, 35);
+            else if (nl.includes(qv)) best = Math.max(best, 20);
+            else if (al.includes(qv) || zl.includes(qv)) best = Math.max(best, 12);
+        }
+        if (loc.source === 'rownaa_atlas') best += 15;
+        return best;
+    }
+
     function matchLocalLocations(query) {
         const raw = String(query || '').trim().toLowerCase();
         if (!raw) return CURATED_LOCATIONS.slice(0, 8);
         const norm = normalizeSearchAliases(raw);
-        return CURATED_LOCATIONS.filter(l => {
+        const toks = norm.split(/[\s,.-]+/).filter(t => t.length >= 1);
+        const matches = CURATED_LOCATIONS.filter(l => {
             const hay = `${l.name} ${l.area} ${l.zone} ${l.category || ''}`.toLowerCase();
             if (hay.includes(raw) || hay.includes(norm)) return true;
-            const toks = norm.split(/[\s,.-]+/).filter(t => t.length >= 2);
             return toks.length > 0 && toks.every(t => hay.includes(t));
-        }).slice(0, 8);
+        }).map(l => ({ ...l, source: 'rownaa_atlas', _score: scoreLocationMatch(l, raw, norm) }));
+        matches.sort((a, b) => b._score - a._score);
+        return matches.slice(0, 8);
     }
 
     function ensureGeoStyles() {
@@ -859,6 +990,13 @@
         getQuotaState,
         haversineKm,
         formatLocationName,
+        formatCategoryLabel,
+        getCategoryIcon,
+        highlightMatch,
+        getRecentLocations,
+        saveRecentLocation,
+        scoreLocationMatch,
+        matchLocalLocations,
         geocode,
         reverse,
         computeRoute,

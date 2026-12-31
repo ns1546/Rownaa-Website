@@ -73,10 +73,39 @@ const LANDMARKS_DB = [
     { name: 'University of Dhaka (TSC)', area: 'Shahbagh, Dhaka 1000', category: 'University', lat: 23.7337, lng: 90.3956, zone: 'Motijheel' },
     { name: 'Motijheel Shapla Chattar', area: 'Motijheel C/A, Dhaka 1000', category: 'Commercial', lat: 23.7290, lng: 90.4180, zone: 'Motijheel' },
     { name: 'Kamalapur Railway Station', area: 'Motijheel, Dhaka 1217', category: 'Transit', lat: 23.7314, lng: 90.4253, zone: 'Motijheel' },
+    { name: 'Mirpur 1 (Sony Square & Mazar Road)', area: 'Mirpur Section 1, Dhaka 1216', category: 'Hub', lat: 23.7985, lng: 90.3536, zone: 'Mirpur' },
+    { name: 'Mirpur 1 Bus Stand & Market', area: 'Shah Ali Bagh, Mirpur 1, Dhaka 1216', category: 'Market', lat: 23.7979, lng: 90.3515, zone: 'Mirpur' },
+    { name: 'Mirpur 2 (Sher-e-Bangla National Stadium)', area: 'Mirpur Section 2, Dhaka 1216', category: 'Stadium', lat: 23.8069, lng: 90.3636, zone: 'Mirpur' },
+    { name: 'Mirpur 6 & 7 Residential Area', area: 'Section 6, Mirpur, Dhaka 1216', category: 'Residential', lat: 23.8118, lng: 90.3646, zone: 'Mirpur' },
     { name: 'Mirpur 10 Circle & Metro Station', area: 'Begum Rokeya Sarani, Mirpur, Dhaka', category: 'Metro Station', lat: 23.8071, lng: 90.3686, zone: 'Mirpur' },
     { name: 'Mirpur 11 Metro Station', area: 'Mirpur, Dhaka 1216', category: 'Metro Station', lat: 23.8185, lng: 90.3652, zone: 'Mirpur' },
+    { name: 'Mirpur 12 Metro Station & Bus Stand', area: 'Pallabi, Mirpur 12, Dhaka 1216', category: 'Metro Station', lat: 23.8286, lng: 90.3640, zone: 'Mirpur' },
+    { name: 'Mirpur 14 (Cantonment Link & BRP)', area: 'Section 14, Mirpur, Dhaka 1206', category: 'Hub', lat: 23.7986, lng: 90.3860, zone: 'Mirpur' },
     { name: 'Mirpur DOHS', area: 'Pallabi, Mirpur, Dhaka 1216', category: 'Residential', lat: 23.8340, lng: 90.3690, zone: 'Mirpur' },
-    { name: 'Sher-e-Bangla National Cricket Stadium', area: 'Mirpur 2, Dhaka 1216', category: 'Stadium', lat: 23.8069, lng: 90.3636, zone: 'Mirpur' },
+    { name: 'Kazipara Metro Station', area: 'Begum Rokeya Sarani, Mirpur, Dhaka', category: 'Metro Station', lat: 23.7975, lng: 90.3728, zone: 'Mirpur' },
+    { name: 'Shewrapara Metro Station', area: 'Begum Rokeya Sarani, Mirpur, Dhaka', category: 'Metro Station', lat: 23.7905, lng: 90.3755, zone: 'Mirpur' },
+    { name: 'Kallyanpur Bus Stand', area: 'Mirpur Road, Kallyanpur, Dhaka 1207', category: 'Transit', lat: 23.7782, lng: 90.3608, zone: 'Mohammadpur' },
+    { name: 'Mohammadpur Bosila Bridge', area: 'Bosila Road, Mohammadpur, Dhaka', category: 'Residential', lat: 23.7486, lng: 90.3478, zone: 'Mohammadpur' },
+    { name: 'Adabor Residential Area', area: 'Ring Road, Adabor, Dhaka 1207', category: 'Residential', lat: 23.7712, lng: 90.3547, zone: 'Mohammadpur' },
+    { name: 'Lalmatia Residential Area', area: 'Block A-G, Lalmatia, Dhaka 1207', category: 'Residential', lat: 23.7574, lng: 90.3688, zone: 'Mohammadpur' },
+    { name: 'Jigatola Bus Stand', area: 'Satmasjid Road, Dhanmondi, Dhaka', category: 'Hub', lat: 23.7393, lng: 90.3722, zone: 'Dhanmondi' },
+    { name: 'Kalabagan Field & Bus Stop', area: 'Mirpur Road, Kalabagan, Dhaka 1205', category: 'Hub', lat: 23.7466, lng: 90.3812, zone: 'Dhanmondi' },
+    { name: 'New Market & Nilkhet', area: 'Mirpur Road, New Market, Dhaka 1205', category: 'Market', lat: 23.7330, lng: 90.3834, zone: 'Dhanmondi' },
+    { name: 'Elephant Road (Science Lab)', area: 'New Elephant Rd, Dhaka 1205', category: 'Commercial', lat: 23.7396, lng: 90.3852, zone: 'Dhanmondi' },
+    { name: 'Shahbagh Square', area: 'Shahbagh Circle, Dhaka 1000', category: 'Hub', lat: 23.7385, lng: 90.3958, zone: 'Motijheel' },
+    { name: 'Bailey Road (Natok Sarani)', area: 'Ramna, Dhaka 1000', category: 'Hub', lat: 23.7418, lng: 90.4090, zone: 'Motijheel' },
+    { name: 'Khilgaon Flyover & Taltola', area: 'Khilgaon, Dhaka 1219', category: 'Hub', lat: 23.7518, lng: 90.4255, zone: 'Badda' },
+    { name: 'Nikunja 2 Residential Area', area: 'Khilkhet, Airport Road, Dhaka 1229', category: 'Residential', lat: 23.8304, lng: 90.4184, zone: 'Uttara' },
+    { name: 'Khilkhet Bus Stand & Overbridge', area: 'Airport Road, Khilkhet, Dhaka 1229', category: 'Transit', lat: 23.8318, lng: 90.4215, zone: 'Uttara' },
+    { name: 'Uttara Sector 4 (Azampur)', area: 'Uttara, Dhaka 1230', category: 'Hub', lat: 23.8686, lng: 90.4005, zone: 'Uttara' },
+    { name: 'Uttara Sector 10 (Kamarpara)', area: 'Uttara, Dhaka 1230', category: 'Residential', lat: 23.8842, lng: 90.3881, zone: 'Uttara' },
+    { name: 'Uttara Sector 12 (Khalpar)', area: 'Uttara, Dhaka 1230', category: 'Residential', lat: 23.8768, lng: 90.3822, zone: 'Uttara' },
+    { name: 'Uttara Sector 13 & 14', area: 'Uttara, Dhaka 1230', category: 'Residential', lat: 23.8712, lng: 90.3886, zone: 'Uttara' },
+    { name: 'Niketan Residential Area', area: 'Gulshan 1 Link, Dhaka 1212', category: 'Residential', lat: 23.7764, lng: 90.4106, zone: 'Gulshan 2' },
+    { name: 'Wari Residential Area (Rankin St)', area: 'Wari, Old Dhaka 1203', category: 'Residential', lat: 23.7176, lng: 90.4178, zone: 'Old Dhaka' },
+    { name: 'Keraniganj (Babu Bazar Bridge)', area: 'South Keraniganj, Dhaka', category: 'Outskirts', lat: 23.7024, lng: 90.3992, zone: 'Old Dhaka' },
+    { name: 'Tongi Station Road', area: 'Tongi, Gazipur', category: 'Transit', lat: 23.8962, lng: 90.4024, zone: 'Gazipur' },
+    { name: 'Ashulia Bazar & Fantasy Kingdom', area: 'Ashulia, Savar, Dhaka', category: 'Outskirts', lat: 23.9022, lng: 90.3025, zone: 'Savar' },
     { name: 'Mohakhali Inter-District Bus Terminal', area: 'Shaheed Tajuddin Ahmed Sarani, Dhaka', category: 'Transit', lat: 23.7764, lng: 90.4002, zone: 'Mohakhali' },
     { name: 'Mohakhali DOHS', area: 'Mohakhali, Dhaka 1206', category: 'Residential', lat: 23.7829, lng: 90.3941, zone: 'Mohakhali' },
     { name: 'BRAC University Merul Badda', area: 'Kha 224 Bir Uttam Rafiqul Islam Ave, Badda, Dhaka', category: 'University', lat: 23.7729, lng: 90.4255, zone: 'Badda' },
@@ -343,7 +372,22 @@ class GeospatialEngine {
 
         const qVariants = expandQueryTerms(cleanQ);
         const searchTerm = qVariants[qVariants.length - 1] || cleanQ;
-        const cacheKey = `geo:search:v2:${searchTerm.toLowerCase()}:${limit}`;
+        const cacheKey = `geo:search:v3:${searchTerm.toLowerCase()}:${limit}`;
+        const formatCategoryLabel = (raw) => {
+            const s = String(raw || '').trim().toLowerCase().replace(/_/g, ' ');
+            if (!s || s === 'yes' || s === 'place' || s === 'unclassified' || s === 'administrative') return 'Area';
+            if (s === 'road' || s === 'street' || s === 'primary' || s === 'secondary' || s === 'tertiary' || s === 'residential') return 'Road';
+            if (s === 'bus stop' || s === 'bus station' || s === 'halt') return 'Bus Stop';
+            if (s === 'quarter' || s === 'suburb' || s === 'neighbourhood' || s === 'neighborhood' || s === 'locality') return 'Neighborhood';
+            if (s === 'retail' || s === 'marketplace' || s === 'supermarket') return 'Market';
+            if (s === 'monument' || s === 'attraction' || s === 'memorial') return 'Landmark';
+            if (s === 'metro' || s === 'subway' || s === 'station' || s === 'metro station') return 'Metro';
+            if (s === 'mall' || s === 'shopping') return 'Mall';
+            if (s === 'hospital' || s === 'clinic') return 'Hospital';
+            if (s === 'university' || s === 'college' || s === 'school') return 'Campus';
+            return s.replace(/\b\w/g, ch => ch.toUpperCase()).slice(0, 18);
+        };
+        const escRe = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         return await cache.getOrSet(cacheKey, async () => {
             const localMatches = LANDMARKS_DB.filter(item => {
                 const hay = `${item.name} ${item.area} ${item.zone} ${item.category || ''}`.toLowerCase();
@@ -352,7 +396,7 @@ class GeospatialEngine {
                     const tokens = qv.split(/[\s,.-]+/).filter(t => t.length >= 2);
                     return tokens.length > 0 && tokens.every(tok => hay.includes(tok));
                 });
-            }).map(item => ({ ...item, source: 'rownaa_atlas' }));
+            }).map(item => ({ ...item, category: formatCategoryLabel(item.category), source: 'rownaa_atlas' }));
 
             const remoteMatches = [];
             const fetchWithTimeout = async (url, opts = {}, timeoutMs = 4200) => {
@@ -449,18 +493,39 @@ class GeospatialEngine {
                 }
             }
 
-            // Rank & deduplicate by proximity (< 120m) or name
+            // Rank & deduplicate by proximity (< 120m) or name with exact + word-boundary priority
             const scoreItem = (it) => {
                 let s = it.source === 'rownaa_atlas' ? 40 : (it.source === 'nominatim' ? 20 : 12);
-                const nl = String(it.name || '').toLowerCase();
-                if (qVariants.some(qv => nl.startsWith(qv))) s += 50;
-                else if (qVariants.some(qv => nl.includes(qv))) s += 25;
+                const nl = String(it.name || '').toLowerCase().trim();
+                const al = String(it.area || '').toLowerCase();
+                let bestTextScore = 0;
+                for (const qv of qVariants) {
+                    const qClean = String(qv || '').trim().toLowerCase();
+                    if (!qClean) continue;
+                    const boundaryRe = new RegExp(`(^|[\\s,(\\/-])${escRe(qClean)}($|[\\s,)\\/-])`, 'i');
+                    if (nl === qClean) {
+                        bestTextScore = Math.max(bestTextScore, 140);
+                    } else if (boundaryRe.test(nl)) {
+                        bestTextScore = Math.max(bestTextScore, nl.startsWith(qClean) ? 115 : 90);
+                    } else if (boundaryRe.test(al)) {
+                        bestTextScore = Math.max(bestTextScore, 65);
+                    } else if (nl.startsWith(qClean)) {
+                        bestTextScore = Math.max(bestTextScore, 35);
+                    } else if (nl.includes(qClean)) {
+                        bestTextScore = Math.max(bestTextScore, 20);
+                    }
+                }
+                s += bestTextScore;
                 const distFromBias = this.calculateDistanceKm(biasLat, biasLng, it.lat, it.lng);
                 if (distFromBias < 25) s += Math.max(0, 15 - distFromBias * 0.5);
                 return s;
             };
 
-            const combined = [...localMatches, ...remoteMatches].sort((a, b) => scoreItem(b) - scoreItem(a));
+            const normalizedRemote = remoteMatches.map(item => ({
+                ...item,
+                category: formatCategoryLabel(item.category)
+            }));
+            const combined = [...localMatches, ...normalizedRemote].sort((a, b) => scoreItem(b) - scoreItem(a));
             const deduped = [];
             for (const item of combined) {
                 const dup = deduped.some(existing =>

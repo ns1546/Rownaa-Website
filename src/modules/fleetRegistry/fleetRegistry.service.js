@@ -687,6 +687,19 @@ class FleetRegistryService {
                 out[key] = null;
             }
         }
+        if (out.primaryDriver && typeof out.primaryDriver === 'object') {
+            const pd = { ...out.primaryDriver };
+            if (typeof pd.photo === 'string' && pd.photo.startsWith('data:image/')) {
+                pd.photo = pd.id ? `/api/media/driver-photo/${encodeURIComponent(pd.id)}` : null;
+            }
+            for (const dk of ['licensePhoto', 'nidFront', 'nidBack']) {
+                if (typeof pd[dk] === 'string' && pd[dk].startsWith('data:')) {
+                    pd[`${dk}Present`] = true;
+                    pd[dk] = null;
+                }
+            }
+            out.primaryDriver = pd;
+        }
         if (out.documents && typeof out.documents === 'object') {
             const slimDocs = {};
             for (const [k, val] of Object.entries(out.documents)) {

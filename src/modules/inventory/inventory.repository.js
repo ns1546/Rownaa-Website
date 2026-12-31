@@ -38,7 +38,8 @@ function formatInventoryRow(r, { lightweight = false } = {}) {
             ? `/api/media/vehicle-photo/${encodeURIComponent(r.id)}/${idx}`
             : p)
         : rawPhotos;
-    return {
+    const safeDocs = lightweight ? stripDataUriFromDocs(rawDocs) : rawDocs;
+    const out = {
         ...r,
         image: safeImage,
         ...(lightweight ? { photosJson: null, documentsJson: null } : {}),
@@ -52,8 +53,17 @@ function formatInventoryRow(r, { lightweight = false } = {}) {
             : [],
         equipmentChecklist: safeParseJson(r.equipmentChecklist, []),
         photos: safePhotos,
-        documents: lightweight ? stripDataUriFromDocs(rawDocs) : rawDocs
+        documents: safeDocs
     };
+    if (lightweight) {
+        for (const k of ['ownerNidBack', 'ownerNidFront', 'ownerPhoto', 'tradeLicensePhoto', 'driverPhoto', 'driverLicensePhoto']) {
+            if (typeof out[k] === 'string' && out[k].startsWith('data:')) {
+                out[`${k}Present`] = true;
+                out[k] = null;
+            }
+        }
+    }
+    return out;
 }
 
 class InventoryRepository {

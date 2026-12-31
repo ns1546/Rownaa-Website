@@ -5,7 +5,7 @@ class EmailRepository {
     async ensureDefaultTemplates() {
         const defaults = getDefaultEmailTemplates();
         for (const tpl of defaults) {
-            const exists = await db.queryOne('SELECT id FROM email_templates WHERE id = ?', [tpl.id]);
+            const exists = await db.queryOne('SELECT id, isEnabled, customBlocksJson FROM email_templates WHERE id = ?', [tpl.id]);
             if (!exists) {
                 await db.execute(
                     `INSERT INTO email_templates (
@@ -35,22 +35,38 @@ class EmailRepository {
                     ]
                 );
             } else {
-                if (tpl.id === 'flash_sale' || tpl.id === 'reengagement') {
-                    await db.execute(
-                        "UPDATE email_templates SET headline = ?, subheadline = ? WHERE id = ? AND (headline LIKE '%   %' OR subheadline LIKE '%   %')",
-                        [tpl.headline, tpl.subheadline, tpl.id]
-                    );
+                let parsed = {};
+                try {
+                    parsed = exists.customBlocksJson ? JSON.parse(exists.customBlocksJson) : {};
+                } catch (_) {
+                    parsed = {};
                 }
-                if (tpl.id === 'login_otp' || tpl.id === 'welcome') {
+                const hasCustomHtml = Boolean(parsed && parsed.customHtml && String(parsed.customHtml).trim());
+                if (!hasCustomHtml && parsed.templateVersion !== 'stripo_v3') {
                     await db.execute(
-                        "UPDATE email_templates SET heroImageUrl = ? WHERE id = ? AND heroImageUrl LIKE '%/assets/real/hero-cars-lineup.png%'",
-                        [tpl.heroImageUrl, tpl.id]
-                    );
-                }
-                if (tpl.id === 'recurring_promo') {
-                    await db.execute(
-                        "UPDATE email_templates SET customBlocksJson = REPLACE(customBlocksJson, '/assets/real/rownaa-earn-driver.jpg', '/assets/rownaa-earn-driver.jpg') WHERE id = 'recurring_promo' AND customBlocksJson LIKE '%/assets/real/rownaa-earn-driver.jpg%'",
-                        []
+                        `UPDATE email_templates SET
+                            name = ?, designStyle = ?, subject = ?, preheader = ?, badgeText = ?,
+                            headline = ?, subheadline = ?, bodyText = ?, promoCode = ?, ctaText = ?,
+                            ctaUrl = ?, heroImageUrl = ?, accentColor = ?, customBlocksJson = ?, updatedAt = ?
+                         WHERE id = ?`,
+                        [
+                            tpl.name,
+                            tpl.designStyle,
+                            tpl.subject,
+                            tpl.preheader,
+                            tpl.badgeText,
+                            tpl.headline,
+                            tpl.subheadline,
+                            tpl.bodyText,
+                            tpl.promoCode,
+                            tpl.ctaText,
+                            tpl.ctaUrl,
+                            tpl.heroImageUrl,
+                            tpl.accentColor,
+                            tpl.customBlocksJson,
+                            new Date().toISOString(),
+                            tpl.id
+                        ]
                     );
                 }
             }

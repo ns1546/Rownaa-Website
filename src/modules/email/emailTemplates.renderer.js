@@ -37,17 +37,17 @@ function getDefaultEmailTemplates() {
             subject: '{{code}} is your Rownaa Sign-In Code',
             preheader: 'Use your 6-digit login verification code inside the next 15 minutes.',
             badgeText: 'SIGN-IN VERIFICATION CODE',
-            headline: 'CONFIRM YOUR SIGN-IN',
+            headline: 'Confirm Your Sign-In',
             subheadline: 'Hello {{firstName}}, here is your one-time access code for Rownaa Mobility.',
-            bodyText: 'Enter this 6-digit verification code on the sign-in screen to unlock your dashboard safely. For your security, never share this code with anyone.',
+            bodyText: 'Enter this 6-digit verification code on the sign-in screen to unlock your dashboard securely. For your protection, never share this code with anyone.',
             promoCode: '',
-            ctaText: 'OPEN ROWNAA PORTAL',
+            ctaText: 'Open Rownaa Portal',
             ctaUrl: '{{appUrl}}/login-sliding.html',
             heroImageUrl: '{{appUrl}}/assets/hero-cars-lineup.png',
             accentColor: '#d4ff00',
             isEnabled: 1,
             customBlocksJson: JSON.stringify({
-                footerTip: 'Triggered by a sign-in request for {{email}}. Ignore if you did not initiate this request.'
+                footerTip: 'Triggered by a sign-in request for {{email}}. Ignore safely if you did not initiate this request.'
             }),
             updatedAt: now
         },
@@ -59,17 +59,17 @@ function getDefaultEmailTemplates() {
             subject: 'Reset your Rownaa password — Code {{code}}',
             preheader: 'Use this 6-digit recovery code within 15 minutes to set a new password.',
             badgeText: 'PASSWORD RECOVERY VAULT',
-            headline: 'RESET YOUR PASSWORD',
+            headline: 'Reset Your Password',
             subheadline: 'Hello {{firstName}}, we received a request to reset your password.',
-            bodyText: 'Use the 6-digit recovery code below to choose a new password for your Rownaa Mobility account. Your existing sessions will stay protected.',
+            bodyText: 'Use the 6-digit recovery code below to choose a new password for your Rownaa Mobility account. All active sessions remain protected until verified.',
             promoCode: '',
-            ctaText: 'COMPLETE PASSWORD RESET',
+            ctaText: 'Complete Password Reset',
             ctaUrl: '{{appUrl}}/login-sliding.html',
             heroImageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg',
             accentColor: '#38bdf8',
             isEnabled: 1,
             customBlocksJson: JSON.stringify({
-                footerTip: 'Code valid for 15 minutes. Contact {{supportEmail}} if you did not request a reset.'
+                footerTip: 'Code valid for 15 minutes. Contact {{supportEmail}} immediately if you did not request a reset.'
             }),
             updatedAt: now
         },
@@ -81,25 +81,46 @@ function getDefaultEmailTemplates() {
             subject: 'Welcome to Rownaa Mobility, {{firstName}}! Your journey starts here',
             preheader: 'Airport transfers, intercity rides, hourly rentals & instant digital invoices.',
             badgeText: 'WELCOME ABOARD',
-            headline: 'WELCOME TO ROWNAA',
-            subheadline: 'First ride perk ready for {{firstName}} — verified cars, GPS tracking, zero surprises.',
-            bodyText: 'Thank you for signing in with Rownaa Mobility! Whether you need a punctual Hazrat Shahjalal Airport pickup, a highway intercity cruiser, or an hourly city chauffeur, our verified fleet across 64 districts is ready 24/7.',
+            headline: 'Your Private Chauffeur Awaits',
+            subheadline: 'First-ride privilege ready for {{firstName}} — verified cars, GPS tracking, zero surprises.',
+            bodyText: 'Thank you for joining Rownaa Mobility. Whether you need a punctual Hazrat Shahjalal Airport pickup, a highway intercity cruiser, or an hourly executive chauffeur, our verified fleet across 64 districts is ready 24/7.',
             promoCode: 'WELCOME10',
-            ctaText: 'BOOK FIRST RIDE',
+            ctaText: 'Book First Ride',
             ctaUrl: '{{appUrl}}/customer-panel.html',
-            heroImageUrl: '{{appUrl}}/assets/hero-cars-lineup.png',
-            accentColor: '#d4ff00',
+            heroImageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg',
+            accentColor: '#a61c1c',
             isEnabled: 1,
             customBlocksJson: JSON.stringify({
-                categories: [
-                    { title: 'Airport Transfer ->', bg: '#5a91bd', txtColor: '#ffffff', imageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg', href: '{{appUrl}}/find-cars.html?service=airport' },
-                    { title: 'Intercity Travel ->', bg: '#fedfef', txtColor: '#3b3363', imageUrl: '{{appUrl}}/assets/real/toyota-noah.jpg', href: '{{appUrl}}/find-cars.html?service=intercity' },
-                    { title: 'Hourly Chauffeur ->', bg: '#dfd4fe', txtColor: '#3b3363', imageUrl: '{{appUrl}}/assets/real/toyota-axio.jpg', href: '{{appUrl}}/find-cars.html?service=hourly' },
-                    { title: 'Luxury & Corporate ->', bg: '#f6e070', txtColor: '#3b3363', imageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg', href: '{{appUrl}}/corporate.html' }
-                ],
+                gratitudeTitle: 'With Gratitude',
+                gratitudeCopy: 'Enjoy 10% off your first Airport Transfer, Hourly Charter, or Intercity Journey across Bangladesh.',
                 spotlights: [
-                    { tag: 'Popular Sedan', title: 'Toyota Premio Executive', oldPrice: '৳2,400', price: '৳2,000', imageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg', href: '{{appUrl}}/checkout.html' },
-                    { tag: 'Family MPV · 7 Seats', title: 'Toyota Noah / Voxy AC', oldPrice: '৳3,000', price: '৳2,500', imageUrl: '{{appUrl}}/assets/real/toyota-noah.jpg', href: '{{appUrl}}/checkout.html' }
+                    {
+                        tag: 'Popular Sedan · 4 Seats',
+                        title: 'Toyota Premio Executive',
+                        description: 'Chilled dual-zone AC, quiet cabin, and uniformed chauffeur ideal for airport arrivals and business meetings.',
+                        oldPrice: '৳2,400',
+                        price: '৳2,000',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg',
+                        href: '{{appUrl}}/checkout.html'
+                    },
+                    {
+                        tag: 'Family MPV · 7 Seats',
+                        title: 'Toyota Noah / Voxy AC',
+                        description: 'Spacious family cabin with generous luggage room built for comfortable highway travel and weekend getaways.',
+                        oldPrice: '৳3,000',
+                        price: '৳2,500',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-noah.jpg',
+                        href: '{{appUrl}}/checkout.html'
+                    },
+                    {
+                        tag: 'Executive SUV · Flagship',
+                        title: 'Toyota Land Cruiser Prado',
+                        description: 'Commanding road presence, diplomatic-grade comfort, and priority dispatch for VIPs and corporate hosts.',
+                        oldPrice: '৳5,500',
+                        price: '৳4,500',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg',
+                        href: '{{appUrl}}/checkout.html'
+                    }
                 ]
             }),
             updatedAt: now
@@ -112,25 +133,46 @@ function getDefaultEmailTemplates() {
             subject: 'Your Exclusive Rownaa Ride Offer is Waiting, {{firstName}}!',
             preheader: 'Unlock curated savings on Airport, Intercity & Chauffeur bookings across Bangladesh.',
             badgeText: 'MEMBER PRIVILEGE',
-            headline: 'SAVE UP TO 20% THIS WEEK',
+            headline: 'Save Up To 20% This Week',
             subheadline: 'Handpicked routes & executive cars waiting for your next trip.',
-            bodyText: 'Travel comfortably between Dhaka, Chattogram, Sylhet, and Cox\'s Bazar with verified chauffeurs, live map tracking, and transparent bKash, Nagad, or cash settlement.',
+            bodyText: 'Travel seamlessly between Dhaka, Chattogram, Sylhet, and Cox\'s Bazar with verified chauffeurs, live GPS tracking, and transparent bKash, Nagad, or cash settlement.',
             promoCode: 'ROWNAA20',
-            ctaText: 'EXPLORE RIDES',
+            ctaText: 'Explore Fleet',
             ctaUrl: '{{appUrl}}/find-cars.html',
-            heroImageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg',
-            accentColor: '#ff74c7',
+            heroImageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg',
+            accentColor: '#9b1c1c',
             isEnabled: 1,
             customBlocksJson: JSON.stringify({
-                categories: [
-                    { title: 'Airport Pickups ->', bg: '#5a91bd', txtColor: '#ffffff', imageUrl: '{{appUrl}}/assets/real/toyota-axio.jpg', href: '{{appUrl}}/find-cars.html?service=airport' },
-                    { title: 'Highway Intercity ->', bg: '#fedfef', txtColor: '#3b3363', imageUrl: '{{appUrl}}/assets/real/toyota-hiace.jpg', href: '{{appUrl}}/find-cars.html?service=intercity' },
-                    { title: 'City Hourly ->', bg: '#dfd4fe', txtColor: '#3b3363', imageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg', href: '{{appUrl}}/find-cars.html?service=hourly' },
-                    { title: 'Partner Fleet ->', bg: '#f6e070', txtColor: '#3b3363', imageUrl: '{{appUrl}}/assets/rownaa-earn-driver.jpg', href: '{{appUrl}}/owner-panel.html' }
-                ],
+                gratitudeTitle: 'Member Appreciation',
+                gratitudeCopy: 'Redeem this curated savings code on any Airport, Hourly, or Intercity booking before the offer closes.',
                 spotlights: [
-                    { tag: 'Executive SUV', title: 'Toyota Land Cruiser Prado', oldPrice: '৳5,500', price: '৳4,500', imageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg', href: '{{appUrl}}/checkout.html' },
-                    { tag: 'Group Van · 11 Seats', title: 'Toyota HiAce Super GL', oldPrice: '৳4,200', price: '৳3,500', imageUrl: '{{appUrl}}/assets/real/toyota-hiace.jpg', href: '{{appUrl}}/checkout.html' }
+                    {
+                        tag: 'Executive SUV',
+                        title: 'Toyota Land Cruiser Prado',
+                        description: 'Flagship highway and diplomatic-class SUV with dedicated senior chauffeur and priority dispatch.',
+                        oldPrice: '৳5,500',
+                        price: '৳4,500',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg',
+                        href: '{{appUrl}}/checkout.html'
+                    },
+                    {
+                        tag: 'Group Van · 11 Seats',
+                        title: 'Toyota HiAce Super GL',
+                        description: 'Executive group transport for corporate teams, weddings, airport delegations, and family tours.',
+                        oldPrice: '৳4,200',
+                        price: '৳3,500',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-hiace.jpg',
+                        href: '{{appUrl}}/checkout.html'
+                    },
+                    {
+                        tag: 'Business Sedan',
+                        title: 'Toyota Premio Executive',
+                        description: 'Punctual city rides and airport pickups with transparent flat fares and instant digital invoices.',
+                        oldPrice: '৳2,400',
+                        price: '৳2,000',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg',
+                        href: '{{appUrl}}/checkout.html'
+                    }
                 ]
             }),
             updatedAt: now
@@ -140,20 +182,40 @@ function getDefaultEmailTemplates() {
             name: 'VIP Noir Flash Sale (Black Friday Style)',
             category: 'marketing',
             designStyle: 'noir_luxury',
-            subject: 'EXCLUSIVE VIP OFFER: Extra Savings on Rownaa Executive Rides',
+            subject: 'EXCLUSIVE VIP OFFER: Extra 25% Off Rownaa Executive Rides',
             preheader: 'Limited-time Obsidian VIP privilege — redeem your priority promo code today.',
             badgeText: 'LIMITED EDITION FLASH DROP',
-            headline: 'ROWNAA VIP FLASH',
-            subheadline: 'TAKE AN EXTRA 25% OFF EXECUTIVE RIDES',
-            bodyText: 'Step into dark-luxury chauffeur travel for Airport Transfers, Corporate Meetings, and Intercity Highways. Lock your flat tariff instantly before the offer window closes.',
+            headline: 'Executive Rides. Reimagined.',
+            subheadline: 'Take an extra 25% off luxury chauffeurs & airport transfers.',
+            bodyText: 'Step into dark-luxury chauffeur travel for Airport Transfers, Corporate Roadshows, and Intercity Highways. Lock your flat tariff instantly before the priority window closes.',
             promoCode: 'VIPFLASH25',
-            ctaText: 'CLAIM VIP RATE',
+            ctaText: 'Claim VIP Rate',
             ctaUrl: '{{appUrl}}/checkout.html',
             heroImageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg',
-            accentColor: '#d4ff00',
+            accentColor: '#d4af37',
             isEnabled: 1,
             customBlocksJson: JSON.stringify({
-                finePrint: 'Valid on Airport, Hourly & Intercity rides across Dhaka, Sylhet & Chattogram. Verified fleet + 24/7 dispatch included.'
+                finePrint: 'Valid on Airport, Hourly & Intercity rides across Dhaka, Sylhet & Chattogram. Verified fleet + 24/7 dispatch included.',
+                spotlights: [
+                    {
+                        tag: 'VIP Flagship SUV',
+                        title: 'Toyota Land Cruiser Prado',
+                        description: 'Diplomatic-grade cabin comfort, tinted rear privacy, and executive airport meet-and-greet.',
+                        oldPrice: '৳5,500',
+                        price: '৳4,125',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg',
+                        href: '{{appUrl}}/checkout.html'
+                    },
+                    {
+                        tag: 'Business Class Sedan',
+                        title: 'Toyota Premio Executive',
+                        description: 'Silent ride quality for boardroom schedules, city commutes, and late-night flight arrivals.',
+                        oldPrice: '৳2,400',
+                        price: '৳1,800',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg',
+                        href: '{{appUrl}}/checkout.html'
+                    }
+                ]
             }),
             updatedAt: now
         },
@@ -165,17 +227,37 @@ function getDefaultEmailTemplates() {
             subject: '{{firstName}}, your reserved ride fare is still unlocked',
             preheader: 'Complete your booking in 30 seconds with a priority discount code inside.',
             badgeText: 'YOUR ROUTE IS READY',
-            headline: 'FINISH YOUR RIDE IN ONE TAP',
-            subheadline: 'WE HELD YOUR VEHICLE RATE FOR YOU',
-            bodyText: 'Notice you paused while planning a journey? Come back with priority dispatch, verified driver contact info, and instant digital receipts.',
+            headline: 'Finish Your Ride In One Tap',
+            subheadline: 'We held your executive vehicle rate for you.',
+            bodyText: 'Notice you paused while planning a journey? Return anytime with priority dispatch, verified driver contact details, and instant digital receipts.',
             promoCode: 'COMEBACK15',
-            ctaText: 'COMPLETE BOOKING NOW',
+            ctaText: 'Complete Booking Now',
             ctaUrl: '{{appUrl}}/customer-panel.html?tab=book',
             heroImageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg',
-            accentColor: '#F09870',
+            accentColor: '#d4af37',
             isEnabled: 1,
             customBlocksJson: JSON.stringify({
-                finePrint: 'Apply code at checkout. Valid for single or multi-day journeys with verified Rownaa chauffeurs.'
+                finePrint: 'Apply code at checkout. Valid for single or multi-day journeys with verified Rownaa chauffeurs.',
+                spotlights: [
+                    {
+                        tag: 'Ready to Dispatch',
+                        title: 'Toyota Premio Executive',
+                        description: 'Your preferred executive sedan is standing by with transparent flat pricing and GPS tracking.',
+                        oldPrice: '৳2,400',
+                        price: '৳2,040',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg',
+                        href: '{{appUrl}}/customer-panel.html?tab=book'
+                    },
+                    {
+                        tag: 'Group Comfort',
+                        title: 'Toyota Noah 7-Seater',
+                        description: 'Bring the entire team or family together in a clean, chilled MPV.',
+                        oldPrice: '৳3,000',
+                        price: '৳2,550',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-noah.jpg',
+                        href: '{{appUrl}}/customer-panel.html?tab=book'
+                    }
+                ]
             }),
             updatedAt: now
         },
@@ -186,25 +268,47 @@ function getDefaultEmailTemplates() {
             designStyle: 'editorial_pastel',
             subject: 'Weekend Escape: Sylhet, Cox\'s Bazar & Bandarban Awaits',
             preheader: 'All-inclusive return tours with verified chauffeurs & spacious MPVs.',
-            badgeText: 'WEEKEND TOUR SPECIAL',
-            headline: 'ESCAPE THE CITY THIS WEEKEND',
+            badgeText: 'WEEKEND TOUR EDITION',
+            headline: 'Escape The City This Weekend',
             subheadline: 'Multi-day comfort with dedicated chauffeurs and highway-ready MPVs.',
-            bodyText: 'Plan a stress-free family or corporate getaway to Cox\'s Bazar, Sylhet Tea Gardens, or Sajek. Fuel, tolls, and chauffeur allowance bundled clearly upfront.',
+            bodyText: 'Plan a stress-free family or corporate getaway to Cox\'s Bazar, Sylhet Tea Gardens, or Sajek Valley. Clear fuel, tolls, and chauffeur allowance bundled upfront.',
             promoCode: 'TOUR300',
-            ctaText: 'VIEW TOUR PACKAGES',
+            ctaText: 'View Tour Packages',
             ctaUrl: '{{appUrl}}/customer-panel.html?tab=book',
             heroImageUrl: '{{appUrl}}/assets/real/toyota-noah.jpg',
-            accentColor: '#10b981',
+            accentColor: '#0f766e',
             isEnabled: 1,
             customBlocksJson: JSON.stringify({
-                categories: [
-                    { title: 'Dhaka -> Sylhet ->', bg: '#5a91bd', txtColor: '#ffffff', imageUrl: '{{appUrl}}/assets/real/toyota-noah.jpg', href: '{{appUrl}}/find-cars.html?service=tour' },
-                    { title: 'Cox\'s Bazar Tour ->', bg: '#fedfef', txtColor: '#3b3363', imageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg', href: '{{appUrl}}/find-cars.html?service=tour' },
-                    { title: 'Group HiAce 11s ->', bg: '#dfd4fe', txtColor: '#3b3363', imageUrl: '{{appUrl}}/assets/real/toyota-hiace.jpg', href: '{{appUrl}}/find-cars.html?service=intercity' },
-                    { title: 'Custom Charter ->', bg: '#f6e070', txtColor: '#3b3363', imageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg', href: '{{appUrl}}/checkout.html' }
-                ],
+                gratitudeTitle: 'Weekend Privilege',
+                gratitudeCopy: 'Take ৳300 off any round-trip intercity escape or multi-day tour charter with dedicated highway chauffeur.',
                 spotlights: [
-                    { tag: 'Best For Families', title: 'Toyota Noah 7-Seater Tour', oldPrice: '৳14,500', price: '৳12,800', imageUrl: '{{appUrl}}/assets/real/toyota-noah.jpg', href: '{{appUrl}}/checkout.html' }
+                    {
+                        tag: 'Best For Families · 7 Seats',
+                        title: 'Toyota Noah Tour Edition',
+                        description: 'Smooth highway ride for Sylhet tea estates, Sreemangal resorts, and coastal drives.',
+                        oldPrice: '৳14,500',
+                        price: '৳12,800',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-noah.jpg',
+                        href: '{{appUrl}}/checkout.html'
+                    },
+                    {
+                        tag: 'Group Adventure · 11 Seats',
+                        title: 'Toyota HiAce Super GL',
+                        description: 'Ideal for corporate retreats, university tours, and extended family trips to Cox\'s Bazar.',
+                        oldPrice: '৳18,000',
+                        price: '৳15,900',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-hiace.jpg',
+                        href: '{{appUrl}}/checkout.html'
+                    },
+                    {
+                        tag: 'Luxury Hill Tour',
+                        title: 'Toyota Land Cruiser Prado',
+                        description: 'Effortless comfort for Bandarban, Rangamati, and private executive weekend escapes.',
+                        oldPrice: '৳22,000',
+                        price: '৳19,500',
+                        imageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg',
+                        href: '{{appUrl}}/checkout.html'
+                    }
                 ]
             }),
             updatedAt: now
@@ -225,8 +329,9 @@ function buildXhtmlHead(title, extraMediaCss = '') {
 <!--[if (mso 16)]><style type="text/css">a {text-decoration: none;}</style><![endif]-->
 <!--[if gte mso 9]><style>sup { font-size: 100% !important; }</style><![endif]-->
 <!--[if gte mso 9]><noscript><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
-<!--[if !mso]><!-- --><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&family=Plus+Jakarta+Sans:wght@600;800&family=Roboto:wght@400;700&display=swap" rel="stylesheet" /><!--<![endif]-->
+<!--[if !mso]><!-- --><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" /><!--<![endif]-->
 <style type="text/css">
+u + .body img ~ div div { display:none; }
 #outlook a { padding:0; }
 span.MsoHyperlink, span.MsoHyperlinkFollowed { color:inherit; mso-style-priority:99; }
 a.es-button { mso-style-priority:100!important; text-decoration:none!important; }
@@ -236,20 +341,178 @@ a[x-apple-data-detectors], #MessageViewBody a { color:inherit!important; text-de
   table.es-header-body, table.es-content-body, table.es-footer-body { width:100%!important; max-width:100%!important; min-width:0!important; }
   .es-left, .es-right, .es-adaptive table { width:100%!important; border-collapse:separate!important; float:none!important; }
   .adapt-img { width:100%!important; height:auto!important; }
-  .es-m-p20b { padding-bottom:16px!important; }
+  .es-m-p20b { padding-bottom:18px!important; }
+  .es-m-p20r { padding-right:18px!important; }
+  .es-m-p20l { padding-left:18px!important; }
   .es-m-txt-c { text-align:center!important; }
   .es-mobile-hidden { display:none!important; }
-  .ee-mobile-pad { padding-left:14px!important; padding-right:14px!important; }
-  .ee-otp-digits { font-size:26px!important; letter-spacing:6px!important; }
-  .ee-promo-code { font-size:22px!important; letter-spacing:2px!important; word-break:break-word!important; }
-  h1 { font-size:25px!important; line-height:122%!important; letter-spacing:0.02em!important; }
-  h2 { font-size:20px!important; line-height:125%!important; }
-  td, p, a, h1, h2, h3 { overflow-wrap:break-word; word-break:normal; }
+  .ee-hero-title { font-size:30px!important; line-height:36px!important; }
+  .ee-otp-digits { font-size:28px!important; letter-spacing:6px!important; }
+  .ee-promo-code { font-size:20px!important; letter-spacing:2px!important; word-break:break-word!important; }
+  .es-menu td a { font-size:12px!important; }
   a.es-button { display:inline-block!important; font-size:14px!important; padding:12px 24px!important; }
   ${extraMediaCss}
 }
 </style>
 </head>`;
+}
+
+function renderOrnamentDivider(lineColor = '#c9bfb2', glyphColor = '#a61c1c', glyph = '&#10022;') {
+    return `
+    <tr>
+      <td align="center" style="padding:18px 24px 6px;">
+        <table border="0" width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:collapse;">
+          <tr>
+            <td width="42%" style="vertical-align:middle;"><table border="0" width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td style="border-bottom:1px solid ${esc(lineColor)};height:1px;font-size:0;line-height:0;">&nbsp;</td></tr></table></td>
+            <td width="16%" align="center" style="vertical-align:middle;font-size:16px;color:${esc(glyphColor)};line-height:1;font-family:Georgia,serif;">${glyph}</td>
+            <td width="42%" style="vertical-align:middle;"><table border="0" width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td style="border-bottom:1px solid ${esc(lineColor)};height:1px;font-size:0;line-height:0;">&nbsp;</td></tr></table></td>
+          </tr>
+        </table>
+      </td>
+    </tr>`;
+}
+
+function renderEditorialSpotlights(spotlights, vars, { isDark = false, accent = '#a61c1c', ctaUrl = '' } = {}) {
+    if (!Array.isArray(spotlights) || spotlights.length === 0) return '';
+    const lineColor = isDark ? '#2a2f3a' : '#d6cfc4';
+    const titleColor = isDark ? '#f8fafc' : '#1f2328';
+    const bodyColor = isDark ? '#a8b0bf' : '#57534e';
+    const tagColor = isDark ? accent : accent;
+    const oldPriceColor = isDark ? '#64748b' : '#9ca3af';
+    const btnBg = isDark ? accent : accent;
+    const btnTxt = isDark ? '#09090b' : '#ffffff';
+
+    return spotlights.map((sp, idx) => {
+        const spTitle = esc(interpolate(sp.title || 'Executive Vehicle', vars));
+        const spTag = esc(interpolate(sp.tag || 'Verified Fleet', vars));
+        const spDesc = esc(interpolate(sp.description || 'Clean AC vehicle with verified uniformed chauffeur, transparent flat tariff, and live GPS tracking.', vars));
+        const oldP = esc(interpolate(sp.oldPrice || '', vars));
+        const newP = esc(interpolate(sp.price || '', vars));
+        const spHref = esc(safeHref(interpolate(sp.href, vars), ctaUrl));
+        const spImg = esc(safeHref(interpolate(sp.imageUrl, vars), `${vars.appUrl}/assets/real/toyota-premio.jpg`));
+        const imgOnRight = idx % 2 === 0;
+        const leftCol = imgOnRight ? 'text' : 'img';
+        const rightCol = imgOnRight ? 'img' : 'text';
+
+        const textBlock = `
+        <table cellpadding="0" cellspacing="0" width="100%" role="presentation" style="border-collapse:collapse;">
+          <tr>
+            <td align="left" class="es-m-txt-c" style="padding:10px 4px 4px;">
+              <span style="font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:10px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:${esc(tagColor)};">${spTag}</span>
+            </td>
+          </tr>
+          <tr>
+            <td align="left" class="es-m-txt-c" style="padding:4px 0 8px;">
+              <h2 style="Margin:0;font-family:'Playfair Display',Georgia,serif;font-size:24px;line-height:30px;font-weight:700;color:${esc(titleColor)};">${spTitle}</h2>
+            </td>
+          </tr>
+          <tr>
+            <td align="left" class="es-m-txt-c" style="padding:0 0 12px;">
+              <p style="Margin:0;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:13.5px;line-height:21px;color:${esc(bodyColor)};">${spDesc}</p>
+            </td>
+          </tr>
+          ${newP ? `
+          <tr>
+            <td align="left" class="es-m-txt-c" style="padding:0 0 16px;">
+              <span style="font-family:'Playfair Display',Georgia,serif;font-size:22px;font-weight:700;color:${esc(titleColor)};">${oldP ? `<s style="font-size:16px;font-weight:400;color:${esc(oldPriceColor)};margin-right:8px;">${oldP}</s>` : ''}<span style="color:${esc(tagColor)};">${newP}</span></span>
+            </td>
+          </tr>` : ''}
+          <tr>
+            <td align="left" class="es-m-txt-c" style="padding:0 0 6px;">
+              <table cellspacing="0" cellpadding="0" border="0" role="presentation" class="es-m-fw" style="border-collapse:collapse;display:inline-block;">
+                <tr>
+                  <td align="center" bgcolor="${esc(btnBg)}" style="border-radius:4px;background-color:${esc(btnBg)};">
+                    <a href="${spHref}" target="_blank" class="es-button" style="display:inline-block;padding:11px 28px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:13px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${esc(btnTxt)};text-decoration:none;border-radius:4px;">${isDark ? 'Reserve Now' : 'Book Now'}</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>`;
+
+        const imgBlock = `
+        <table cellpadding="0" cellspacing="0" width="100%" role="presentation" style="border-collapse:collapse;">
+          <tr>
+            <td align="center" style="padding:0;">
+              <a href="${spHref}" target="_blank" style="text-decoration:none;">
+                <img src="${spImg}" alt="${spTitle}" width="265" class="adapt-img" style="display:block;width:100%;max-width:265px;height:215px;object-fit:cover;border:0;border-radius:8px;" />
+              </a>
+            </td>
+          </tr>
+        </table>`;
+
+        return `
+        ${renderOrnamentDivider(lineColor, tagColor, isDark ? '&#9670;' : '&#10022;')}
+        <tr>
+          <td align="left" class="es-m-p20l es-m-p20r" style="padding:20px 24px 10px;">
+            <!--[if mso]><table style="width:552px" cellpadding="0" cellspacing="0"><tr><td style="width:265px" valign="middle"><![endif]-->
+            <table cellpadding="0" cellspacing="0" align="left" class="es-left" role="none" style="border-collapse:collapse;float:left;width:265px;">
+              <tr>
+                <td class="es-m-p20b" valign="middle" style="padding:0;width:265px;">
+                  ${leftCol === 'text' ? textBlock : imgBlock}
+                </td>
+              </tr>
+            </table>
+            <!--[if mso]></td><td style="width:22px"></td><td style="width:265px" valign="middle"><![endif]-->
+            <table cellpadding="0" cellspacing="0" align="right" class="es-right" role="none" style="border-collapse:collapse;float:right;width:265px;">
+              <tr>
+                <td valign="middle" style="padding:0;width:265px;">
+                  ${rightCol === 'img' ? imgBlock : textBlock}
+                </td>
+              </tr>
+            </table>
+            <!--[if mso]></td></tr></table><![endif]-->
+          </td>
+        </tr>`;
+    }).join('');
+}
+
+function renderEditorialFooter(vars, { isDark = false, unsubUrl = '' } = {}) {
+    const bg = isDark ? '#0f1219' : '#faf7f2';
+    const borderCol = isDark ? '#2a2f3a' : '#d6cfc4';
+    const linkCol = isDark ? '#cbd5e1' : '#3d342b';
+    const mutedCol = isDark ? '#64748b' : '#78716c';
+    const safeUnsub = esc(unsubUrl || `${vars.appUrl}/customer-panel.html`);
+
+    return `
+    <table cellpadding="0" cellspacing="0" align="center" class="es-footer-body" role="none" style="border-collapse:collapse;background-color:${bg};width:600px;">
+      <tr>
+        <td align="center" style="padding:18px 28px 10px;">
+          <table border="0" width="88%" cellpadding="0" cellspacing="0" role="presentation">
+            <tr><td style="border-bottom:1px solid ${borderCol};height:1px;font-size:0;line-height:0;">&nbsp;</td></tr>
+          </table>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:8px 20px;">
+          <table cellpadding="0" cellspacing="0" width="100%" class="es-menu" role="presentation" style="border-collapse:collapse;">
+            <tr>
+              <td align="center" width="25%" style="padding:8px 4px;"><a href="${esc(vars.appUrl)}/find-cars.html" target="_blank" style="text-decoration:none;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${linkCol};">Browse Fleet</a></td>
+              <td align="center" width="25%" style="padding:8px 4px;"><a href="${esc(vars.appUrl)}/services.html" target="_blank" style="text-decoration:none;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${linkCol};">Airport &amp; Tours</a></td>
+              <td align="center" width="25%" style="padding:8px 4px;"><a href="${esc(vars.appUrl)}/corporate.html" target="_blank" style="text-decoration:none;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${linkCol};">Corporate</a></td>
+              <td align="center" width="25%" style="padding:8px 4px;"><a href="${esc(vars.appUrl)}/customer-panel.html" target="_blank" style="text-decoration:none;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${linkCol};">My Portal</a></td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      <tr>
+        <td align="center" style="padding:6px 28px 14px;">
+          <table border="0" width="88%" cellpadding="0" cellspacing="0" role="presentation">
+            <tr><td style="border-bottom:1px solid ${borderCol};height:1px;font-size:0;line-height:0;">&nbsp;</td></tr>
+          </table>
+        </td>
+      </tr>
+      <tr>
+        <td align="center" style="padding:4px 32px 26px;">
+          <p style="Margin:0 0 6px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:12px;font-weight:700;color:${linkCol};letter-spacing:0.04em;">${esc(vars.brandName)} &middot; Dhaka, Bangladesh &middot; 64 Districts</p>
+          <p style="Margin:0 0 10px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:11.5px;line-height:18px;color:${mutedCol};">You are receiving this message from ${esc(vars.brandName)}. Add <strong>${esc(vars.supportEmail)}</strong> to your contacts so trip updates always reach your Primary Inbox.</p>
+          <p style="Margin:0;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:11.5px;color:${mutedCol};">
+            <a href="${esc(vars.appUrl)}/privacy.html" target="_blank" style="color:${linkCol};text-decoration:underline;font-weight:600;">Privacy Policy</a> &nbsp;|&nbsp;
+            <a href="${safeUnsub}" target="_blank" style="color:${linkCol};text-decoration:underline;font-weight:600;">Unsubscribe</a>
+          </p>
+        </td>
+      </tr>
+    </table>`;
 }
 
 function renderNoirLuxuryEmail(tpl, vars, extra) {
@@ -260,98 +523,146 @@ function renderNoirLuxuryEmail(tpl, vars, extra) {
     const subheadline = interpolate(tpl.subheadline, vars);
     const bodyText = interpolate(tpl.bodyText, vars);
     const promoCode = interpolate(tpl.promoCode, vars).trim();
-    const ctaText = interpolate(tpl.ctaText || 'OPEN ROWNAA', vars);
+    const ctaText = interpolate(tpl.ctaText || 'Claim VIP Rate', vars);
     const ctaUrl = safeHref(interpolate(tpl.ctaUrl, vars), vars.appUrl);
-    const heroImg = safeHref(interpolate(tpl.heroImageUrl, vars), '');
-    const accent = /^#[0-9a-f]{3,8}$/i.test(tpl.accentColor || '') ? tpl.accentColor : '#d4ff00';
-    const finePrint = interpolate(extra.finePrint || 'Rownaa Mobility · Nationwide Chauffeur & Car Rental Network across 64 Districts.', vars);
+    const heroImg = safeHref(interpolate(tpl.heroImageUrl, vars), `${vars.appUrl}/assets/real/toyota-prado.jpg`);
+    const accent = /^#[0-9a-f]{3,8}$/i.test(tpl.accentColor || '') ? tpl.accentColor : '#d4af37';
+    const finePrint = interpolate(extra.finePrint || 'Valid on Airport, Hourly & Intercity rides across Bangladesh.', vars);
     const unsubUrl = safeHref(vars.unsubscribeUrl, `${vars.appUrl}/customer-panel.html`);
     const viewUrl = safeHref(vars.viewInBrowserUrl, `${vars.appUrl}/api/email/view/${encodeURIComponent(tpl.id)}`);
+    const logoUrl = `${vars.appUrl}/assets/rownaa-logo.png`;
+
+    const defaultSpotlights = [
+        {
+            tag: 'VIP Flagship SUV',
+            title: 'Toyota Land Cruiser Prado',
+            description: 'Diplomatic-grade cabin comfort, tinted rear privacy, and executive airport meet-and-greet.',
+            oldPrice: '৳5,500',
+            price: '৳4,125',
+            imageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg',
+            href: '{{appUrl}}/checkout.html'
+        },
+        {
+            tag: 'Business Class Sedan',
+            title: 'Toyota Premio Executive',
+            description: 'Silent ride quality for boardroom schedules, city commutes, and late-night flight arrivals.',
+            oldPrice: '৳2,400',
+            price: '৳1,800',
+            imageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg',
+            href: '{{appUrl}}/checkout.html'
+        }
+    ];
+    const spotlights = Array.isArray(extra.spotlights) && extra.spotlights.length ? extra.spotlights : defaultSpotlights;
 
     const html = `${buildXhtmlHead(subject)}
-<body class="body" style="width:100%;height:100%;font-family:'Plus Jakarta Sans',tahoma,verdana,segoe,sans-serif;padding:0;Margin:0;background-color:#EFEFEF;">
-<div dir="ltr" style="background-color:#EFEFEF;padding:12px 0;">
-<table width="100%" cellspacing="0" cellpadding="0" role="none" style="border-collapse:collapse;width:100%;background-color:#EFEFEF;">
-<tr><td align="center" style="padding:0;Margin:0;">
+<body class="body" style="width:100%;height:100%;font-family:'Plus Jakarta Sans',Arial,sans-serif;padding:0;Margin:0;background-color:#e9e6e0;">
+<div dir="ltr" style="background-color:#e9e6e0;padding:18px 0;">
+<table width="100%" cellspacing="0" cellpadding="0" role="none" style="border-collapse:collapse;width:100%;background-color:#e9e6e0;">
+<tr><td align="center" style="padding:0;">
 
-  <!-- Preheader Strip (Template 1 Style) -->
-  <table cellspacing="0" cellpadding="0" align="center" class="es-content-body" role="none" style="border-collapse:collapse;background-color:#FFFFFF;width:600px;">
+  <!-- Hidden Preheader -->
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader)}</div>
+
+  <!-- Preheader Strip -->
+  <table cellspacing="0" cellpadding="0" align="center" class="es-header-body" role="none" style="border-collapse:collapse;background-color:#0b0d12;width:600px;">
     <tr>
-      <td style="padding:10px 18px;font-size:12px;color:#9ca3af;">
+      <td style="padding:10px 24px;border-bottom:1px solid #1e2330;">
         <table width="100%" cellspacing="0" cellpadding="0" role="presentation">
           <tr>
-            <td align="left" style="font-size:12px;color:#888888;"><strong>${esc(preheader)}</strong></td>
-            <td align="right" class="es-mobile-hidden" style="font-size:12px;white-space:nowrap;"><a href="${esc(viewUrl)}" target="_blank" style="color:#888888;text-decoration:underline;">View in Browser</a></td>
+            <td align="left" style="font-size:11px;color:#94a3b8;letter-spacing:0.06em;">${esc(preheader.slice(0, 60))}</td>
+            <td align="right" class="es-mobile-hidden" style="font-size:11px;white-space:nowrap;"><a href="${esc(viewUrl)}" target="_blank" style="color:${esc(accent)};text-decoration:underline;">View in Browser</a></td>
           </tr>
+        </table>
+      </td>
+    </tr>
+    <!-- Brand Crest Header -->
+    <tr>
+      <td align="center" style="padding:24px 24px 12px;">
+        <a href="${esc(vars.appUrl)}" target="_blank" style="text-decoration:none;">
+          <img src="${esc(logoUrl)}" alt="ROWNAA" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:contain;border:0;margin:0 auto;border-radius:12px;" />
+        </a>
+        <div style="margin-top:8px;font-family:'Playfair Display',Georgia,serif;font-size:13px;letter-spacing:0.28em;text-transform:uppercase;color:${esc(accent)};font-weight:700;">ROWNAA MOBILITY</div>
+      </td>
+    </tr>
+    <!-- Editorial Nav Strip -->
+    <tr>
+      <td align="center" style="padding:0 40px 4px;">
+        <table border="0" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+          <tr><td style="border-bottom:1px solid #2a2f3a;height:1px;font-size:0;line-height:0;">&nbsp;</td></tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:8px 24px;">
+        <table width="100%" cellspacing="0" cellpadding="0" class="es-menu" role="presentation">
+          <tr>
+            <td align="center" width="33.33%"><a href="${esc(vars.appUrl)}/find-cars.html" target="_blank" style="text-decoration:none;font-size:11.5px;font-weight:700;letter-spacing:0.14em;color:#e2e8f0;text-transform:uppercase;">Executive Fleet</a></td>
+            <td align="center" width="33.33%"><a href="${esc(vars.appUrl)}/services.html" target="_blank" style="text-decoration:none;font-size:11.5px;font-weight:700;letter-spacing:0.14em;color:${esc(accent)};text-transform:uppercase;">VIP Offers</a></td>
+            <td align="center" width="33.33%"><a href="${esc(vars.appUrl)}/corporate.html" target="_blank" style="text-decoration:none;font-size:11.5px;font-weight:700;letter-spacing:0.14em;color:#e2e8f0;text-transform:uppercase;">Corporate</a></td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" style="padding:4px 40px 16px;">
+        <table border="0" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+          <tr><td style="border-bottom:1px solid #2a2f3a;height:1px;font-size:0;line-height:0;">&nbsp;</td></tr>
         </table>
       </td>
     </tr>
   </table>
 
-  <!-- Noir Obsidian Card Body -->
-  <table cellspacing="0" cellpadding="0" align="center" class="es-content-body" role="none" style="border-collapse:collapse;background-color:#0e0e0e;width:600px;">
+  <!-- Obsidian Hero Showcase -->
+  <table cellspacing="0" cellpadding="0" align="center" class="es-content-body" role="none" style="border-collapse:collapse;background-color:#0b0d12;width:600px;">
     <tr>
-      <td align="center" style="padding:28px 24px 12px;background-color:#0e0e0e;">
-        <a href="${esc(vars.appUrl)}" target="_blank" style="text-decoration:none;">
-          <span style="display:inline-block;padding:6px 14px;border-radius:999px;background:#18181b;border:1px solid #2e2e36;color:${esc(accent)};font-size:13px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;">ROWNAA MOBILITY</span>
+      <td align="center" style="padding:0 24px 10px;">
+        <a href="${esc(ctaUrl)}" target="_blank">
+          <img src="${esc(heroImg)}" alt="Rownaa Executive Fleet" width="552" class="adapt-img" style="display:block;width:100%;max-width:552px;height:270px;object-fit:cover;border:1px solid #2a2f3a;border-radius:10px;" />
         </a>
-        ${badge ? `<p style="Margin:14px 0 6px;font-size:11px;letter-spacing:0.22em;color:#F09870;font-weight:700;text-transform:uppercase;">${esc(badge)}</p>` : ''}
-        <h1 style="Margin:8px 0 0;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:32px;line-height:40px;font-weight:800;color:#ffffff;letter-spacing:0.06em;">${esc(headline)}</h1>
-        ${subheadline ? `<p style="Margin:12px 0 0;font-family:Roboto,Arial,sans-serif;font-size:14px;line-height:22px;letter-spacing:0.08em;color:${esc(accent)};text-transform:uppercase;font-weight:700;">${esc(subheadline)}</p>` : ''}
       </td>
     </tr>
     <tr>
-      <td align="center" style="padding:10px 30px 20px;background-color:#0e0e0e;">
-        <p style="Margin:0;font-size:15px;line-height:24px;color:#b8bcc8;">${esc(bodyText)}</p>
+      <td align="center" class="es-m-p20l es-m-p20r" style="padding:20px 38px 6px;">
+        ${badge ? `<p style="Margin:0 0 10px;font-size:11px;letter-spacing:0.24em;color:${esc(accent)};font-weight:800;text-transform:uppercase;">${esc(badge)}</p>` : ''}
+        <table border="0" width="32%" cellpadding="0" cellspacing="0" role="presentation"><tr><td style="border-bottom:2px solid ${esc(accent)};height:2px;font-size:0;line-height:0;">&nbsp;</td></tr></table>
+        <h1 class="ee-hero-title" style="Margin:18px 0 10px;font-family:'Playfair Display',Georgia,serif;font-size:40px;line-height:46px;font-weight:700;color:#ffffff;">${esc(headline)}</h1>
+        ${subheadline ? `<p style="Margin:0 0 14px;font-size:14.5px;line-height:22px;color:${esc(accent)};font-weight:600;letter-spacing:0.04em;">${esc(subheadline)}</p>` : ''}
+        <p style="Margin:0 0 22px;font-size:14.5px;line-height:23px;color:#b6becd;">${esc(bodyText)}</p>
       </td>
     </tr>
     ${promoCode ? `
     <tr>
-      <td align="center" style="padding:6px 24px 22px;background-color:#0e0e0e;">
-        <table cellspacing="0" cellpadding="0" role="presentation" style="border-collapse:separate;border:1.5px dashed ${esc(accent)};background:#16181f;border-radius:8px;">
+      <td align="center" style="padding:0 36px 24px;">
+        <table cellspacing="0" cellpadding="0" width="100%" role="presentation" style="border-collapse:separate;border:2px solid ${esc(accent)};background:#141824;border-radius:8px;">
           <tr>
-            <td align="center" style="padding:12px 26px;">
-              <span style="font-size:12px;color:#aaaaaa;display:block;letter-spacing:0.08em;text-transform:uppercase;">Use Promo Code at Checkout</span>
-              <span class="ee-promo-code" style="font-size:24px;font-weight:800;color:#ffffff;letter-spacing:0.16em;font-family:monospace;">${esc(promoCode)}</span>
+            <td align="center" style="padding:16px 20px;">
+              <span style="display:block;font-size:10.5px;color:#94a3b8;letter-spacing:0.2em;text-transform:uppercase;font-weight:700;">Exclusive Promo Code</span>
+              <span class="ee-promo-code" style="display:block;font-size:24px;font-weight:800;color:#ffffff;letter-spacing:0.18em;font-family:'Courier New',monospace;margin-top:4px;">${esc(promoCode)}</span>
             </td>
           </tr>
         </table>
       </td>
     </tr>` : ''}
     <tr>
-      <td align="center" style="padding:0 20px 26px;background-color:#0e0e0e;">
-        <span class="es-button-border" style="border:2px solid #ffffff;background:#ffffff;display:inline-block;border-radius:0px;">
-          <a href="${esc(ctaUrl)}" target="_blank" class="es-button" style="font-family:Arial,sans-serif;font-size:15px;color:#0e0e0e;font-weight:800;padding:15px 38px;display:inline-block;background:#ffffff;letter-spacing:0.08em;text-decoration:none;">${esc(ctaText)}</a>
-        </span>
+      <td align="center" style="padding:0 24px 22px;">
+        <table cellspacing="0" cellpadding="0" border="0" role="presentation" style="border-collapse:collapse;">
+          <tr>
+            <td align="center" bgcolor="${esc(accent)}" style="border-radius:4px;background-color:${esc(accent)};">
+              <a href="${esc(ctaUrl)}" target="_blank" class="es-button" style="display:inline-block;padding:15px 40px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:14px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#09090b;text-decoration:none;border-radius:4px;">${esc(ctaText)}</a>
+            </td>
+          </tr>
+        </table>
       </td>
     </tr>
-    ${heroImg ? `
+    ${renderEditorialSpotlights(spotlights, vars, { isDark: true, accent, ctaUrl })}
     <tr>
-      <td align="center" style="padding:0 24px 24px;background-color:#0e0e0e;">
-        <a href="${esc(ctaUrl)}" target="_blank"><img src="${esc(heroImg)}" alt="Rownaa Fleet" width="520" class="adapt-img" style="display:block;border:0;border-radius:10px;max-width:100%;height:auto;" /></a>
-      </td>
-    </tr>` : ''}
-    <tr>
-      <td align="center" style="padding:16px 28px 24px;background-color:#141414;">
-        <p style="Margin:0;font-size:13px;line-height:20px;color:#777777;font-weight:600;">${esc(finePrint)}</p>
+      <td align="center" style="padding:26px 32px 18px;">
+        <p style="Margin:0;font-size:12.5px;line-height:20px;color:#828c9f;">${esc(finePrint)}</p>
       </td>
     </tr>
   </table>
 
-  <!-- Clean Light Footer (Template 1 Style) -->
-  <table cellspacing="0" cellpadding="0" align="center" class="es-footer-body" role="none" style="border-collapse:collapse;background-color:#F7F7F7;width:600px;">
-    <tr>
-      <td align="center" style="padding:22px 24px;">
-        <p style="Margin:0 0 8px;font-size:13px;font-weight:700;color:#555555;">${esc(vars.brandName)} · Dhaka, Bangladesh</p>
-        <p style="Margin:0 0 10px;font-size:12px;color:#999999;">Add <strong>${esc(vars.supportEmail)}</strong> to your contacts so your booking updates never hit spam.</p>
-        <p style="Margin:0;font-size:12px;color:#aaaaaa;">
-          <a href="${esc(vars.appUrl)}/find-cars.html" target="_blank" style="color:#d97706;text-decoration:underline;">Browse Fleet</a> &nbsp;|&nbsp;
-          <a href="${esc(vars.appUrl)}/customer-panel.html" target="_blank" style="color:#d97706;text-decoration:underline;">Portal</a> &nbsp;|&nbsp;
-          <a href="${esc(unsubUrl)}" target="_blank" style="color:#d97706;text-decoration:underline;">Unsubscribe</a>
-        </p>
-      </td>
-    </tr>
-  </table>
+  ${renderEditorialFooter(vars, { isDark: true, unsubUrl })}
 
 </td></tr></table>
 </div></body></html>`;
@@ -368,27 +679,31 @@ function renderSecurityVaultEmail(tpl, vars, extra) {
     const subheadline = interpolate(tpl.subheadline, vars);
     const bodyText = interpolate(tpl.bodyText, vars);
     const code = interpolate(vars.code || '------', vars);
-    const ctaText = interpolate(tpl.ctaText || 'VERIFY NOW', vars);
+    const ctaText = interpolate(tpl.ctaText || 'Open Portal', vars);
     const ctaUrl = safeHref(interpolate(tpl.ctaUrl, vars), vars.appUrl);
     const accent = /^#[0-9a-f]{3,8}$/i.test(tpl.accentColor || '') ? tpl.accentColor : '#d4ff00';
     const footerTip = interpolate(extra.footerTip || 'This code expires in 15 minutes.', vars);
     const viewUrl = safeHref(vars.viewInBrowserUrl, `${vars.appUrl}/api/email/view/${encodeURIComponent(tpl.id)}`);
+    const logoUrl = `${vars.appUrl}/assets/rownaa-logo.png`;
 
     const html = `${buildXhtmlHead(subject)}
-<body class="body" style="width:100%;height:100%;font-family:'Plus Jakarta Sans',Arial,sans-serif;padding:0;Margin:0;background-color:#f4f4f8;">
-<div dir="ltr" style="background-color:#f4f4f8;padding:16px 0;">
-<table width="100%" cellspacing="0" cellpadding="0" role="none" style="border-collapse:collapse;width:100%;background-color:#f4f4f8;">
-<tr><td align="center">
+<body class="body" style="width:100%;height:100%;font-family:'Plus Jakarta Sans',Arial,sans-serif;padding:0;Margin:0;background-color:#f2f4f7;">
+<div dir="ltr" style="background-color:#f2f4f7;padding:24px 0;">
+<table width="100%" cellspacing="0" cellpadding="0" role="none" style="border-collapse:collapse;width:100%;background-color:#f2f4f7;">
+<tr><td align="center" style="padding:0 12px;">
 
-  <table cellspacing="0" cellpadding="0" align="center" class="es-header-body" role="none" style="border-collapse:collapse;background-color:#0b0d14;border-radius:18px 18px 0 0;width:600px;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader)}</div>
+
+  <table cellspacing="0" cellpadding="0" align="center" class="es-header-body" role="none" style="border-collapse:collapse;background-color:#0b0d12;border-radius:14px 14px 0 0;width:600px;">
     <tr>
       <td style="padding:20px 28px;">
         <table width="100%" cellspacing="0" cellpadding="0" role="presentation">
           <tr>
-            <td align="left">
-              <span style="font-size:18px;font-weight:800;color:#ffffff;letter-spacing:0.08em;">ROWNAA<span style="color:${esc(accent)};">.</span></span>
+            <td align="left" style="vertical-align:middle;">
+              <img src="${esc(logoUrl)}" alt="ROWNAA" width="38" height="38" style="display:inline-block;vertical-align:middle;width:38px;height:38px;object-fit:contain;border:0;border-radius:8px;margin-right:10px;" />
+              <span style="display:inline-block;vertical-align:middle;font-family:'Playfair Display',Georgia,serif;font-size:17px;font-weight:700;color:#ffffff;letter-spacing:0.12em;">ROWNAA</span>
             </td>
-            <td align="right" style="font-size:12px;">
+            <td align="right" style="vertical-align:middle;font-size:11.5px;">
               <a href="${esc(viewUrl)}" target="_blank" style="color:#94a3b8;text-decoration:underline;">View in Browser</a>
             </td>
           </tr>
@@ -396,9 +711,9 @@ function renderSecurityVaultEmail(tpl, vars, extra) {
       </td>
     </tr>
     <tr>
-      <td align="center" style="padding:8px 28px 26px;">
-        <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(212,255,0,0.14);color:${esc(accent)};font-size:11px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;">${esc(badge)}</span>
-        <h1 style="Margin:14px 0 6px;font-size:28px;line-height:34px;font-weight:800;color:#ffffff;">${esc(headline)}</h1>
+      <td align="center" style="padding:6px 28px 26px;">
+        <span style="display:inline-block;padding:4px 12px;border-radius:999px;border:1px solid ${esc(accent)};color:${esc(accent)};font-size:10px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;">${esc(badge)}</span>
+        <h1 style="Margin:14px 0 6px;font-family:'Playfair Display',Georgia,serif;font-size:30px;line-height:36px;font-weight:700;color:#ffffff;">${esc(headline)}</h1>
         <p style="Margin:0;font-size:14px;line-height:21px;color:#cbd5e1;">${esc(subheadline)}</p>
       </td>
     </tr>
@@ -406,36 +721,40 @@ function renderSecurityVaultEmail(tpl, vars, extra) {
 
   <table cellspacing="0" cellpadding="0" align="center" class="es-content-body" role="none" style="border-collapse:collapse;background-color:#ffffff;width:600px;">
     <tr>
-      <td align="center" style="padding:28px 28px 14px;">
-        <p style="Margin:0;font-size:15px;line-height:24px;color:#334155;">${esc(bodyText)}</p>
+      <td align="center" style="padding:30px 32px 14px;">
+        <p style="Margin:0;font-size:14.5px;line-height:24px;color:#334155;">${esc(bodyText)}</p>
       </td>
     </tr>
     <tr>
-      <td align="center" style="padding:10px 28px 22px;">
-        <table width="100%" cellspacing="0" cellpadding="0" role="presentation" style="border-collapse:separate;background:#0f172a;border:3px dashed ${esc(accent)};border-radius:14px;">
+      <td align="center" style="padding:10px 32px 24px;">
+        <table width="100%" cellspacing="0" cellpadding="0" role="presentation" style="border-collapse:separate;background:#0f172a;border:2px solid ${esc(accent)};border-radius:12px;">
           <tr>
             <td align="center" style="padding:22px 16px;">
-              <span style="display:block;font-size:11px;font-weight:700;letter-spacing:0.18em;color:#94a3b8;text-transform:uppercase;margin-bottom:8px;">ONE-TIME 6-DIGIT CODE</span>
-              <span class="ee-otp-digits" style="display:inline-block;font-family:'Courier New',monospace;font-size:38px;font-weight:900;letter-spacing:10px;color:${esc(accent)};">${esc(code)}</span>
+              <span style="display:block;font-size:10.5px;font-weight:700;letter-spacing:0.2em;color:#94a3b8;text-transform:uppercase;margin-bottom:8px;">One-Time 6-Digit Verification Code</span>
+              <span class="ee-otp-digits" style="display:inline-block;font-family:'Courier New',monospace;font-size:40px;font-weight:900;letter-spacing:10px;color:${esc(accent)};">${esc(code)}</span>
             </td>
           </tr>
         </table>
       </td>
     </tr>
     <tr>
-      <td align="center" style="padding:0 28px 26px;">
-        <span style="background:${esc(accent)};border-radius:25px;display:inline-block;">
-          <a href="${esc(ctaUrl)}" target="_blank" class="es-button" style="font-family:Arial,sans-serif;font-size:14px;font-weight:800;color:#09090b;padding:12px 30px;display:inline-block;border-radius:25px;text-decoration:none;">${esc(ctaText)}</a>
-        </span>
+      <td align="center" style="padding:0 32px 28px;">
+        <table cellspacing="0" cellpadding="0" border="0" role="presentation" style="border-collapse:collapse;">
+          <tr>
+            <td align="center" bgcolor="#0b0d12" style="border-radius:6px;background-color:#0b0d12;">
+              <a href="${esc(ctaUrl)}" target="_blank" class="es-button" style="display:inline-block;padding:13px 34px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:13.5px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:6px;">${esc(ctaText)}</a>
+            </td>
+          </tr>
+        </table>
       </td>
     </tr>
   </table>
 
-  <table cellspacing="0" cellpadding="0" align="center" class="es-footer-body" role="none" style="border-collapse:collapse;background-color:#f8fafc;border-radius:0 0 18px 18px;border-top:1px solid #e2e8f0;width:600px;">
+  <table cellspacing="0" cellpadding="0" align="center" class="es-footer-body" role="none" style="border-collapse:collapse;background-color:#f8fafc;border-radius:0 0 14px 14px;border-top:1px solid #e2e8f0;width:600px;">
     <tr>
-      <td align="center" style="padding:18px 28px;">
-        <p style="Margin:0 0 6px;font-size:12px;line-height:18px;color:#64748b;">${esc(footerTip)}</p>
-        <p style="Margin:0;font-size:12px;color:#94a3b8;">${esc(vars.brandName)} Security Desk · ${esc(preheader)}</p>
+      <td align="center" style="padding:18px 30px;">
+        <p style="Margin:0 0 6px;font-size:12px;line-height:18px;color:#475569;">${esc(footerTip)}</p>
+        <p style="Margin:0;font-size:11.5px;color:#94a3b8;">${esc(vars.brandName)} Security Desk &middot; Automated verification message</p>
       </td>
     </tr>
   </table>
@@ -455,164 +774,202 @@ function renderEditorialPastelEmail(tpl, vars, extra) {
     const subheadline = interpolate(tpl.subheadline, vars);
     const bodyText = interpolate(tpl.bodyText, vars);
     const promoCode = interpolate(tpl.promoCode, vars).trim();
-    const ctaText = interpolate(tpl.ctaText || 'BOOK NOW', vars);
+    const ctaText = interpolate(tpl.ctaText || 'Book Now', vars);
     const ctaUrl = safeHref(interpolate(tpl.ctaUrl, vars), vars.appUrl);
-    const heroImg = safeHref(interpolate(tpl.heroImageUrl, vars), '');
-    const btnBg = /^#[0-9a-f]{3,8}$/i.test(tpl.accentColor || '') ? tpl.accentColor : '#FF74C7';
-    const btnTxt = (btnBg.toLowerCase() === '#d4ff00' || btnBg.toLowerCase() === '#f6e070') ? '#09090b' : '#FFFBEC';
+    const heroImg = safeHref(interpolate(tpl.heroImageUrl, vars), `${vars.appUrl}/assets/real/toyota-prado.jpg`);
+    const rawAccent = /^#[0-9a-f]{3,8}$/i.test(tpl.accentColor || '') ? tpl.accentColor : '#a61c1c';
+    const accent = ['#d4ff00', '#f6e070', '#ff74c7'].includes(rawAccent.toLowerCase()) ? '#a61c1c' : rawAccent;
     const unsubUrl = safeHref(vars.unsubscribeUrl, `${vars.appUrl}/customer-panel.html`);
     const viewUrl = safeHref(vars.viewInBrowserUrl, `${vars.appUrl}/api/email/view/${encodeURIComponent(tpl.id)}`);
+    const logoUrl = `${vars.appUrl}/assets/rownaa-logo.png`;
+    const gratitudeTitle = interpolate(extra.gratitudeTitle || 'With Gratitude', vars);
+    const gratitudeCopy = interpolate(extra.gratitudeCopy || 'Enjoy priority savings on your next Airport Transfer, Hourly Charter, or Intercity Journey with Rownaa.', vars);
+    const gratitudeImg = `${vars.appUrl}/assets/rownaa-earn-driver.jpg`;
 
-    const categories = Array.isArray(extra.categories) ? extra.categories : [];
-    const catRows = [];
-    for (let i = 0; i < categories.length; i += 2) {
-        catRows.push(categories.slice(i, i + 2));
-    }
-    const spotlights = Array.isArray(extra.spotlights) ? extra.spotlights : [];
-
-    const renderCategoryCell = (c, isLeft) => {
-        const cTitle = esc(interpolate(c.title || 'Service', vars));
-        const cHref = esc(safeHref(interpolate(c.href, vars), ctaUrl));
-        const cImg = safeHref(interpolate(c.imageUrl, vars), '');
-        const bg = esc(c.bg || '#dfd4fe');
-        const txt = esc(c.txtColor || '#3b3363');
-        return `<table cellpadding="0" cellspacing="0" align="${isLeft ? 'left' : 'right'}" class="${isLeft ? 'es-left' : 'es-right'}" role="none" style="border-collapse:collapse;float:${isLeft ? 'left' : 'right'};width:270px;">
-          <tr><td class="${isLeft ? 'es-m-p20b' : ''}" style="padding:0;">
-            <table cellpadding="0" cellspacing="0" width="100%" bgcolor="${bg}" style="border-collapse:separate;background-color:${bg};border-radius:12px;" role="presentation">
-              <tr><td align="center" style="padding:14px 10px 8px;"><a href="${cHref}" target="_blank" style="text-decoration:none;font-family:Nunito,'Plus Jakarta Sans',sans-serif;font-size:17px;font-weight:800;color:${txt};">${cTitle}</a></td></tr>
-              ${cImg ? `<tr><td align="center" style="padding:4px 10px 12px;"><a href="${cHref}" target="_blank"><img src="${esc(cImg)}" alt="${cTitle}" width="250" class="adapt-img" style="display:block;border:0;border-radius:10px;width:100%;height:145px;object-fit:cover;" /></a></td></tr>` : ''}
-            </table>
-          </td></tr>
-        </table>`;
-    };
-
-    const categoriesHtml = catRows.length === 0 ? '' : `
-  <table cellpadding="0" cellspacing="0" align="center" class="es-content-body" style="border-collapse:collapse;background-color:#f2f0fb;width:600px;" role="none">
-    <tr><td align="center" style="padding:26px 20px 6px;"><h2 style="Margin:0;font-family:Nunito,'Plus Jakarta Sans',sans-serif;font-size:30px;font-weight:800;color:#4a4373;">Our Top Services</h2></td></tr>
-    ${catRows.map(pair => `
-    <tr><td style="padding:14px 20px 0;">
-      <!--[if mso]><table style="width:560px" cellpadding="0" cellspacing="0"><tr><td style="width:270px" valign="top"><![endif]-->
-      ${pair[0] ? renderCategoryCell(pair[0], true) : ''}
-      <!--[if mso]></td><td style="width:20px"></td><td style="width:270px" valign="top"><![endif]-->
-      ${pair[1] ? renderCategoryCell(pair[1], false) : ''}
-      <!--[if mso]></td></tr></table><![endif]-->
-    </td></tr>`).join('')}
-    <tr><td align="center" style="padding:22px 20px 28px;">
-      <span style="background:${esc(btnBg)};border-radius:25px;display:inline-block;">
-        <a href="${esc(ctaUrl)}" target="_blank" class="es-button" style="color:${esc(btnTxt)};font-size:15px;font-weight:800;padding:12px 34px;display:inline-block;background:${esc(btnBg)};border-radius:25px;font-family:Nunito,'Plus Jakarta Sans',sans-serif;text-decoration:none;">VIEW ALL SERVICES</a>
-      </span>
-    </td></tr>
-  </table>`;
-
-    const spotlightsHtml = spotlights.length === 0 ? '' : `
-  <table cellpadding="0" cellspacing="0" align="center" class="es-content-body" style="border-collapse:collapse;background-color:#FFFBEC;width:600px;" role="none">
-    <tr><td align="center" style="padding:26px 20px 6px;"><h2 style="Margin:0;font-family:Nunito,'Plus Jakarta Sans',sans-serif;font-size:28px;font-weight:800;color:#4a4373;">Featured Fleet Spotlights</h2></td></tr>
-    ${spotlights.map((sp, idx) => {
-        const spTitle = esc(interpolate(sp.title || '', vars));
-        const spTag = esc(interpolate(sp.tag || '', vars));
-        const oldP = esc(interpolate(sp.oldPrice || '', vars));
-        const newP = esc(interpolate(sp.price || '', vars));
-        const spHref = esc(safeHref(interpolate(sp.href, vars), ctaUrl));
-        const spImg = esc(safeHref(interpolate(sp.imageUrl, vars), heroImg));
-        const imgAlign = idx % 2 === 0 ? 'left' : 'right';
-        const txtAlign = idx % 2 === 0 ? 'right' : 'left';
-        return `
-    <tr><td style="padding:14px 20px 20px;">
-      <table cellpadding="0" cellspacing="0" width="100%" style="background:#ffffff;border:1px solid #ede9fe;border-radius:14px;border-collapse:separate;" role="presentation">
-        <tr><td style="padding:14px;">
-          <table cellpadding="0" cellspacing="0" align="${imgAlign}" class="${imgAlign === 'left' ? 'es-left' : 'es-right'}" role="none" style="width:240px;float:${imgAlign};">
-            <tr><td class="es-m-p20b">${spImg ? `<a href="${spHref}" target="_blank"><img src="${spImg}" alt="${spTitle}" width="240" class="adapt-img" style="display:block;border:0;border-radius:10px;width:100%;height:150px;object-fit:cover;" /></a>` : ''}</td></tr>
-          </table>
-          <table cellpadding="0" cellspacing="0" align="${txtAlign}" class="${txtAlign === 'left' ? 'es-left' : 'es-right'}" role="none" style="width:270px;float:${txtAlign};">
-            <tr><td align="center" style="padding:10px 8px;">
-              ${spTag ? `<span style="font-size:11px;font-weight:800;color:#7c3aed;letter-spacing:0.08em;text-transform:uppercase;">${spTag}</span>` : ''}
-              <h3 style="Margin:6px 0 8px;font-family:Nunito,'Plus Jakarta Sans',sans-serif;font-size:20px;color:#4a4373;">${spTitle}</h3>
-              <p style="Margin:0 0 12px;font-size:17px;color:#4a4373;">${oldP ? `<s style="color:#a1a1aa;">${oldP}</s>&nbsp;` : ''}<strong style="color:#0f172a;">${newP}</strong></p>
-              <a href="${spHref}" target="_blank" class="es-button" style="color:${esc(btnTxt)};font-size:14px;font-weight:800;padding:10px 26px;display:inline-block;background:${esc(btnBg)};border-radius:25px;font-family:Nunito,'Plus Jakarta Sans',sans-serif;text-decoration:none;">BOOK NOW</a>
-            </td></tr>
-          </table>
-        </td></tr>
-      </table>
-    </td></tr>`;
-    }).join('')}
-  </table>`;
+    const defaultSpotlights = [
+        {
+            tag: 'Popular Sedan · 4 Seats',
+            title: 'Toyota Premio Executive',
+            description: 'Chilled dual-zone AC, quiet cabin, and uniformed chauffeur ideal for airport arrivals and business meetings.',
+            oldPrice: '৳2,400',
+            price: '৳2,000',
+            imageUrl: '{{appUrl}}/assets/real/toyota-premio.jpg',
+            href: '{{appUrl}}/checkout.html'
+        },
+        {
+            tag: 'Family MPV · 7 Seats',
+            title: 'Toyota Noah / Voxy AC',
+            description: 'Spacious family cabin with generous luggage room built for comfortable highway travel and weekend getaways.',
+            oldPrice: '৳3,000',
+            price: '৳2,500',
+            imageUrl: '{{appUrl}}/assets/real/toyota-noah.jpg',
+            href: '{{appUrl}}/checkout.html'
+        },
+        {
+            tag: 'Executive SUV · Flagship',
+            title: 'Toyota Land Cruiser Prado',
+            description: 'Commanding road presence, diplomatic-grade comfort, and priority dispatch for VIPs and corporate hosts.',
+            oldPrice: '৳5,500',
+            price: '৳4,500',
+            imageUrl: '{{appUrl}}/assets/real/toyota-prado.jpg',
+            href: '{{appUrl}}/checkout.html'
+        }
+    ];
+    const spotlights = Array.isArray(extra.spotlights) && extra.spotlights.length ? extra.spotlights : defaultSpotlights;
 
     const html = `${buildXhtmlHead(subject)}
-<body class="body" style="width:100%;height:100%;font-family:Nunito,'Plus Jakarta Sans',Arial,sans-serif;padding:0;Margin:0;background-color:#FFFFFF;">
-<div dir="ltr" style="background-color:#FFFFFF;padding:10px 0;">
-<table width="100%" cellspacing="0" cellpadding="0" role="none" style="border-collapse:collapse;width:100%;background-color:#FFFFFF;">
-<tr><td align="center">
+<body class="body" style="width:100%;height:100%;font-family:'Plus Jakarta Sans',Arial,sans-serif;padding:0;Margin:0;background-color:#ede9e2;">
+<div dir="ltr" style="background-color:#ede9e2;padding:18px 0;">
+<table width="100%" cellspacing="0" cellpadding="0" role="none" style="border-collapse:collapse;width:100%;background-color:#ede9e2;">
+<tr><td align="center" style="padding:0;">
 
-  <!-- Rounded Top Header (Template 2 Editorial Pastel Style) -->
-  <table bgcolor="#FFFBEC" align="center" cellpadding="0" cellspacing="0" class="es-header-body" style="border-collapse:collapse;background-color:#FFFBEC;border-radius:20px 20px 0 0;width:600px;" role="none">
-    <tr><td style="padding:18px 22px 10px;">
-      <table width="100%" cellspacing="0" cellpadding="0" role="presentation">
-        <tr>
-          <td align="left" style="width:130px;">
-            <a href="${esc(vars.appUrl)}" target="_blank" style="text-decoration:none;">
-              <span style="display:inline-block;padding:8px 14px;background:#11131a;color:#d4ff00;border-radius:12px;font-weight:800;font-size:15px;letter-spacing:0.1em;">ROWNAA</span>
-            </a>
-          </td>
-          <td align="right" style="font-family:Nunito,Roboto,sans-serif;font-size:12px;white-space:nowrap;">
-            <a href="${esc(vars.appUrl)}" target="_blank" style="color:#837CA2;text-decoration:none;padding:0 6px;font-weight:700;">Home</a>
-            <a href="${esc(vars.appUrl)}/find-cars.html" target="_blank" style="color:#837CA2;text-decoration:none;padding:0 6px;font-weight:700;">Fleet</a>
-            <a href="${esc(viewUrl)}" target="_blank" style="color:#837CA2;text-decoration:underline;padding-left:6px;font-weight:700;">View</a>
-          </td>
-        </tr>
-      </table>
-    </td></tr>
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader)}</div>
+
+  <!-- Editorial Header (Centered Crest + Rules + 3-Item Nav Strip, Stripo-Inspired) -->
+  <table bgcolor="#ffffff" align="center" cellpadding="0" cellspacing="0" class="es-header-body" role="none" style="border-collapse:collapse;background-color:#ffffff;width:600px;">
+    <tr>
+      <td style="padding:9px 24px;background-color:#faf7f2;border-bottom:1px solid #ebe4d8;">
+        <table width="100%" cellspacing="0" cellpadding="0" role="presentation">
+          <tr>
+            <td align="left" style="font-size:11px;color:#78716c;">${esc(preheader.slice(0, 62))}</td>
+            <td align="right" class="es-mobile-hidden" style="font-size:11px;white-space:nowrap;"><a href="${esc(viewUrl)}" target="_blank" style="color:#57534e;text-decoration:underline;">View in Browser</a></td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" style="padding:24px 20px 10px;">
+        <a href="${esc(vars.appUrl)}" target="_blank" style="text-decoration:none;">
+          <img src="${esc(logoUrl)}" alt="ROWNAA" width="72" height="72" style="display:block;width:72px;height:72px;object-fit:contain;border:0;margin:0 auto;border-radius:14px;" />
+        </a>
+        <div style="margin-top:8px;font-family:'Playfair Display',Georgia,serif;font-size:14px;font-weight:700;letter-spacing:0.26em;text-transform:uppercase;color:#1f2328;">ROWNAA MOBILITY</div>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" style="padding:8px 0 4px;">
+        <table border="0" width="66%" cellpadding="0" cellspacing="0" role="presentation">
+          <tr><td style="border-bottom:2px solid #2f2a24;height:1px;font-size:0;line-height:0;">&nbsp;</td></tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:6px 60px;">
+        <table width="100%" cellspacing="0" cellpadding="0" class="es-menu" role="presentation">
+          <tr>
+            <td align="center" width="33.33%" style="padding:4px 6px;"><a href="${esc(vars.appUrl)}/find-cars.html" target="_blank" style="text-decoration:none;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.12em;color:#2f2a24;text-transform:uppercase;">Fleet</a></td>
+            <td align="center" width="33.33%" style="padding:4px 6px;"><a href="${esc(vars.appUrl)}/services.html" target="_blank" style="text-decoration:none;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.12em;color:#2f2a24;text-transform:uppercase;">Services</a></td>
+            <td align="center" width="33.33%" style="padding:4px 6px;"><a href="${esc(ctaUrl)}" target="_blank" style="text-decoration:none;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:13px;font-weight:800;letter-spacing:0.12em;color:${esc(accent)};text-transform:uppercase;">Offers!</a></td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" style="padding:4px 0 18px;">
+        <table border="0" width="66%" cellpadding="0" cellspacing="0" role="presentation">
+          <tr><td style="border-bottom:2px solid #2f2a24;height:1px;font-size:0;line-height:0;">&nbsp;</td></tr>
+        </table>
+      </td>
+    </tr>
   </table>
 
-  <!-- Hero Showcase Banner -->
-  ${heroImg ? `
-  <table cellspacing="0" cellpadding="0" bgcolor="#f2f0fb" align="center" class="es-content-body" role="none" style="border-collapse:collapse;background-color:#f2f0fb;width:600px;">
-    <tr><td align="center" style="padding:14px 20px;"><a href="${esc(ctaUrl)}" target="_blank"><img src="${esc(heroImg)}" alt="Rownaa Fleet" width="560" class="adapt-img" style="display:block;border:0;border-radius:14px;max-width:100%;height:auto;" /></a></td></tr>
-  </table>` : ''}
-
-  <!-- Editorial Callout + Dotted Code Frame -->
-  <table align="center" cellpadding="0" cellspacing="0" class="es-content-body" role="none" style="border-collapse:collapse;background-color:#FFFBEC;width:600px;">
-    <tr><td align="center" style="padding:26px 24px 28px;">
-      ${badge ? `<p style="Margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:0.14em;color:#837CA2;text-transform:uppercase;">${esc(badge)}</p>` : ''}
-      <h1 style="Margin:0 0 10px;font-family:Nunito,'Plus Jakarta Sans',sans-serif;font-size:36px;line-height:44px;font-weight:800;color:#4a4373;">${esc(headline)}</h1>
-      ${subheadline ? `<p style="Margin:0 0 14px;font-size:16px;line-height:24px;font-weight:700;color:#6d6496;">${esc(subheadline)}</p>` : ''}
-      <p style="Margin:0 0 20px;font-size:14px;line-height:22px;color:#6d6496;">${esc(bodyText)}</p>
-
-      ${promoCode ? `
-      <table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border:4px dotted #837ca2;border-radius:12px;background:#ffffff;margin-bottom:20px;" role="presentation">
-        <tr><td align="center" style="padding:18px;">
-          <span style="display:block;font-size:12px;font-weight:800;letter-spacing:0.12em;color:#837CA2;text-transform:uppercase;">EXCLUSIVE MEMBER CODE</span>
-          <span class="ee-promo-code" style="display:block;font-size:30px;font-weight:900;letter-spacing:4px;color:#4a4373;margin-top:4px;">${esc(promoCode)}</span>
-        </td></tr>
-      </table>` : ''}
-
-      <span style="background:${esc(btnBg)};border-radius:25px;display:inline-block;">
-        <a href="${esc(ctaUrl)}" target="_blank" class="es-button" style="color:${esc(btnTxt)};font-size:16px;font-weight:800;padding:12px 36px;display:inline-block;background:${esc(btnBg)};border-radius:25px;font-family:Nunito,'Plus Jakarta Sans',sans-serif;text-decoration:none;">${esc(ctaText)}</a>
-      </span>
-    </td></tr>
+  <!-- Magazine Hero Banner -->
+  <table bgcolor="#f7efe2" align="center" cellpadding="0" cellspacing="0" class="es-content-body" role="none" style="border-collapse:collapse;background-color:#f7efe2;width:600px;">
+    <tr>
+      <td align="center" style="padding:20px 24px 0;">
+        <a href="${esc(ctaUrl)}" target="_blank">
+          <img src="${esc(heroImg)}" alt="Rownaa Mobility Fleet" width="552" class="adapt-img" style="display:block;width:100%;max-width:552px;height:265px;object-fit:cover;border:0;border-radius:10px;" />
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" class="es-m-p20l es-m-p20r" style="padding:24px 44px 30px;">
+        ${badge ? `<p style="Margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:0.22em;color:${esc(accent)};text-transform:uppercase;">${esc(badge)}</p>` : ''}
+        <table border="0" width="34%" cellpadding="0" cellspacing="0" role="presentation">
+          <tr><td style="border-bottom:2px solid #3d342b;height:2px;font-size:0;line-height:0;">&nbsp;</td></tr>
+        </table>
+        <h1 class="ee-hero-title" style="Margin:18px 0 10px;font-family:'Playfair Display',Georgia,serif;font-size:40px;line-height:46px;font-weight:700;color:#1f2328;">${esc(headline)}</h1>
+        ${subheadline ? `<p style="Margin:0 0 12px;font-family:'Playfair Display',Georgia,serif;font-style:italic;font-size:17px;line-height:25px;color:#4a4036;">${esc(subheadline)}</p>` : ''}
+        <table border="0" width="34%" cellpadding="0" cellspacing="0" role="presentation" style="margin-bottom:14px;">
+          <tr><td style="border-bottom:2px solid #3d342b;height:2px;font-size:0;line-height:0;">&nbsp;</td></tr>
+        </table>
+        <p style="Margin:0 0 22px;font-size:14.5px;line-height:23px;color:#57534e;">${esc(bodyText)}</p>
+        <table cellspacing="0" cellpadding="0" border="0" role="presentation" style="border-collapse:collapse;">
+          <tr>
+            <td align="center" bgcolor="${esc(accent)}" style="border-radius:5px;background-color:${esc(accent)};">
+              <a href="${esc(ctaUrl)}" target="_blank" class="es-button" style="display:inline-block;padding:15px 38px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:14px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:5px;">${esc(ctaText)}</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
   </table>
 
-  ${categoriesHtml}
-  ${spotlightsHtml}
-
-  <!-- Rounded Footer (Template 2 Style) -->
-  <table align="center" cellpadding="0" cellspacing="0" class="es-footer-body" style="border-collapse:collapse;background-color:#F2F0FB;border-radius:0 0 16px 16px;width:600px;" role="none">
-    <tr><td align="center" style="padding:26px 22px;">
-      <p style="Margin:0 0 10px;font-size:13px;color:#6d6496;">
-        <a href="${esc(vars.appUrl)}/find-cars.html" target="_blank" style="color:#6d6496;text-decoration:none;padding:0 8px;">Fleet</a> ·
-        <a href="${esc(vars.appUrl)}/corporate.html" target="_blank" style="color:#6d6496;text-decoration:none;padding:0 8px;">Corporate</a> ·
-        <a href="${esc(vars.appUrl)}/customer-panel.html" target="_blank" style="color:#6d6496;text-decoration:none;padding:0 8px;">Portal</a>
-      </p>
-      <p style="Margin:0;font-size:12px;line-height:18px;color:#837CA2;">
-        You are receiving this email from ${esc(vars.brandName)} (${esc(preheader)}).<br />
-        <strong><a href="${esc(vars.appUrl)}/privacy.html" target="_blank" style="color:#837CA2;text-decoration:underline;">Privacy</a> | <a href="${esc(unsubUrl)}" target="_blank" style="color:#837CA2;text-decoration:underline;">Unsubscribe</a></strong>
-      </p>
-    </td></tr>
+  <!-- Alternating 2-Column Editorial Fleet Showcases -->
+  <table bgcolor="#ffffff" align="center" cellpadding="0" cellspacing="0" class="es-content-body" role="none" style="border-collapse:collapse;background-color:#ffffff;width:600px;">
+    ${renderEditorialSpotlights(spotlights, vars, { isDark: false, accent, ctaUrl })}
+    <tr><td height="18" style="font-size:0;line-height:0;">&nbsp;</td></tr>
   </table>
+
+  <!-- Warm Champagne Gratitude / Promo Split Block (Stripo-Inspired) -->
+  <table bgcolor="#F7EFE2" align="center" cellpadding="0" cellspacing="0" class="es-content-body" role="none" style="border-collapse:collapse;background-color:#F7EFE2;width:600px;">
+    <tr>
+      <td align="left" class="es-m-p20l es-m-p20r" style="padding:26px 24px;">
+        <!--[if mso]><table style="width:552px" cellpadding="0" cellspacing="0"><tr><td style="width:255px" valign="middle"><![endif]-->
+        <table cellpadding="0" cellspacing="0" align="left" class="es-left" role="none" style="border-collapse:collapse;float:left;width:255px;">
+          <tr>
+            <td class="es-m-p20b" align="center" style="padding:0;">
+              <img src="${esc(gratitudeImg)}" alt="Rownaa Chauffeur" width="255" class="adapt-img" style="display:block;width:100%;max-width:255px;height:280px;object-fit:cover;border:0;border-radius:10px;" />
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td><td style="width:22px"></td><td style="width:275px" valign="middle"><![endif]-->
+        <table cellpadding="0" cellspacing="0" align="right" class="es-right" role="none" style="border-collapse:collapse;float:right;width:275px;">
+          <tr>
+            <td align="left" class="es-m-txt-c" style="padding:10px 0 8px;">
+              <h2 style="Margin:0;font-family:'Playfair Display',Georgia,serif;font-size:32px;line-height:38px;font-weight:700;color:#1f2328;">${esc(gratitudeTitle)}</h2>
+            </td>
+          </tr>
+          <tr>
+            <td align="left" class="es-m-txt-c" style="padding:6px 0 18px;">
+              <p style="Margin:0;font-size:15px;line-height:23px;color:#3d342b;">${esc(gratitudeCopy)}</p>
+            </td>
+          </tr>
+          ${promoCode ? `
+          <tr>
+            <td align="center" style="padding:0 0 18px;">
+              <table cellpadding="0" cellspacing="0" width="100%" bgcolor="#ffffff" role="presentation" style="border-collapse:separate;border:2px solid ${esc(accent)};background-color:#ffffff;border-radius:6px;">
+                <tr>
+                  <td align="center" style="padding:14px 10px;">
+                    <span style="display:block;font-size:10px;font-weight:800;letter-spacing:0.18em;color:#78716c;text-transform:uppercase;">Promo Code</span>
+                    <span class="ee-promo-code" style="display:block;font-family:'Courier New',monospace;font-size:21px;font-weight:800;letter-spacing:0.14em;color:#1f2328;margin-top:3px;">${esc(promoCode)}</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>` : ''}
+          <tr>
+            <td align="left" class="es-m-txt-c" style="padding:0;">
+              <table cellspacing="0" cellpadding="0" border="0" role="presentation" style="border-collapse:collapse;display:inline-block;">
+                <tr>
+                  <td align="center" bgcolor="${esc(accent)}" style="border-radius:5px;background-color:${esc(accent)};">
+                    <a href="${esc(ctaUrl)}" target="_blank" class="es-button" style="display:inline-block;padding:14px 32px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:13.5px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:5px;">${esc(ctaText)}</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+
+  ${renderEditorialFooter(vars, { isDark: false, unsubUrl })}
 
 </td></tr></table>
 </div></body></html>`;
 
-    const text = `${headline}\n${subheadline}\n\n${bodyText}${promoCode ? `\n\nExclusive Promo Code: ${promoCode}` : ''}\n${ctaText}: ${ctaUrl}\n\nUnsubscribe: ${unsubUrl}`;
+    const text = `${headline}\n${subheadline}\n\n${bodyText}${promoCode ? `\n\nPromo Code: ${promoCode}` : ''}\n${ctaText}: ${ctaUrl}\n\nUnsubscribe: ${unsubUrl}`;
     return { subject, html, text };
 }
 

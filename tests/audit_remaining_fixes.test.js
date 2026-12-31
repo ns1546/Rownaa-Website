@@ -600,7 +600,7 @@ describe('Enterprise DB & Cache Resilience Guards', () => {
     }
   }, 25000);
 
-  test('Email Engine Stripo v3 templates render Limelight display font, Trebuchet MS body, crimson #AC0702 CTAs, and #FFE8C9 Gratitude/Vault blocks without legacy neon accents', async () => {
+  test('Email Engine Stripo v4 templates render light-mode-locked Limelight editorial layout with real <img> photography, line-art PNG icons, and zero black dark-mode backgrounds', async () => {
     const emailService = require('../src/modules/email/email.service');
     const [welcome, flash, otp] = await Promise.all([
       emailService.previewTemplate('welcome', { name: 'Tasin', email: 'nstasin81@gmail.com' }),
@@ -610,14 +610,18 @@ describe('Enterprise DB & Cache Resilience Guards', () => {
     for (const r of [welcome, flash, otp]) {
       expect(r.html).toContain('fonts.googleapis.com/css2?family=Limelight');
       expect(r.html).toContain('trebuchet ms');
-      expect(r.html).toContain('#AC0702');
+      expect(r.html).toContain('color-scheme" content="light only"');
+      expect(r.html.toLowerCase()).not.toContain('#111114');
       expect(r.html.toLowerCase()).not.toContain('#d4ff00');
       expect(r.html.toLowerCase()).not.toContain('#ff74c7');
+      expect(r.html).not.toContain('background-image:url(');
       expect(Buffer.byteLength(r.html, 'utf8')).toBeLessThan(95000);
     }
+    expect(welcome.html).toContain('/assets/email/hero-welcome.jpg');
+    expect(welcome.html).toContain('/assets/email/icons/divider-emblem.png');
+    expect(welcome.html).toContain('/assets/email/gratitude-editorial.jpg');
     expect(welcome.html).toContain('#FFE8C9');
     expect(welcome.html).toContain('#FED7A6');
-    expect(welcome.html).toContain('In Gratitude!');
     expect(welcome.html).toContain('PROMO CODE: WELCOME10');
     expect(otp.html).toContain('492817');
   });

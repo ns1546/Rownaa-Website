@@ -42,7 +42,7 @@ class EmailRepository {
                     parsed = {};
                 }
                 const hasCustomHtml = Boolean(parsed && parsed.customHtml && String(parsed.customHtml).trim());
-                if (!hasCustomHtml && parsed.templateVersion !== 'stripo_v3') {
+                if (!hasCustomHtml && parsed.templateVersion !== 'stripo_v4') {
                     await db.execute(
                         `UPDATE email_templates SET
                             name = ?, designStyle = ?, subject = ?, preheader = ?, badgeText = ?,

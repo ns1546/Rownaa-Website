@@ -32,6 +32,9 @@ function serveMediaValue(req, res, rawVal) {
         res.type(mime);
         return res.send(buf);
     }
+    if (/^\/api\/media\//i.test(trimmed)) {
+        return res.status(404).end();
+    }
     if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/') || /^assets\//i.test(trimmed) || /^uploads\//i.test(trimmed)) {
         const target = (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')) ? trimmed : `/${trimmed}`;
         res.set('Cache-Control', 'public, max-age=86400');

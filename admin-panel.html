@@ -8638,6 +8638,29 @@
       const b = owners.find(o => o.id === id) || regList.find(o => o.id === id);
       const linkedOrg = b ? orgs.find(o => o.id === b.organizationId || o.id === b.id || (b.phone && o.phone === b.phone)) : orgs.find(o => o.id === id);
       const ownerVeh = b ? vehs.find(v => v.ownerId === b.id || (b.organizationId && v.organizationId === b.organizationId) || (b.phone && v.ownerPhone === b.phone)) : null;
+      let fullOrg = linkedOrg;
+      let fullVeh = ownerVeh;
+      if (window.location.protocol !== 'file:' && (linkedOrg?.id || ownerVeh?.id)) {
+        try {
+          const [orgDetailRes, vehDetailRes] = await Promise.all([
+            linkedOrg?.id
+              ? fetch(`/api/fleet-registry/organizations/${encodeURIComponent(linkedOrg.id)}`, { credentials: 'include', headers: getAdminAuthHeaders() }).catch(() => null)
+              : Promise.resolve(null),
+            ownerVeh?.id
+              ? fetch(`/api/fleet-registry/vehicles/${encodeURIComponent(ownerVeh.id)}`, { credentials: 'include', headers: getAdminAuthHeaders() }).catch(() => null)
+              : Promise.resolve(null)
+          ]);
+          if (orgDetailRes && orgDetailRes.ok) {
+            const orgDetailData = await orgDetailRes.json();
+            if (orgDetailData.organization) fullOrg = { ...linkedOrg, ...orgDetailData.organization };
+          }
+          if (vehDetailRes && vehDetailRes.ok) {
+            const vehDetailData = await vehDetailRes.json();
+            const vObj = vehDetailData.vehicle || (vehDetailData.id ? vehDetailData : null);
+            if (vObj) fullVeh = { ...ownerVeh, ...vObj };
+          }
+        } catch (_) { }
+      }
       const renderDocSlot = (elId, docVal, label) => {
         const el = document.getElementById(elId);
         if (!el) return;
@@ -8653,16 +8676,16 @@
       };
 
       if (b) {
-        if (document.getElementById('sb-name')) document.getElementById('sb-name').textContent = linkedOrg?.name || b.name || 'Fleet Partner';
+        if (document.getElementById('sb-name')) document.getElementById('sb-name').textContent = fullOrg?.name || b.name || 'Fleet Partner';
         if (document.getElementById('sb-type')) document.getElementById('sb-type').textContent = window.BusinessManager ? window.BusinessManager.inferPartnerType(b) : 'Fleet Partner';
         if (document.getElementById('sb-phone')) document.getElementById('sb-phone').textContent = b.phone || b.username || 'Contact verified';
-        if (document.getElementById('sb-zone')) document.getElementById('sb-zone').textContent = b.zones || linkedOrg?.address || 'Dhaka Division';
+        if (document.getElementById('sb-zone')) document.getElementById('sb-zone').textContent = b.zones || fullOrg?.address || 'Dhaka Division';
         const ownerVehCount = vehs.filter(v => v.ownerId === b.id || (b.organizationId && v.organizationId === b.organizationId)).length;
         if (document.getElementById('sb-fleet-count')) document.getElementById('sb-fleet-count').textContent = `Status: ${(b.status || 'pending').toUpperCase()} · ${ownerVehCount} vehicle(s) registered`;
-        renderDocSlot('sb-doc-nid-front', linkedOrg?.ownerNidFront || ownerVeh?.ownerNidFront, 'NID Front');
-        renderDocSlot('sb-doc-nid-back', linkedOrg?.ownerNidBack || ownerVeh?.ownerNidBack, 'NID Back');
-        renderDocSlot('sb-doc-trade', linkedOrg?.tradeLicensePhoto || linkedOrg?.tradeLicenseNumber, 'Trade License');
-        renderDocSlot('sb-doc-addr', linkedOrg?.address || ownerVeh?.ownerPresentAddress || b.zones, 'Address');
+        renderDocSlot('sb-doc-nid-front', fullOrg?.ownerNidFront || fullVeh?.ownerNidFront, 'NID Front');
+        renderDocSlot('sb-doc-nid-back', fullOrg?.ownerNidBack || fullVeh?.ownerNidBack, 'NID Back');
+        renderDocSlot('sb-doc-trade', fullOrg?.tradeLicensePhoto || fullOrg?.tradeLicenseNumber, 'Trade License');
+        renderDocSlot('sb-doc-addr', fullOrg?.address || fullVeh?.ownerPresentAddress || b.zones, 'Address');
       }
       openSlide('slide-business');
     };

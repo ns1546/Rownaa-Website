@@ -257,6 +257,20 @@ class InventoryManagerClass {
   }
 
   async getById(id) {
+    if (!isFileMode()) {
+      try {
+        const res = await fetch(`/api/inventory/${encodeURIComponent(id)}`, {
+          credentials: 'include',
+          headers: getInvAuthHeaders()
+        });
+        if (res.ok) {
+          const json = await res.json();
+          return json.data || json;
+        }
+      } catch (e) {
+        console.warn('Direct inventory fetch fallback:', e);
+      }
+    }
     if (window.AppState.inventory.length > 0) {
       const cached = window.AppState.inventory.find(c => c.id === id);
       if (cached) return cached;

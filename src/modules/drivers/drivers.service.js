@@ -302,7 +302,9 @@ class DriversService {
         if (data.emergencyPhone !== undefined) updates.emergencyPhone = data.emergencyPhone ? String(data.emergencyPhone).trim() : null;
         if (data.permanentAddress !== undefined) updates.permanentAddress = data.permanentAddress ? String(data.permanentAddress).trim() : null;
         if (data.presentAddress !== undefined) updates.presentAddress = data.presentAddress ? String(data.presentAddress).trim() : null;
-        if (data.photo !== undefined) updates.photo = data.photo || null;
+        if (data.photo !== undefined && !(typeof data.photo === 'string' && /^\/api\/media\//i.test(data.photo.trim()))) {
+            updates.photo = data.photo || null;
+        }
         if (data.licensePhoto !== undefined) updates.licensePhoto = data.licensePhoto || null;
         if (data.nidFront !== undefined) updates.nidFront = data.nidFront || null;
         if (data.nidBack !== undefined) updates.nidBack = data.nidBack || null;

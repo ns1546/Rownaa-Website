@@ -20,6 +20,7 @@ const safeImageDataOrPath = (maxLen = 8_000_000) => z.string()
         const s = v.trim();
         if (!s) return true;
         if (/^data:image\/svg\+xml/i.test(s)) return false;
+        if (/^\/api\/media\/(vehicle-photo|driver-photo)\//i.test(s) && !s.includes('..')) return true;
         return /^(https?:\/\/|\/?(assets|uploads)\/|data:image\/(png|jpeg|jpg|webp|gif);base64,)/i.test(s);
     }, 'Only safe image URLs, local asset paths, or PNG/JPEG/WebP/GIF data URIs are permitted');
 

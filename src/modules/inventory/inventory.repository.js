@@ -26,6 +26,47 @@ function stripDataUriFromDocs(docs) {
     return out;
 }
 
+function isMediaProxyUrl(val) {
+    return typeof val === 'string' && /^\/api\/media\//i.test(val.trim());
+}
+
+function mergePhotosPreservingBlobs(existingPhotos, incomingPhotos, existingMainImage) {
+    return incomingPhotos.map((item) => {
+        if (isMediaProxyUrl(item)) {
+            const match = item.trim().match(/^\/api\/media\/vehicle-photo\/[^/]+\/(main|\d+)$/i);
+            if (match) {
+                const slot = match[1].toLowerCase();
+                if (slot === 'main') {
+                    return existingMainImage || item;
+                }
+                const idx = Number(slot);
+                return (Array.isArray(existingPhotos) && existingPhotos[idx]) ? existingPhotos[idx] : item;
+            }
+        }
+        return item;
+    });
+}
+
+function mergeDocumentsPreservingBlobs(existingDocs, incomingDocs) {
+    const existingObj = (existingDocs && typeof existingDocs === 'object' && !Array.isArray(existingDocs))
+        ? existingDocs
+        : {};
+    const out = { ...existingObj };
+    for (const [k, v] of Object.entries(incomingDocs)) {
+        if (k.endsWith('Present') && typeof v === 'boolean') {
+            continue;
+        }
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+            out[k] = mergeDocumentsPreservingBlobs(existingObj[k], v);
+        } else if ((v === null || v === '' || v === undefined) && typeof existingObj[k] === 'string' && existingObj[k].startsWith('data:')) {
+            out[k] = existingObj[k];
+        } else {
+            out[k] = v;
+        }
+    }
+    return out;
+}
+
 function formatInventoryRow(r, { lightweight = false } = {}) {
     if (!r) return null;
     const rawPhotos = safeParseJson(r.photosJson, []);
@@ -186,10 +227,21 @@ class InventoryRepository {
         if (!existing) return null;
 
         const merged = { ...existing, ...updates };
+        if (updates.image !== undefined && isMediaProxyUrl(updates.image)) {
+            merged.image = existing.image;
+        }
         const serviceTagsStr = Array.isArray(merged.serviceTags) ? JSON.stringify(merged.serviceTags) : (merged.serviceTags || '');
         const equipmentStr = Array.isArray(merged.equipmentChecklist) ? JSON.stringify(merged.equipmentChecklist) : (merged.equipmentChecklist || null);
-        const photosStr = merged.photosJson || (merged.photos ? JSON.stringify(merged.photos) : null);
-        const docsStr = merged.documentsJson || (merged.documents ? JSON.stringify(merged.documents) : null);
+        const photosStr = (updates.photosJson !== undefined && updates.photosJson !== null)
+            ? updates.photosJson
+            : (Array.isArray(updates.photos)
+                ? JSON.stringify(mergePhotosPreservingBlobs(existing.photos, updates.photos, existing.image))
+                : (existing.photosJson || (existing.photos ? JSON.stringify(existing.photos) : null)));
+        const docsStr = (updates.documentsJson !== undefined && updates.documentsJson !== null)
+            ? updates.documentsJson
+            : ((updates.documents && typeof updates.documents === 'object' && !Array.isArray(updates.documents))
+                ? JSON.stringify(mergeDocumentsPreservingBlobs(existing.documents, updates.documents))
+                : (existing.documentsJson || (existing.documents ? JSON.stringify(existing.documents) : null)));
 
         await db.execute(
             `UPDATE inventory SET

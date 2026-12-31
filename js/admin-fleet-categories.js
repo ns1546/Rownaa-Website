@@ -627,7 +627,7 @@
     if (document.getElementById('veh-prof-color')) document.getElementById('veh-prof-color').value = car?.color || '';
     ['blueBook', 'fitness', 'taxToken', 'insurance', 'routePermit'].forEach(k => {
       const lbl = document.getElementById(`vdoc-lbl-${k}`);
-      if (lbl) lbl.textContent = state.vehDocs[k]?.photo ? '✓ On File' : '';
+      if (lbl) lbl.textContent = (state.vehDocs[k]?.photo || state.vehDocs[k]?.photoPresent) ? '✓ On File' : '';
     });
     const exLbl = document.getElementById('vdoc-lbl-extraPhotos');
     if (exLbl) exLbl.textContent = state.vehExtraPhotos.length ? `✓ ${state.vehExtraPhotos.length} photo(s)` : '';

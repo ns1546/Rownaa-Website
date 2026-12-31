@@ -320,3 +320,151 @@ describe('Audit Remaining Fixes Regression Suite (Admin #19, #3, #4, #9 & driver
     }
   });
 });
+
+describe('Performance Optimization Data-Safety & Anti-Backlash Guards', () => {
+  const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  let adminCookie;
+  let testVehicleId;
+  let testDriverId;
+  let testDriverUserId;
+
+  beforeAll(async () => {
+    const adm = await request(app).post('/api/auth/login').send({ username: 'admin', password: 'admin123' });
+    adminCookie = adm.headers['set-cookie'];
+  });
+
+  afterAll(async () => {
+    if (testVehicleId) {
+      await db.execute('DELETE FROM inventory WHERE id = ?', [testVehicleId]).catch(() => {});
+    }
+    if (testDriverId) {
+      await db.execute('DELETE FROM drivers WHERE id = ?', [testDriverId]).catch(() => {});
+    }
+    if (testDriverUserId) {
+      await db.execute('DELETE FROM users WHERE id = ?', [testDriverUserId]).catch(() => {});
+    }
+  });
+
+  test('PUT /api/inventory/:id using lightweight list values preserves stored base64 photos & documents and prevents /api/media redirect loops', async () => {
+    const createRes = await request(app)
+      .post('/api/inventory')
+      .set('Cookie', adminCookie)
+      .send({
+        name: 'Safety Guard Test Sedan',
+        category: 'Sedan (Standard)',
+        seats: 4,
+        bags: 2,
+        hasAc: true,
+        baseRate: 2200,
+        registration: 'DM-GA-99-0001',
+        image: TINY_PNG,
+        photos: [TINY_PNG],
+        documents: {
+          blueBook: {
+            photo: TINY_PNG,
+            expiry: '2026-06-01'
+          }
+        },
+        approvalStatus: 'approved',
+        kycCompleted: true
+      });
+    expect(createRes.status).toBe(201);
+    testVehicleId = createRes.body.id || createRes.body.data?.id || createRes.body.car?.id;
+    expect(testVehicleId).toBeTruthy();
+
+    // 1. Verify list API strips base64 blobs to lightweight URLs / null + *Present flags
+    const listRes = await request(app)
+      .get('/api/inventory?approvalStatus=all')
+      .set('Cookie', adminCookie);
+    expect(listRes.status).toBe(200);
+    const listArr = listRes.body.data || listRes.body;
+    const listedCar = listArr.find(c => c.id === testVehicleId);
+    expect(listedCar).toBeTruthy();
+    expect(listedCar.image).toBe(`/api/media/vehicle-photo/${encodeURIComponent(testVehicleId)}/main`);
+    expect(listedCar.photos[0]).toBe(`/api/media/vehicle-photo/${encodeURIComponent(testVehicleId)}/0`);
+    expect(listedCar.documents.blueBook.photo).toBeNull();
+    expect(listedCar.documents.blueBook.photoPresent).toBe(true);
+
+    // 2. Simulate edit form submitting back the lightweight values (while updating expiry & baseRate)
+    const updateRes = await request(app)
+      .put(`/api/inventory/${encodeURIComponent(testVehicleId)}`)
+      .set('Cookie', adminCookie)
+      .send({
+        baseRate: 2500,
+        image: listedCar.image,
+        photos: listedCar.photos,
+        documents: {
+          blueBook: {
+            photo: null,
+            photoPresent: true,
+            expiry: '2028-01-01'
+          }
+        }
+      });
+    expect(updateRes.status).toBe(200);
+
+    // 3. Verify GET /api/inventory/:id still holds original base64 blobs + new expiry & baseRate
+    const detailRes = await request(app)
+      .get(`/api/inventory/${encodeURIComponent(testVehicleId)}`)
+      .set('Cookie', adminCookie);
+    expect(detailRes.status).toBe(200);
+    const detailCar = detailRes.body.data || detailRes.body;
+    expect(Number(detailCar.baseRate)).toBe(2500);
+    expect(detailCar.image).toBe(TINY_PNG);
+    expect(detailCar.photos[0]).toBe(TINY_PNG);
+    expect(detailCar.documents.blueBook.photo).toBe(TINY_PNG);
+    expect(detailCar.documents.blueBook.expiry).toBe('2028-01-01');
+    expect(detailCar.documents.blueBook.photoPresent).toBeUndefined();
+
+    // 4. Verify /api/media returns 200 image/png (never 302 redirect loop)
+    const mediaRes = await request(app)
+      .get(`/api/media/vehicle-photo/${encodeURIComponent(testVehicleId)}/main`);
+    expect(mediaRes.status).toBe(200);
+    expect(mediaRes.headers['content-type']).toMatch(/^image\/png/i);
+    expect(mediaRes.headers['cache-control']).toContain('max-age=86400');
+    expect(mediaRes.headers['etag']).toBeTruthy();
+  });
+
+  test('PUT /api/drivers/:id with /api/media proxy URL preserves stored base64 driver photo', async () => {
+    const uniquePhone = `019${String(Date.now()).slice(-8)}`;
+    const createRes = await request(app)
+      .post('/api/drivers')
+      .set('Cookie', adminCookie)
+      .send({
+        name: 'Safety Guard Test Driver',
+        phone: uniquePhone,
+        photo: TINY_PNG
+      });
+    expect(createRes.status).toBe(201);
+    const createdDrv = createRes.body.driver || createRes.body.data || createRes.body;
+    testDriverId = createdDrv.id;
+    testDriverUserId = createdDrv.userId || createdDrv.id;
+    expect(testDriverId).toBeTruthy();
+
+    const updateRes = await request(app)
+      .put(`/api/drivers/${encodeURIComponent(testDriverId)}`)
+      .set('Cookie', adminCookie)
+      .send({
+        name: 'Safety Guard Test Driver Updated',
+        photo: `/api/media/driver-photo/${encodeURIComponent(testDriverId)}`
+      });
+    expect(updateRes.status).toBe(200);
+
+    const dbRow = await db.queryOne('SELECT name, photo FROM drivers WHERE id = ?', [testDriverId]);
+    expect(dbRow.name).toBe('Safety Guard Test Driver Updated');
+    expect(dbRow.photo).toBe(TINY_PNG);
+
+    const mediaRes = await request(app)
+      .get(`/api/media/driver-photo/${encodeURIComponent(testDriverId)}`);
+    expect(mediaRes.status).toBe(200);
+    expect(mediaRes.headers['content-type']).toMatch(/^image\/png/i);
+  });
+
+  test('media.routes.js refuses self-redirect if /api/media/ ever lands in DB', async () => {
+    expect(testVehicleId).toBeTruthy();
+    await db.execute('UPDATE inventory SET image = ? WHERE id = ?', [`/api/media/vehicle-photo/${testVehicleId}/main`, testVehicleId]);
+    const mediaRes = await request(app)
+      .get(`/api/media/vehicle-photo/${encodeURIComponent(testVehicleId)}/main`);
+    expect(mediaRes.status).toBe(404);
+  });
+});

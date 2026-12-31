@@ -295,6 +295,7 @@ class FleetRegistryService {
         });
 
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
         return result;
     }
 
@@ -413,6 +414,7 @@ class FleetRegistryService {
         });
 
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
 
         let sendAdminRegAlert = true;
         try {
@@ -549,6 +551,7 @@ class FleetRegistryService {
         });
 
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
         return result;
     }
 
@@ -632,30 +635,33 @@ class FleetRegistryService {
     }
 
     async listVehicles(query, user) {
-        const filters = {
-            approvalStatus: query.approvalStatus,
-            vehicleType: query.vehicleType,
-            registrationCase: query.registrationCase,
-            organizationId: query.organizationId
-        };
-        if (user.role === 'owner' || user.role === 'driver') {
-            filters.ownerId = user.userId;
-            filters.userOrgId = await fleetRegistryRepo.findUserOrgId(user.userId);
-            const drvRows = await db.queryAll('SELECT id FROM drivers WHERE userId = ?', [user.userId]).catch(() => []);
-            if (drvRows.length > 0) filters.driverIds = drvRows.map(r => r.id);
-        }
-        let rows = await fleetRegistryRepo.findVehicles(filters);
-        const areaFilter = String(query.area || query.zone || '').trim().toLowerCase();
-        if (areaFilter) {
-            rows = rows.filter(v =>
-                String(v.currentZone || '').toLowerCase().includes(areaFilter)
-                || String(v.organizationArea || '').toLowerCase().includes(areaFilter)
-                || String(v.ownerPresentAddress || '').toLowerCase().includes(areaFilter)
-            );
-        }
-        const rowsOut = rows.map(v => this._stripListBlobsFromVehicle(v));
-        if (user?.role === 'admin') return rowsOut;
-        return rowsOut.map(v => this._sanitizeVehicleForNonAdmin(v));
+        const cacheKey = `fleet:vehicles:${user?.role || 'anon'}:${user?.userId || 'none'}:${query.approvalStatus || 'all'}:${query.vehicleType || 'all'}:${query.registrationCase || 'all'}:${query.organizationId || 'all'}:${String(query.area || query.zone || '').toLowerCase()}`;
+        return await cache.getOrSet(cacheKey, async () => {
+            const filters = {
+                approvalStatus: query.approvalStatus,
+                vehicleType: query.vehicleType,
+                registrationCase: query.registrationCase,
+                organizationId: query.organizationId
+            };
+            if (user.role === 'owner' || user.role === 'driver') {
+                filters.ownerId = user.userId;
+                filters.userOrgId = await fleetRegistryRepo.findUserOrgId(user.userId);
+                const drvRows = await db.queryAll('SELECT id FROM drivers WHERE userId = ?', [user.userId]).catch(() => []);
+                if (drvRows.length > 0) filters.driverIds = drvRows.map(r => r.id);
+            }
+            let rows = await fleetRegistryRepo.findVehicles(filters);
+            const areaFilter = String(query.area || query.zone || '').trim().toLowerCase();
+            if (areaFilter) {
+                rows = rows.filter(v =>
+                    String(v.currentZone || '').toLowerCase().includes(areaFilter)
+                    || String(v.organizationArea || '').toLowerCase().includes(areaFilter)
+                    || String(v.ownerPresentAddress || '').toLowerCase().includes(areaFilter)
+                );
+            }
+            const rowsOut = rows.map(v => this._stripListBlobsFromVehicle(v));
+            if (user?.role === 'admin') return rowsOut;
+            return rowsOut.map(v => this._sanitizeVehicleForNonAdmin(v));
+        }, 20);
     }
 
     _stripListBlobsFromVehicle(v) {
@@ -682,9 +688,16 @@ class FleetRegistryService {
             'documentsJson', 'photosJson'
         ];
         for (const key of heavyBlobFields) {
+            const pKey = `${key}Present`;
             if (typeof out[key] === 'string' && (out[key].startsWith('data:') || key.endsWith('Json'))) {
-                out[`${key}Present`] = Boolean(out[key]);
+                out[pKey] = Boolean(out[key]);
                 out[key] = null;
+            } else if (out[pKey] !== undefined) {
+                if (Number(out[pKey]) === 1 || out[pKey] === true) {
+                    out[pKey] = true;
+                } else {
+                    delete out[pKey];
+                }
             }
         }
         if (out.primaryDriver && typeof out.primaryDriver === 'object') {
@@ -730,9 +743,16 @@ class FleetRegistryService {
         if (!o || typeof o !== 'object') return o;
         const out = { ...o };
         for (const key of ['ownerPhoto', 'tradeLicensePhoto', 'ownerNidFront', 'ownerNidBack']) {
+            const pKey = `${key}Present`;
             if (typeof out[key] === 'string' && out[key].startsWith('data:')) {
-                out[`${key}Present`] = true;
+                out[pKey] = true;
                 out[key] = null;
+            } else if (out[pKey] !== undefined) {
+                if (Number(out[pKey]) === 1 || out[pKey] === true) {
+                    out[pKey] = true;
+                } else {
+                    delete out[pKey];
+                }
             }
         }
         return out;
@@ -745,44 +765,57 @@ class FleetRegistryService {
             out.photo = `/api/media/driver-photo/${encodeURIComponent(out.id)}`;
         }
         for (const key of ['licensePhoto', 'nidFront', 'nidBack']) {
+            const pKey = `${key}Present`;
             if (typeof out[key] === 'string' && out[key].startsWith('data:')) {
-                out[`${key}Present`] = true;
+                out[pKey] = true;
                 out[key] = null;
+            } else if (out[pKey] !== undefined) {
+                if (Number(out[pKey]) === 1 || out[pKey] === true) {
+                    out[pKey] = true;
+                } else {
+                    delete out[pKey];
+                }
             }
         }
         return out;
     }
 
     async listDrivers(query, user) {
-        const filters = {
-            approvalStatus: query.approvalStatus,
-            registrationCase: query.registrationCase,
-            organizationId: query.organizationId
-        };
-        if (user.role === 'owner' || user.role === 'driver') {
-            filters.ownerId = user.userId;
-            filters.userId = user.userId;
-            if (user.role === 'owner') {
-                filters.userOrgId = await fleetRegistryRepo.findUserOrgId(user.userId);
+        const cacheKey = `fleet:drivers:${user?.role || 'anon'}:${user?.userId || 'none'}:${query.approvalStatus || 'all'}:${query.registrationCase || 'all'}:${query.organizationId || 'all'}`;
+        return await cache.getOrSet(cacheKey, async () => {
+            const filters = {
+                approvalStatus: query.approvalStatus,
+                registrationCase: query.registrationCase,
+                organizationId: query.organizationId
+            };
+            if (user.role === 'owner' || user.role === 'driver') {
+                filters.ownerId = user.userId;
+                filters.userId = user.userId;
+                if (user.role === 'owner') {
+                    filters.userOrgId = await fleetRegistryRepo.findUserOrgId(user.userId);
+                }
             }
-        }
-        const drivers = await fleetRegistryRepo.findDrivers(filters);
-        if (!user || user.role !== 'admin') {
-            return drivers.map(d => this._stripListBlobsFromDriver(this._sanitizeDriverForNonAdmin(d)));
-        }
-        return drivers.map(d => this._stripListBlobsFromDriver(d));
+            const drivers = await fleetRegistryRepo.findDrivers(filters);
+            if (!user || user.role !== 'admin') {
+                return drivers.map(d => this._stripListBlobsFromDriver(this._sanitizeDriverForNonAdmin(d)));
+            }
+            return drivers.map(d => this._stripListBlobsFromDriver(d));
+        }, 20);
     }
 
     async listOrganizations(query = {}) {
-        let orgs = await fleetRegistryRepo.findOrganizations();
         const areaFilter = String(query.area || query.zone || '').trim().toLowerCase();
-        if (areaFilter) {
-            orgs = orgs.filter(o =>
-                String(o.area || '').toLowerCase().includes(areaFilter)
-                || String(o.address || '').toLowerCase().includes(areaFilter)
-            );
-        }
-        return orgs.map(o => this._stripListBlobsFromOrg(o));
+        const cacheKey = `fleet:orgs:${areaFilter || 'all'}`;
+        return await cache.getOrSet(cacheKey, async () => {
+            let orgs = await fleetRegistryRepo.findOrganizations();
+            if (areaFilter) {
+                orgs = orgs.filter(o =>
+                    String(o.area || '').toLowerCase().includes(areaFilter)
+                    || String(o.address || '').toLowerCase().includes(areaFilter)
+                );
+            }
+            return orgs.map(o => this._stripListBlobsFromOrg(o));
+        }, 20);
     }
 
     async updateOrganization(id, data = {}, adminUser = null) {
@@ -825,6 +858,7 @@ class FleetRegistryService {
             entityId: id,
             summary: `Edited organization details (${data.name || existing.name})`
         }).catch(() => {});
+        await cache.delPattern('fleet:*');
         eventBus.publish('owner:updated', { organizationId: id }, { room: 'admin', broadcastWs: true });
         return await fleetRegistryRepo.findOrganizationById(id);
     }
@@ -870,6 +904,7 @@ class FleetRegistryService {
         );
         await cache.del(`car:${id}`);
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
         await auditLogger.log({
             actorId: adminUser?.userId || 'admin',
             actorRole: 'admin',
@@ -968,6 +1003,7 @@ class FleetRegistryService {
 
         await cache.del(`car:${id}`);
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
 
         if (vehicle.ownerId) {
             await db.execute(
@@ -1047,6 +1083,7 @@ class FleetRegistryService {
 
         await cache.del(`car:${id}`);
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
 
         if (vehicle.ownerId) {
             eventBus.publish('inventory:updated', { vehicleId: id, docType }, { room: `owner_${vehicle.ownerId}`, broadcastWs: true });
@@ -1110,6 +1147,7 @@ class FleetRegistryService {
             ).catch(() => {});
             eventBus.publish('driver:updated', { driverId: id, approvalStatus }, { room: `user_${linkedUserId}`, broadcastWs: true });
         }
+        await cache.delPattern('fleet:*');
         if (driver.ownerId) {
             eventBus.publish('driver:updated', { driverId: id, approvalStatus }, { room: `owner_${driver.ownerId}`, broadcastWs: true });
         }
@@ -1161,6 +1199,7 @@ class FleetRegistryService {
             await cache.delPattern('car:*');
             await cache.delPattern('inventory:*');
         }
+        await cache.delPattern('fleet:*');
         const linkedOwners = await db.queryAll("SELECT id FROM users WHERE organizationId = ? AND role = 'owner'", [id]).catch(() => []);
         for (const own of linkedOwners) {
             await cache.del(`auth:user:${own.id}`);

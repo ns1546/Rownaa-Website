@@ -63,7 +63,7 @@ class BookingsRepository {
                     i.registration AS vehicleRegistration,
                     i.equipmentChecklist AS vehicleEquipment,
                     i.vehicleType AS vehicleType,
-                    d.photo AS driverPhoto,
+                    CASE WHEN d.photo LIKE 'data:image/%' THEN '/api/media/driver-photo/' || d.id ELSE d.photo END AS driverPhoto,
                     d.licenseNumber AS driverLicense
              FROM booking_assignments ba
              LEFT JOIN inventory i ON i.id = ba.vehicleId
@@ -87,7 +87,7 @@ class BookingsRepository {
                    i.registration AS vehicleRegistration,
                    i.equipmentChecklist AS vehicleEquipment,
                    i.vehicleType AS vehicleType,
-                   d.photo AS driverPhoto,
+                   CASE WHEN d.photo LIKE 'data:image/%' THEN '/api/media/driver-photo/' || d.id ELSE d.photo END AS driverPhoto,
                    d.licenseNumber AS driverLicense,
                    (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.bookingId = b.id AND p.status = 'paid' AND p.deletedAt IS NULL) AS paidAmount
             FROM bookings b

@@ -124,6 +124,7 @@ class InventoryService {
         });
 
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
         eventBus.publish('inventory:updated', { vehicleId: id, action: 'created' }, { broadcastWs: true });
         return redactInventoryForRole(created, user);
     }
@@ -150,6 +151,7 @@ class InventoryService {
 
         await cache.del(`car:${id}`);
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
         await cache.delPattern('categories:*');
         eventBus.publish('inventory:updated', { vehicleId: id, action: 'updated' }, { broadcastWs: true });
         return redactInventoryForRole(updated, user);
@@ -162,6 +164,7 @@ class InventoryService {
         const updated = await inventoryRepo.update(id, { lat, lng, currentZone });
         await cache.del(`car:${id}`);
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
         return updated;
     }
 
@@ -181,6 +184,7 @@ class InventoryService {
 
         await cache.del(`car:${id}`);
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
         await cache.delPattern('categories:*');
         eventBus.publish('inventory:updated', { vehicleId: id, action: 'deleted' }, { broadcastWs: true });
         return { success: true };
@@ -195,6 +199,7 @@ class InventoryService {
         const restored = await inventoryRepo.restore(id);
         await cache.del(`car:${id}`);
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
         return redactInventoryForRole(restored, user);
     }
 }

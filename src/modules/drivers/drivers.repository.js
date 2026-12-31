@@ -26,7 +26,22 @@ class DriversRepository {
             clauses.push(`(${orParts.join(' OR ')})`);
         }
         const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-        return await db.queryAll(`SELECT * FROM drivers ${where} ORDER BY createdAt DESC`, params);
+        return await db.queryAll(
+            `SELECT id, name, phone, licenseNumber, nidNumber, vehicleAssigned, status, rating, totalTrips, createdAt,
+                    organizationId, ownerId, userId, vehicleId, registrationCase, approvalStatus, isOwnerDriver,
+                    permanentAddress, presentAddress, licenseExpiry, emergencyPhone, payoutMethod, payoutDetailsJson,
+                    tinNumber, deletedAt, deletedBy, kycCompleted, isFlashProfile,
+                    emergencyContact, licenseType, experience,
+                    CASE WHEN photo LIKE 'data:image/%' THEN '/api/media/driver-photo/' || id ELSE photo END AS photo,
+                    CASE WHEN licensePhoto LIKE 'data:%' THEN NULL ELSE licensePhoto END AS licensePhoto,
+                    CASE WHEN licensePhoto LIKE 'data:%' THEN 1 ELSE 0 END AS licensePhotoPresent,
+                    CASE WHEN nidFront LIKE 'data:%' THEN NULL ELSE nidFront END AS nidFront,
+                    CASE WHEN nidFront LIKE 'data:%' THEN 1 ELSE 0 END AS nidFrontPresent,
+                    CASE WHEN nidBack LIKE 'data:%' THEN NULL ELSE nidBack END AS nidBack,
+                    CASE WHEN nidBack LIKE 'data:%' THEN 1 ELSE 0 END AS nidBackPresent
+             FROM drivers ${where} ORDER BY createdAt DESC`,
+            params
+        );
     }
 
     async findById(id) {

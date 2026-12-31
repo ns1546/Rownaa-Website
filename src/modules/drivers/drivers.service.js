@@ -54,9 +54,16 @@ class DriversService {
             out.photo = `/api/media/driver-photo/${encodeURIComponent(out.id)}`;
         }
         for (const k of ['licensePhoto', 'nidFront', 'nidBack']) {
+            const pKey = `${k}Present`;
             if (typeof out[k] === 'string' && out[k].startsWith('data:')) {
-                out[`${k}Present`] = true;
+                out[pKey] = true;
                 out[k] = null;
+            } else if (out[pKey] !== undefined) {
+                if (Number(out[pKey]) === 1 || out[pKey] === true) {
+                    out[pKey] = true;
+                } else {
+                    delete out[pKey];
+                }
             }
         }
         return out;
@@ -164,6 +171,7 @@ class DriversService {
             return await tx.queryOne('SELECT * FROM drivers WHERE id = ?', [id]);
         });
 
+        await cache.delPattern('fleet:*');
         const redactedBroadcast = this._redactForNonAdmin(created, { role: 'public' });
         await eventBus.publish('driver:registered', redactedBroadcast, { room: 'admin', broadcastWs: true });
         if (this.io) {
@@ -280,6 +288,7 @@ class DriversService {
             ).catch(() => { });
         }
 
+        await cache.delPattern('fleet:*');
         const safeCreated = this._redactForNonAdmin(created, user);
 
         await eventBus.publish('driver:registered', safeCreated, {
@@ -361,6 +370,7 @@ class DriversService {
             ).catch(() => { });
         }
 
+        await cache.delPattern('fleet:*');
         const safeUpdated = this._redactForNonAdmin(updated, user);
         await eventBus.publish('driver:updated', safeUpdated, { room: 'admin', broadcastWs: true });
         if (updated?.ownerId) {
@@ -397,6 +407,7 @@ class DriversService {
             eventBus.publish('session:revoked', { userId: existing.userId, reason: 'driver_deleted' }, { room: `user_${existing.userId}`, broadcastWs: true });
         }
         await cache.delPattern('inventory:*');
+        await cache.delPattern('fleet:*');
 
         await eventBus.publish('driver:updated', { id, deleted: true }, { room: 'admin', broadcastWs: true });
         if (existing.ownerId) {

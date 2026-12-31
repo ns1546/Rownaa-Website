@@ -2,6 +2,8 @@
 <html lang="en">
 
 <head>
+  <script src="js/fast-api.js?v=1"></script>
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#090a0d" />
@@ -7041,7 +7043,7 @@
         document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
         targetPanel.classList.add('active');
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo(0, 0);
       if (normId === 'dash') {
         if (typeof renderAdminDashboardKPIs === 'function') renderAdminDashboardKPIs();
         if (typeof window.refreshLiveDispatchMetrics === 'function') window.refreshLiveDispatchMetrics();

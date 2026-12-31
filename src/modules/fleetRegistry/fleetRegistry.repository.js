@@ -229,7 +229,24 @@ class FleetRegistryRepository {
     async findVehicles({ approvalStatus, vehicleType, registrationCase, organizationId, ownerId, userOrgId, driverIds }) {
         const aggExpr = db.isPostgres() ? "STRING_AGG(od.name, ', ')" : "GROUP_CONCAT(od.name, ', ')";
         let sql = `
-            SELECT i.*,
+            SELECT i.id, i.name, i.category, i.seats, i.bags, i.hasAc, i.serviceTags, i.baseRate, i.isActive,
+                   i.ownerId, i.registration, i.createdAt, i.deletedAt, i.lat, i.lng, i.currentZone,
+                   i.organizationId, i.vehicleType, i.registrationCase, i.primaryDriverId, i.approvalStatus,
+                   i.adminCategoryOverride, i.model, i.year, i.color, i.equipmentChecklist,
+                   i.ownerName, i.ownerPhone, i.ownerPermanentAddress, i.ownerPresentAddress,
+                   i.ownerNidNumber, i.ownerTin, i.payoutMethod, i.payoutDetailsJson,
+                   i.registeredByAdminId, i.deletedBy, i.categoryId, i.kycCompleted, i.isFlashProfile,
+                   CASE WHEN i.image LIKE 'data:image/%' THEN '/api/media/vehicle-photo/' || i.id || '/main' ELSE i.image END AS image,
+                   CASE WHEN i.photosJson LIKE '%data:%' THEN NULL ELSE i.photosJson END AS photosJson,
+                   CASE WHEN i.photosJson IS NOT NULL AND i.photosJson != '' THEN 1 ELSE 0 END AS photosJsonPresent,
+                   CASE WHEN i.documentsJson LIKE '%data:%' THEN NULL ELSE i.documentsJson END AS documentsJson,
+                   CASE WHEN i.documentsJson IS NOT NULL AND i.documentsJson != '' THEN 1 ELSE 0 END AS documentsJsonPresent,
+                   CASE WHEN i.ownerPhoto LIKE 'data:%' THEN NULL ELSE i.ownerPhoto END AS ownerPhoto,
+                   CASE WHEN i.ownerPhoto LIKE 'data:%' THEN 1 ELSE 0 END AS ownerPhotoPresent,
+                   CASE WHEN i.ownerNidFront LIKE 'data:%' THEN NULL ELSE i.ownerNidFront END AS ownerNidFront,
+                   CASE WHEN i.ownerNidFront LIKE 'data:%' THEN 1 ELSE 0 END AS ownerNidFrontPresent,
+                   CASE WHEN i.ownerNidBack LIKE 'data:%' THEN NULL ELSE i.ownerNidBack END AS ownerNidBack,
+                   CASE WHEN i.ownerNidBack LIKE 'data:%' THEN 1 ELSE 0 END AS ownerNidBackPresent,
                    o.name AS organizationName,
                    o.ownerName AS orgOwnerName,
                    o.phone AS orgPhone,
@@ -238,7 +255,7 @@ class FleetRegistryRepository {
                    d.phone AS primaryDriverPhone,
                    d.approvalStatus AS primaryDriverApprovalStatus,
                    d.licenseNumber AS primaryDriverLicense,
-                   d.photo AS primaryDriverPhoto,
+                   CASE WHEN d.photo LIKE 'data:image/%' THEN '/api/media/driver-photo/' || d.id ELSE d.photo END AS primaryDriverPhoto,
                    (SELECT ${aggExpr} FROM drivers od WHERE od.organizationId = i.organizationId AND od.deletedAt IS NULL) AS orgDriverNames
             FROM inventory i
             LEFT JOIN organizations o ON o.id = i.organizationId
@@ -294,7 +311,18 @@ class FleetRegistryRepository {
 
     async findDrivers({ approvalStatus, registrationCase, organizationId, ownerId, userOrgId, userId }) {
         let sql = `
-            SELECT d.*,
+            SELECT d.id, d.name, d.phone, d.licenseNumber, d.nidNumber, d.vehicleAssigned, d.status, d.rating, d.totalTrips, d.createdAt,
+                   d.organizationId, d.ownerId, d.userId, d.vehicleId, d.registrationCase, d.approvalStatus, d.isOwnerDriver,
+                   d.permanentAddress, d.presentAddress, d.licenseExpiry, d.emergencyPhone, d.payoutMethod, d.payoutDetailsJson,
+                   d.tinNumber, d.deletedAt, d.deletedBy, d.kycCompleted, d.isFlashProfile,
+                   d.emergencyContact, d.licenseType, d.experience,
+                   CASE WHEN d.photo LIKE 'data:image/%' THEN '/api/media/driver-photo/' || d.id ELSE d.photo END AS photo,
+                   CASE WHEN d.licensePhoto LIKE 'data:%' THEN NULL ELSE d.licensePhoto END AS licensePhoto,
+                   CASE WHEN d.licensePhoto LIKE 'data:%' THEN 1 ELSE 0 END AS licensePhotoPresent,
+                   CASE WHEN d.nidFront LIKE 'data:%' THEN NULL ELSE d.nidFront END AS nidFront,
+                   CASE WHEN d.nidFront LIKE 'data:%' THEN 1 ELSE 0 END AS nidFrontPresent,
+                   CASE WHEN d.nidBack LIKE 'data:%' THEN NULL ELSE d.nidBack END AS nidBack,
+                   CASE WHEN d.nidBack LIKE 'data:%' THEN 1 ELSE 0 END AS nidBackPresent,
                    o.name AS organizationName,
                    o.ownerName AS orgOwnerName,
                    i.name AS vehicleName,
@@ -339,7 +367,19 @@ class FleetRegistryRepository {
 
     async findOrganizations() {
         const rows = await db.queryAll(`
-            SELECT o.*,
+            SELECT o.id, o.name, o.address, o.ownerName, o.phone, o.altPhone,
+                   o.ownerPermanentAddress, o.ownerPresentAddress, o.tradeLicenseNumber, o.tradeLicenseExpiry,
+                   o.ownerNidNumber, o.ownerTin, o.payoutMethod, o.payoutDetailsJson,
+                   o.registrationCase, o.serviceDomain, o.approvalStatus, o.registeredByAdminId,
+                   o.otpVerified, o.createdAt, o.updatedAt, o.deletedAt, o.deletedBy, o.area,
+                   CASE WHEN o.ownerPhoto LIKE 'data:%' THEN NULL ELSE o.ownerPhoto END AS ownerPhoto,
+                   CASE WHEN o.ownerPhoto LIKE 'data:%' THEN 1 ELSE 0 END AS ownerPhotoPresent,
+                   CASE WHEN o.tradeLicensePhoto LIKE 'data:%' THEN NULL ELSE o.tradeLicensePhoto END AS tradeLicensePhoto,
+                   CASE WHEN o.tradeLicensePhoto LIKE 'data:%' THEN 1 ELSE 0 END AS tradeLicensePhotoPresent,
+                   CASE WHEN o.ownerNidFront LIKE 'data:%' THEN NULL ELSE o.ownerNidFront END AS ownerNidFront,
+                   CASE WHEN o.ownerNidFront LIKE 'data:%' THEN 1 ELSE 0 END AS ownerNidFrontPresent,
+                   CASE WHEN o.ownerNidBack LIKE 'data:%' THEN NULL ELSE o.ownerNidBack END AS ownerNidBack,
+                   CASE WHEN o.ownerNidBack LIKE 'data:%' THEN 1 ELSE 0 END AS ownerNidBackPresent,
                    (SELECT COUNT(*) FROM inventory i WHERE i.organizationId = o.id AND i.deletedAt IS NULL) AS vehicleCount,
                    (SELECT COUNT(*) FROM drivers d WHERE d.organizationId = o.id AND d.deletedAt IS NULL) AS driverCount
             FROM organizations o

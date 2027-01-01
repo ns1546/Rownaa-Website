@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const helmet = require('helmet');
 
-const { ALLOWED_ORIGINS, NODE_ENV, COOKIE_SECRET, TRUST_PROXY, APP_URL } = require('./config/env');
+const { ALLOWED_ORIGINS, NODE_ENV, COOKIE_SECRET, TRUST_PROXY, APP_URL, PAYMENT_GATEWAYS } = require('./config/env');
 const db = require('./config/db');
 const { errorHandler } = require('./middlewares/errorHandler');
 const wafShield = require('./middlewares/wafShield');
@@ -82,9 +82,13 @@ app.use((req, res, next) => {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self), payment=(self)');
     res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
     // Targeted CSP blocking clickjacking, Flash/object injection, <base> hijacking & rogue form exfiltration
+    const allowSandboxPay = NODE_ENV !== 'production' || !PAYMENT_GATEWAYS?.sslcommerz?.isLive;
+    const formActionHosts = allowSandboxPay
+        ? "'self' https://sandbox.sslcommerz.com https://securepay.sslcommerz.com"
+        : "'self' https://securepay.sslcommerz.com";
     res.setHeader(
         'Content-Security-Policy',
-        "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://sandbox.sslcommerz.com https://securepay.sslcommerz.com"
+        `frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action ${formActionHosts}`
     );
     if (req.path === '/api' || req.path.startsWith('/api/')) {
         // OWASP Session Management: never allow browsers or shared proxies to cache sensitive API payloads
@@ -337,6 +341,82 @@ app.get('/api/health', async (req, res) => {
             timestamp: new Date().toISOString()
         });
     }
+});
+
+// ========================================================
+// DYNAMIC PRODUCTION SEO: /robots.txt & /sitemap.xml
+// Automatically reflects APP_URL (or live Host header) so domain cutover requires zero edits
+// ========================================================
+function resolvePublicBaseUrl(req) {
+    const configured = String(process.env.APP_URL || APP_URL || '').trim().replace(/\/+$/, '');
+    if (configured && /^https?:\/\//i.test(configured) && !/localhost|127\.0\.0\.1/i.test(configured)) {
+        return configured;
+    }
+    const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+    const host = String(req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000').split(',')[0].trim();
+    return `${proto}://${host}`;
+}
+
+app.get('/robots.txt', (req, res) => {
+    const baseUrl = resolvePublicBaseUrl(req);
+    const body = [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /api/',
+        'Disallow: /admin-panel.html',
+        'Disallow: /admin-login.html',
+        'Disallow: /admin-notify.html',
+        'Disallow: /customer-panel.html',
+        'Disallow: /customer-profile.html',
+        'Disallow: /driver-panel.html',
+        'Disallow: /driver-profile.html',
+        'Disallow: /owner-panel.html',
+        'Disallow: /checkout.html',
+        'Disallow: /invoice.html',
+        'Disallow: /notifications.html',
+        'Disallow: /login.html',
+        'Disallow: /login-sliding.html',
+        'Disallow: /login-cinematic.html',
+        'Disallow: /register.html',
+        '',
+        `Sitemap: ${baseUrl}/sitemap.xml`,
+        ''
+    ].join('\n');
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.status(200).send(body);
+});
+
+app.get('/sitemap.xml', (req, res) => {
+    const baseUrl = resolvePublicBaseUrl(req);
+    const today = new Date().toISOString().slice(0, 10);
+    const publicPages = [
+        { path: '/', priority: '1.0', changefreq: 'daily' },
+        { path: '/find-cars.html', priority: '0.9', changefreq: 'daily' },
+        { path: '/services.html', priority: '0.9', changefreq: 'weekly' },
+        { path: '/corporate.html', priority: '0.8', changefreq: 'weekly' },
+        { path: '/how-it-works.html', priority: '0.8', changefreq: 'monthly' },
+        { path: '/for-owners.html', priority: '0.8', changefreq: 'monthly' },
+        { path: '/drive-with-us.html', priority: '0.8', changefreq: 'monthly' },
+        { path: '/owner-register.html', priority: '0.7', changefreq: 'monthly' },
+        { path: '/driver-register.html', priority: '0.7', changefreq: 'monthly' },
+        { path: '/privacy.html', priority: '0.4', changefreq: 'yearly' },
+        { path: '/terms.html', priority: '0.4', changefreq: 'yearly' }
+    ];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n` +
+        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+        publicPages.map(p => (
+            `  <url>\n` +
+            `    <loc>${baseUrl}${p.path}</loc>\n` +
+            `    <lastmod>${today}</lastmod>\n` +
+            `    <changefreq>${p.changefreq}</changefreq>\n` +
+            `    <priority>${p.priority}</priority>\n` +
+            `  </url>`
+        )).join('\n') +
+        `\n</urlset>\n`;
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.status(200).send(xml);
 });
 
 // ========================================================

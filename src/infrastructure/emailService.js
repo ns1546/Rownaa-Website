@@ -4,14 +4,26 @@ const db = require('../config/db');
 const env = require('../config/env');
 const { renderEmailTemplate, getDefaultEmailTemplates } = require('../modules/email/emailTemplates.renderer');
 
-function escapeHtml(str) {
-    return String(str || '').replace(/[&<>'"]/g, t => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
-    }[t] || t));
-}
-
 function redactOtpDigits(text) {
     return String(text || '').replace(/\b\d{6}\b/g, '******');
+}
+
+function parseFromAddress(fromStr, fallbackEmail) {
+    const raw = String(fromStr || '').trim();
+    const angleMatch = raw.match(/^(.*?)\s*<([^>]+)>$/);
+    if (angleMatch) {
+        return {
+            name: angleMatch[1].replace(/^["']|["']$/g, '').trim() || 'Rownaa Official',
+            email: angleMatch[2].trim()
+        };
+    }
+    if (raw.includes('@')) {
+        return { name: 'Rownaa Official', email: raw };
+    }
+    return {
+        name: 'Rownaa Official',
+        email: fallbackEmail || 'rownaatravel@gmail.com'
+    };
 }
 
 class EmailService {
@@ -36,19 +48,35 @@ class EmailService {
         this._transporter = null;
     }
 
+    _getHttpsApiConfig() {
+        const provider = String(process.env.EMAIL_API_PROVIDER || env.EMAIL.apiProvider || '').trim().toLowerCase();
+        const apiKey = String(process.env.EMAIL_API_KEY || env.EMAIL.apiKey || '').trim();
+        if ((provider === 'brevo' || provider === 'resend') && apiKey) {
+            return { provider, apiKey };
+        }
+        return null;
+    }
+
     isConfigured() {
+        if (this._getHttpsApiConfig()) return true;
         const active = this._runtimeSmtp || env.EMAIL;
         return Boolean(active.host && active.user && active.pass);
     }
 
     _getTransporter() {
-        if (!this.isConfigured()) return null;
-        if (this._transporter) return this._transporter;
         const cfg = this._runtimeSmtp || env.EMAIL;
+        if (!cfg || !cfg.host || !cfg.user || !cfg.pass) return null;
+        if (this._transporter) return this._transporter;
         this._transporter = nodemailer.createTransport({
+            pool: true,
+            maxConnections: 5,
+            maxMessages: 100,
             host: cfg.host,
             port: cfg.port || 587,
             secure: Boolean(cfg.secure),
+            connectionTimeout: 10000,
+            greetingTimeout: 10000,
+            socketTimeout: 15000,
             auth: {
                 user: cfg.user,
                 pass: cfg.pass
@@ -57,7 +85,72 @@ class EmailService {
         return this._transporter;
     }
 
+    async _sendViaHttpsApi({ provider, apiKey, from, to, subject, html, text }) {
+        const sender = parseFromAddress(from, env.EMAIL.user);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 12000);
+        try {
+            if (provider === 'brevo') {
+                const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+                    method: 'POST',
+                    headers: {
+                        'accept': 'application/json',
+                        'content-type': 'application/json',
+                        'api-key': apiKey
+                    },
+                    body: JSON.stringify({
+                        sender: { name: sender.name, email: sender.email },
+                        to: [{ email: to }],
+                        subject,
+                        htmlContent: html,
+                        textContent: text || undefined
+                    }),
+                    signal: controller.signal
+                });
+                const body = await resp.json().catch(() => ({}));
+                if (!resp.ok) {
+                    throw new Error(body.message || `Brevo API HTTP ${resp.status}`);
+                }
+                return { messageId: body.messageId || null };
+            }
+            if (provider === 'resend') {
+                const resp = await fetch('https://api.resend.com/emails', {
+                    method: 'POST',
+                    headers: {
+                        'content-type': 'application/json',
+                        'authorization': `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify({
+                        from: `${sender.name} <${sender.email}>`,
+                        to: [to],
+                        subject,
+                        html,
+                        text: text || undefined
+                    }),
+                    signal: controller.signal
+                });
+                const body = await resp.json().catch(() => ({}));
+                if (!resp.ok) {
+                    throw new Error(body.message || body.error || `Resend API HTTP ${resp.status}`);
+                }
+                return { messageId: body.id || null };
+            }
+            throw new Error(`Unsupported EMAIL_API_PROVIDER: ${provider}`);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
     async verifyConnection(overrides = null) {
+        const httpsCfg = (!overrides || !overrides.smtpHost) ? this._getHttpsApiConfig() : null;
+        if (httpsCfg) {
+            return {
+                ok: true,
+                smtpConfigured: true,
+                transport: `https_api:${httpsCfg.provider}`,
+                message: `HTTPS Email API (${httpsCfg.provider.toUpperCase()} over port 443) is configured and ready.`
+            };
+        }
         const base = this._runtimeSmtp || env.EMAIL || {};
         const host = overrides && overrides.smtpHost ? String(overrides.smtpHost).trim() : base.host;
         const port = overrides && overrides.smtpPort ? (parseInt(overrides.smtpPort, 10) || 587) : (base.port || 587);
@@ -68,7 +161,7 @@ class EmailService {
             return {
                 ok: false,
                 smtpConfigured: false,
-                message: 'SMTP Host, Username, and SMTP Auth Code / Password are required to verify connection.'
+                message: 'SMTP Host, Username, and SMTP Auth Code / Password (or EMAIL_API_PROVIDER + EMAIL_API_KEY) are required to verify connection.'
             };
         }
         try {
@@ -89,12 +182,15 @@ class EmailService {
                 message: `Verified SMTP connection cleanly to ${host}:${port}`
             };
         } catch (err) {
+            const hint = /timeout|ETIMEDOUT|ECONNREFUSED/i.test(String(err.message || ''))
+                ? ' (Cloud hosts like DigitalOcean block outbound SMTP ports 25/465/587 by default — request port 587 unblock or set EMAIL_API_PROVIDER=brevo|resend + EMAIL_API_KEY over HTTPS 443.)'
+                : '';
             return {
                 ok: false,
                 smtpConfigured: true,
                 host,
                 port,
-                message: `SMTP verification failed (${host}:${port}): ${err.message}`
+                message: `SMTP verification failed (${host}:${port}): ${err.message}${hint}`
             };
         }
     }
@@ -133,6 +229,38 @@ class EmailService {
         }
 
         const mailFrom = from || env.EMAIL.from;
+        const httpsCfg = this._getHttpsApiConfig();
+        if (httpsCfg) {
+            try {
+                const res = await this._sendViaHttpsApi({
+                    provider: httpsCfg.provider,
+                    apiKey: httpsCfg.apiKey,
+                    from: mailFrom,
+                    to: recipient,
+                    subject,
+                    html,
+                    text
+                });
+                await this._logEmail(recipient, subject, purpose, 'Delivered', {
+                    templateId,
+                    userId,
+                    htmlPreview: html
+                });
+                return { sent: true, smtpConfigured: true, transport: `https_api:${httpsCfg.provider}`, messageId: res.messageId };
+            } catch (err) {
+                await this._logEmail(recipient, subject, purpose, 'Failed', {
+                    errorMessage: err.message,
+                    templateId,
+                    userId,
+                    htmlPreview: html
+                });
+                if (env.NODE_ENV !== 'test') {
+                    console.error(`[EmailService] HTTPS API (${httpsCfg.provider}) delivery error:`, err.message);
+                }
+                return { sent: false, smtpConfigured: true, transport: `https_api:${httpsCfg.provider}`, reason: err.message };
+            }
+        }
+
         const transporter = this._getTransporter();
         if (!transporter) {
             await this._logEmail(recipient, subject, purpose, 'Logged (SMTP Unconfigured)', {
@@ -147,7 +275,7 @@ class EmailService {
         }
 
         try {
-            await transporter.sendMail({
+            const info = await transporter.sendMail({
                 from: mailFrom,
                 to: recipient,
                 subject,
@@ -159,7 +287,7 @@ class EmailService {
                 userId,
                 htmlPreview: html
             });
-            return { sent: true, smtpConfigured: true };
+            return { sent: true, smtpConfigured: true, transport: 'smtp', messageId: info?.messageId || null };
         } catch (err) {
             await this._logEmail(recipient, subject, purpose, 'Failed', {
                 errorMessage: err.message,
@@ -170,25 +298,26 @@ class EmailService {
             if (env.NODE_ENV !== 'test') {
                 console.error('[EmailService] SMTP delivery error:', err.message);
             }
-            return { sent: false, smtpConfigured: true, reason: err.message };
+            return { sent: false, smtpConfigured: true, transport: 'smtp', reason: err.message };
         }
     }
 
     async sendVerificationCode({ email, name, code, userId = null }) {
-        const fallbackTpl = getDefaultEmailTemplates().find(t => t.id === 'login_otp') || {
+        const dbTpl = await db.queryOne("SELECT * FROM email_templates WHERE id = 'login_otp'").catch(() => null);
+        const tpl = dbTpl || getDefaultEmailTemplates().find(t => t.id === 'login_otp') || {
             id: 'login_otp',
             designStyle: 'security_vault',
             subject: '{{code}} is your Rownaa Verification Code',
             badgeText: 'ACCOUNT VERIFICATION',
-            headline: 'VERIFY YOUR ACCOUNT',
+            headline: 'Confirm Your Sign-In',
             subheadline: 'Hello {{firstName}}, confirm your Rownaa Mobility email address.',
             bodyText: 'Use the 6-digit verification code below within 15 minutes to activate your account.',
-            ctaText: 'OPEN ROWNAA',
+            ctaText: 'Open Rownaa Portal',
             ctaUrl: '{{appUrl}}/login-sliding.html',
-            accentColor: '#d4ff00',
+            accentColor: '#AC0702',
             customBlocksJson: '{}'
         };
-        const rendered = renderEmailTemplate(fallbackTpl, {
+        const rendered = renderEmailTemplate(tpl, {
             name: name || 'Customer',
             email,
             code

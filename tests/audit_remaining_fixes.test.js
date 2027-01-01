@@ -625,4 +625,47 @@ describe('Enterprise DB & Cache Resilience Guards', () => {
     expect(welcome.html).toContain('PROMO CODE: WELCOME10');
     expect(otp.html).toContain('492817');
   });
+
+  test('Production SEO: /robots.txt and /sitemap.xml return 200 OK with clean directives and never leak admin login slug', async () => {
+    const [rob, map] = await Promise.all([
+      request(app).get('/robots.txt'),
+      request(app).get('/sitemap.xml')
+    ]);
+    expect(rob.status).toBe(200);
+    expect(String(rob.headers['content-type'] || '')).toMatch(/text\/plain/i);
+    expect(rob.text).toContain('User-agent: *');
+    expect(rob.text).toContain('Disallow: /api/');
+    expect(rob.text).toContain('Disallow: /admin-panel.html');
+    expect(rob.text).toContain('Sitemap:');
+    if (process.env.ADMIN_LOGIN_SLUG) {
+      expect(rob.text).not.toContain(process.env.ADMIN_LOGIN_SLUG);
+    }
+
+    expect(map.status).toBe(200);
+    expect(String(map.headers['content-type'] || '')).toMatch(/xml/i);
+    expect(map.text).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+    expect(map.text).toContain('/find-cars.html');
+    expect(map.text).toContain('/services.html');
+    expect(map.text).not.toContain('/admin-panel.html');
+    expect(map.text).not.toContain('/customer-panel.html');
+  });
+
+  test('EmailService supports HTTPS Email API transport (Brevo/Resend over port 443) for cloud hosts blocking SMTP 587', async () => {
+    const emailService = require('../src/infrastructure/emailService');
+    const prevProvider = process.env.EMAIL_API_PROVIDER;
+    const prevKey = process.env.EMAIL_API_KEY;
+    try {
+      process.env.EMAIL_API_PROVIDER = 'brevo';
+      process.env.EMAIL_API_KEY = 'xkeysib-test-placeholder-key';
+      expect(emailService.isConfigured()).toBe(true);
+      const check = await emailService.verifyConnection();
+      expect(check.ok).toBe(true);
+      expect(check.transport).toBe('https_api:brevo');
+    } finally {
+      if (prevProvider === undefined) delete process.env.EMAIL_API_PROVIDER;
+      else process.env.EMAIL_API_PROVIDER = prevProvider;
+      if (prevKey === undefined) delete process.env.EMAIL_API_KEY;
+      else process.env.EMAIL_API_KEY = prevKey;
+    }
+  });
 });

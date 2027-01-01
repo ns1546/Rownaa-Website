@@ -125,7 +125,9 @@ module.exports = {
         secure: process.env.SMTP_SECURE === 'true',
         user: process.env.SMTP_USER || '',
         pass: process.env.SMTP_PASS || '',
-        from: process.env.EMAIL_FROM || 'Rownaa Official <noreply@rownaa.com>'
+        from: process.env.EMAIL_FROM || 'Rownaa Official <noreply@rownaa.com>',
+        apiProvider: String(process.env.EMAIL_API_PROVIDER || '').trim().toLowerCase(),
+        apiKey: String(process.env.EMAIL_API_KEY || '').trim()
     },
     GOOGLE_AUTH: {
         clientId: process.env.GOOGLE_CLIENT_ID || '',

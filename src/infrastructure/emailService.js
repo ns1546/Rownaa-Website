@@ -51,6 +51,15 @@ class EmailService {
     _getHttpsApiConfig() {
         const provider = String(process.env.EMAIL_API_PROVIDER || env.EMAIL.apiProvider || '').trim().toLowerCase();
         const apiKey = String(process.env.EMAIL_API_KEY || env.EMAIL.apiKey || '').trim();
+        const appsScriptUrl = String(process.env.EMAIL_APPS_SCRIPT_URL || env.EMAIL.appsScriptUrl || '').trim();
+        const appsScriptSecret = String(process.env.EMAIL_APPS_SCRIPT_SECRET || env.EMAIL.appsScriptSecret || '').trim();
+        if (
+            (provider === 'apps_script' || (!provider && appsScriptUrl)) &&
+            /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/i.test(appsScriptUrl) &&
+            appsScriptSecret.length >= 16
+        ) {
+            return { provider: 'apps_script', url: appsScriptUrl, secret: appsScriptSecret };
+        }
         if ((provider === 'brevo' || provider === 'resend') && apiKey) {
             return { provider, apiKey };
         }
@@ -85,11 +94,36 @@ class EmailService {
         return this._transporter;
     }
 
-    async _sendViaHttpsApi({ provider, apiKey, from, to, subject, html, text }) {
+    async _sendViaHttpsApi({ provider, apiKey, url, secret, from, to, subject, html, text }) {
         const sender = parseFromAddress(from, env.EMAIL.user);
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 12000);
+        const timer = setTimeout(() => controller.abort(), 15000);
         try {
+            if (provider === 'apps_script') {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({
+                        secret,
+                        action: 'send',
+                        to,
+                        subject,
+                        html,
+                        text: text || '',
+                        senderName: sender.name,
+                        replyTo: sender.email
+                    }),
+                    signal: controller.signal
+                });
+                const rawText = await resp.text();
+                let body = {};
+                try { body = JSON.parse(rawText); } catch (_) { body = { error: rawText.slice(0, 200) }; }
+                if (!resp.ok || !body.ok) {
+                    throw new Error(body.error || `Google Apps Script HTTP ${resp.status}`);
+                }
+                return { messageId: body.messageId || null, remainingQuota: body.remainingQuota };
+            }
             if (provider === 'brevo') {
                 const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
                     method: 'POST',
@@ -144,6 +178,43 @@ class EmailService {
     async verifyConnection(overrides = null) {
         const httpsCfg = (!overrides || !overrides.smtpHost) ? this._getHttpsApiConfig() : null;
         if (httpsCfg) {
+            if (httpsCfg.provider === 'apps_script') {
+                try {
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 10000);
+                    const resp = await fetch(httpsCfg.url, {
+                        method: 'POST',
+                        redirect: 'follow',
+                        headers: { 'content-type': 'application/json' },
+                        body: JSON.stringify({ secret: httpsCfg.secret, action: 'ping' }),
+                        signal: controller.signal
+                    });
+                    clearTimeout(timer);
+                    const data = await resp.json().catch(() => ({}));
+                    if (!resp.ok || !data.ok) {
+                        return {
+                            ok: false,
+                            smtpConfigured: true,
+                            transport: 'https_api:apps_script',
+                            message: `Google Apps Script check failed: ${data.error || `HTTP ${resp.status}`}`
+                        };
+                    }
+                    return {
+                        ok: true,
+                        smtpConfigured: true,
+                        transport: 'https_api:apps_script',
+                        remainingQuota: data.remainingQuota,
+                        message: `Verified Google Apps Script relay cleanly (Remaining daily quota: ${data.remainingQuota ?? 'OK'}).`
+                    };
+                } catch (err) {
+                    return {
+                        ok: false,
+                        smtpConfigured: true,
+                        transport: 'https_api:apps_script',
+                        message: `Google Apps Script verification error: ${err.message}`
+                    };
+                }
+            }
             return {
                 ok: true,
                 smtpConfigured: true,
@@ -235,6 +306,8 @@ class EmailService {
                 const res = await this._sendViaHttpsApi({
                     provider: httpsCfg.provider,
                     apiKey: httpsCfg.apiKey,
+                    url: httpsCfg.url,
+                    secret: httpsCfg.secret,
                     from: mailFrom,
                     to: recipient,
                     subject,

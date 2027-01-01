@@ -650,10 +650,12 @@ describe('Enterprise DB & Cache Resilience Guards', () => {
     expect(map.text).not.toContain('/customer-panel.html');
   });
 
-  test('EmailService supports HTTPS Email API transport (Brevo/Resend over port 443) for cloud hosts blocking SMTP 587', async () => {
+  test('EmailService supports HTTPS Email API transport (Brevo/Resend/Apps Script over port 443) with SSRF URL guard', async () => {
     const emailService = require('../src/infrastructure/emailService');
     const prevProvider = process.env.EMAIL_API_PROVIDER;
     const prevKey = process.env.EMAIL_API_KEY;
+    const prevUrl = process.env.EMAIL_APPS_SCRIPT_URL;
+    const prevSecret = process.env.EMAIL_APPS_SCRIPT_SECRET;
     try {
       process.env.EMAIL_API_PROVIDER = 'brevo';
       process.env.EMAIL_API_KEY = 'xkeysib-test-placeholder-key';
@@ -661,11 +663,27 @@ describe('Enterprise DB & Cache Resilience Guards', () => {
       const check = await emailService.verifyConnection();
       expect(check.ok).toBe(true);
       expect(check.transport).toBe('https_api:brevo');
+
+      // Apps Script SSRF guard: rejects non-script.google.com URLs, accepts valid exec URL
+      process.env.EMAIL_API_PROVIDER = 'apps_script';
+      delete process.env.EMAIL_API_KEY;
+      process.env.EMAIL_APPS_SCRIPT_URL = 'https://evil.example.com/exec';
+      process.env.EMAIL_APPS_SCRIPT_SECRET = '0123456789abcdef0123456789abcdef';
+      expect(emailService._getHttpsApiConfig()).toBeNull();
+
+      process.env.EMAIL_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxTestDeployId123/exec';
+      const asCfg = emailService._getHttpsApiConfig();
+      expect(asCfg).toBeTruthy();
+      expect(asCfg.provider).toBe('apps_script');
     } finally {
       if (prevProvider === undefined) delete process.env.EMAIL_API_PROVIDER;
       else process.env.EMAIL_API_PROVIDER = prevProvider;
       if (prevKey === undefined) delete process.env.EMAIL_API_KEY;
       else process.env.EMAIL_API_KEY = prevKey;
+      if (prevUrl === undefined) delete process.env.EMAIL_APPS_SCRIPT_URL;
+      else process.env.EMAIL_APPS_SCRIPT_URL = prevUrl;
+      if (prevSecret === undefined) delete process.env.EMAIL_APPS_SCRIPT_SECRET;
+      else process.env.EMAIL_APPS_SCRIPT_SECRET = prevSecret;
     }
   });
 });

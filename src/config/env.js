@@ -127,7 +127,9 @@ module.exports = {
         pass: process.env.SMTP_PASS || '',
         from: process.env.EMAIL_FROM || 'Rownaa Official <noreply@rownaa.com>',
         apiProvider: String(process.env.EMAIL_API_PROVIDER || '').trim().toLowerCase(),
-        apiKey: String(process.env.EMAIL_API_KEY || '').trim()
+        apiKey: String(process.env.EMAIL_API_KEY || '').trim(),
+        appsScriptUrl: String(process.env.EMAIL_APPS_SCRIPT_URL || '').trim(),
+        appsScriptSecret: String(process.env.EMAIL_APPS_SCRIPT_SECRET || '').trim()
     },
     GOOGLE_AUTH: {
         clientId: process.env.GOOGLE_CLIENT_ID || '',

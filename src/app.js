@@ -363,21 +363,25 @@ app.get('/robots.txt', (req, res) => {
         'User-agent: *',
         'Allow: /',
         'Disallow: /api/',
+        'Disallow: /admin',
         'Disallow: /admin-panel.html',
         'Disallow: /admin-login.html',
         'Disallow: /admin-notify.html',
+        'Disallow: /portal',
         'Disallow: /customer-panel.html',
+        'Disallow: /profile',
         'Disallow: /customer-profile.html',
+        'Disallow: /driver',
         'Disallow: /driver-panel.html',
-        'Disallow: /driver-profile.html',
+        'Disallow: /driver-profile',
+        'Disallow: /owner',
         'Disallow: /owner-panel.html',
-        'Disallow: /checkout.html',
-        'Disallow: /invoice.html',
-        'Disallow: /notifications.html',
-        'Disallow: /login.html',
-        'Disallow: /login-sliding.html',
-        'Disallow: /login-cinematic.html',
-        'Disallow: /register.html',
+        'Disallow: /checkout',
+        'Disallow: /invoice',
+        'Disallow: /notifications',
+        'Disallow: /login',
+        'Disallow: /signup',
+        'Disallow: /register',
         '',
         `Sitemap: ${baseUrl}/sitemap.xml`,
         ''
@@ -392,16 +396,16 @@ app.get('/sitemap.xml', (req, res) => {
     const today = new Date().toISOString().slice(0, 10);
     const publicPages = [
         { path: '/', priority: '1.0', changefreq: 'daily' },
-        { path: '/find-cars.html', priority: '0.9', changefreq: 'daily' },
-        { path: '/services.html', priority: '0.9', changefreq: 'weekly' },
-        { path: '/corporate.html', priority: '0.8', changefreq: 'weekly' },
-        { path: '/how-it-works.html', priority: '0.8', changefreq: 'monthly' },
-        { path: '/for-owners.html', priority: '0.8', changefreq: 'monthly' },
-        { path: '/drive-with-us.html', priority: '0.8', changefreq: 'monthly' },
-        { path: '/owner-register.html', priority: '0.7', changefreq: 'monthly' },
-        { path: '/driver-register.html', priority: '0.7', changefreq: 'monthly' },
-        { path: '/privacy.html', priority: '0.4', changefreq: 'yearly' },
-        { path: '/terms.html', priority: '0.4', changefreq: 'yearly' }
+        { path: '/find-cars', priority: '0.9', changefreq: 'daily' },
+        { path: '/services', priority: '0.9', changefreq: 'weekly' },
+        { path: '/corporate', priority: '0.8', changefreq: 'weekly' },
+        { path: '/how-it-works', priority: '0.8', changefreq: 'monthly' },
+        { path: '/for-owners', priority: '0.8', changefreq: 'monthly' },
+        { path: '/drive-with-us', priority: '0.8', changefreq: 'monthly' },
+        { path: '/owner-register', priority: '0.7', changefreq: 'monthly' },
+        { path: '/driver-register', priority: '0.7', changefreq: 'monthly' },
+        { path: '/privacy', priority: '0.4', changefreq: 'yearly' },
+        { path: '/terms', priority: '0.4', changefreq: 'yearly' }
     ];
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n` +
         `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
@@ -474,7 +478,7 @@ app.use((req, res, next) => {
         .join('/');
     const lowerPath = path.posix.normalize(sanitizedNtfs || '/').toLowerCase();
     if (
-        BLOCKED_STATIC_PREFIXES.some(p => lowerPath === p || lowerPath.startsWith(p + '/')) ||
+        BLOCKED_STATIC_PREFIXES.some(p => (p === '/services' ? lowerPath.startsWith('/services/') : (lowerPath === p || lowerPath.startsWith(p + '/')))) ||
         BLOCKED_STATIC_PATTERNS.some(rx => rx.test(lowerPath))
     ) {
         return res.status(403).json({ success: false, error: 'Forbidden' });
@@ -499,6 +503,66 @@ app.use((req, res, next) => {
         if (fs.existsSync(filePath)) {
             res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
             return res.sendFile(filePath);
+        }
+    }
+    next();
+});
+
+// Clean Branded Extensionless URLs (Uber/Airbnb style):
+// 1) 301-redirect legacy .html paths to clean canonical URLs while preserving query strings
+// 2) Serve clean branded aliases directly
+const LEGACY_HTML_TO_CLEAN = {
+    '/index.html': '/',
+    '/login-sliding.html': '/login',
+    '/login.html': '/login',
+    '/login-cinematic.html': '/login',
+    '/register.html': '/signup',
+    '/customer-panel.html': '/portal',
+    '/driver-panel.html': '/driver',
+    '/owner-panel.html': '/owner',
+    '/admin-panel.html': '/admin',
+    '/customer-profile.html': '/profile',
+    '/find-cars.html': '/find-cars',
+    '/services.html': '/services',
+    '/corporate.html': '/corporate',
+    '/how-it-works.html': '/how-it-works',
+    '/for-owners.html': '/for-owners',
+    '/drive-with-us.html': '/drive-with-us',
+    '/checkout.html': '/checkout',
+    '/invoice.html': '/invoice',
+    '/notifications.html': '/notifications',
+    '/driver-register.html': '/driver-register',
+    '/owner-register.html': '/owner-register',
+    '/driver-profile.html': '/driver-profile',
+    '/privacy.html': '/privacy',
+    '/terms.html': '/terms'
+};
+const CLEAN_URL_TO_FILE = {
+    '/login': 'login-sliding.html',
+    '/signup': 'login-sliding.html',
+    '/portal': 'customer-panel.html',
+    '/driver': 'driver-panel.html',
+    '/owner': 'owner-panel.html',
+    '/admin': 'admin-panel.html',
+    '/profile': 'customer-profile.html',
+    '/services': 'services.html'
+};
+app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const rawPath = String(req.path || '');
+    const lowerPath = rawPath.toLowerCase();
+    const cleanTarget = LEGACY_HTML_TO_CLEAN[lowerPath];
+    if (cleanTarget) {
+        const qIdx = req.originalUrl.indexOf('?');
+        const qs = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+        return res.redirect(301, `${cleanTarget}${qs}`);
+    }
+    const mappedFile = CLEAN_URL_TO_FILE[lowerPath.replace(/\/+$/, '') || '/'];
+    if (mappedFile) {
+        const fullPath = path.join(rootDir, mappedFile);
+        if (fs.existsSync(fullPath)) {
+            res.setHeader('Cache-Control', 'no-cache');
+            return res.sendFile(fullPath);
         }
     }
     next();

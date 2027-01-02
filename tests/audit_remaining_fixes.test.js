@@ -644,10 +644,22 @@ describe('Enterprise DB & Cache Resilience Guards', () => {
     expect(map.status).toBe(200);
     expect(String(map.headers['content-type'] || '')).toMatch(/xml/i);
     expect(map.text).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
-    expect(map.text).toContain('/find-cars.html');
-    expect(map.text).toContain('/services.html');
+    expect(map.text).toContain('/find-cars');
+    expect(map.text).toContain('/services');
     expect(map.text).not.toContain('/admin-panel.html');
     expect(map.text).not.toContain('/customer-panel.html');
+
+    // Clean branded URL redirects & direct serving
+    const redir = await request(app).get('/login-sliding.html?mode=signup');
+    expect(redir.status).toBe(301);
+    expect(redir.headers.location).toBe('/login?mode=signup');
+    const loginPage = await request(app).get('/login');
+    expect(loginPage.status).toBe(200);
+    expect(loginPage.text).toContain('Sign In — Rownaa');
+    const servicesPage = await request(app).get('/services');
+    expect(servicesPage.status).toBe(200);
+    const servicesSub = await request(app).get('/services/secret.js');
+    expect(servicesSub.status).toBe(403);
   });
 
   test('EmailService supports HTTPS Email API transport (Brevo/Resend/Apps Script over port 443) with SSRF URL guard', async () => {

@@ -20,23 +20,24 @@ function timingSafeSlugEqual(supplied, expected) {
 
 function sanitizeSafeRedirect(raw, role = null) {
     if (!raw || typeof raw !== 'string') return null;
-    if (!/^[a-z0-9_-]+\.html(\?[^#]*)?(#.*)?$/i.test(raw)) return null;
+    if (!/^\/?[a-z0-9_-]+(\.html)?(\?[^#]*)?(#.*)?$/i.test(raw)) return null;
+    const clean = raw.replace(/^\/+/, '');
     if (!role) {
-        if (raw.includes('admin') || raw.includes('owner') || raw.includes('driver-panel')) return null;
-        return raw;
+        if (clean.includes('admin') || clean.includes('owner') || clean === 'driver' || clean.startsWith('driver?') || clean.includes('driver-panel')) return null;
+        return clean;
     }
     const isPartnerOrAdmin = role === 'owner' || role === 'driver' || role === 'admin';
-    if (raw.includes('admin') && role !== 'admin') return null;
-    if (raw.includes('owner') && !isPartnerOrAdmin) return null;
-    if (raw.includes('driver-panel') && !isPartnerOrAdmin) return null;
-    return raw;
+    if (clean.includes('admin') && role !== 'admin') return null;
+    if (clean.includes('owner') && !isPartnerOrAdmin) return null;
+    if ((clean === 'driver' || clean.startsWith('driver?') || clean.includes('driver-panel')) && !isPartnerOrAdmin) return null;
+    return clean;
 }
 
 function sanitizeSourcePage(raw) {
-    if (!raw || typeof raw !== 'string') return 'login-sliding.html';
-    const allowed = ['login-sliding.html', 'login.html', 'register.html', 'login-cinematic.html', 'checkout.html'];
-    const clean = raw.split('?')[0].split('#')[0].trim();
-    return allowed.includes(clean) ? clean : 'login-sliding.html';
+    if (!raw || typeof raw !== 'string') return 'login';
+    const allowed = ['login', 'signup', 'register', 'checkout', 'login-sliding.html', 'login.html', 'register.html', 'login-cinematic.html', 'checkout.html'];
+    const clean = raw.replace(/^\/+/, '').split('?')[0].split('#')[0].trim();
+    return allowed.includes(clean) ? clean : 'login';
 }
 
 function extractRequestOrigin(req) {

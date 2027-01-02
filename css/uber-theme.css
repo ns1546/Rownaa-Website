@@ -2358,10 +2358,11 @@ body.uber-theme .fc-filter-backdrop.active {
   /* Fleet Horizontal Carousel */
   body.uber-theme .choose-car-section {
     padding: 48px 0;
+    overflow-x: clip;
   }
 
   body.uber-theme .cyc-header-wrap {
-    margin-bottom: 20px;
+    margin-bottom: 18px;
     gap: 14px;
   }
 
@@ -2370,16 +2371,35 @@ body.uber-theme .fc-filter-backdrop.active {
   }
 
   body.uber-theme .cyc-fleet-grid {
-    gap: 16px;
+    margin: 0 -16px;
+    padding: 6px 16px 18px;
+    scroll-padding-inline: 16px;
+    gap: 14px;
+    -webkit-overflow-scrolling: touch;
   }
 
   body.uber-theme .cyc-card {
-    flex: 0 0 280px;
-    width: 280px;
+    flex: 0 0 min(84vw, 312px);
+    width: min(84vw, 312px);
+    border-radius: 16px;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid rgba(28, 25, 23, 0.1);
+    box-shadow: 0 10px 26px -14px rgba(28, 25, 23, 0.18);
   }
 
   body.uber-theme .cyc-card-content {
-    padding: 14px 0 0;
+    padding: 16px 18px 18px;
+  }
+
+  body.uber-theme .cyc-card-top {
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  body.uber-theme .cyc-cat-kicker {
+    font-size: 0.65rem;
+    letter-spacing: 0.13em;
   }
 
   body.uber-theme .cyc-card-head {
@@ -2388,13 +2408,48 @@ body.uber-theme .fc-filter-backdrop.active {
     gap: 2px;
   }
 
-  body.uber-theme .cyc-car-name,
+  body.uber-theme .cyc-car-name {
+    font-size: 1.125rem;
+    line-height: 1.25;
+    margin: 0 0 6px;
+  }
+
   body.uber-theme .cyc-car-price {
     font-size: 1.0625rem;
   }
 
   body.uber-theme .cyc-car-desc {
-    font-size: 0.875rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    margin: 0 0 14px;
+  }
+
+  body.uber-theme .cyc-spec-strip {
+    background: #f7f5f0;
+    border: 1px solid rgba(28, 25, 23, 0.06);
+    border-radius: 10px;
+    padding: 10px 12px;
+    gap: 8px;
+    margin: auto 0 14px;
+  }
+
+  body.uber-theme .cyc-spec-strip small {
+    font-size: 0.625rem;
+  }
+
+  body.uber-theme .cyc-spec-strip strong {
+    font-size: 0.8125rem;
+  }
+
+  body.uber-theme .cyc-wl-btn {
+    border-radius: 10px;
+    min-height: 44px;
+    padding: 11px 16px;
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    background: #1c1917;
+    color: #ffffff;
+    border-color: #1c1917;
   }
 
   /* Split Sections */

@@ -2371,9 +2371,9 @@ body.uber-theme .fc-filter-backdrop.active {
   }
 
   body.uber-theme .cyc-fleet-grid {
-    margin: 0 -16px;
-    padding: 6px 16px 18px;
-    scroll-padding-inline: 16px;
+    margin: 0;
+    padding: 6px 2px 18px;
+    scroll-padding-inline: 0;
     gap: 14px;
     -webkit-overflow-scrolling: touch;
   }
@@ -2441,15 +2441,23 @@ body.uber-theme .fc-filter-backdrop.active {
     font-size: 0.8125rem;
   }
 
-  body.uber-theme .cyc-wl-btn {
+  body.uber-theme a.rn-wl-btn.rn-wl-btn--light.cyc-wl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border-radius: 10px;
     min-height: 44px;
     padding: 11px 16px;
     font-size: 0.78rem;
+    font-weight: 700;
     letter-spacing: 0.08em;
     background: #1c1917;
-    color: #ffffff;
-    border-color: #1c1917;
+    color: #ffffff !important;
+    border: 1px solid #1c1917;
+  }
+
+  body.uber-theme a.rn-wl-btn.rn-wl-btn--light.cyc-wl-btn::before {
+    display: none;
   }
 
   /* Split Sections */
